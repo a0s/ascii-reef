@@ -14,6 +14,8 @@ In the aquarium the crab has a small sea-water tank to itself: sea grass, a
 giant clam, a stone to climb on, air bubbling up. A slow underwater ambient
 loop plays along.
 
+For the Linux port and optional Omarchy integration, see [ASCII Reef on Linux](linux/README.md).
+
 ```sh
 brew install --cask a0s/ascii-reef/ascii-reef
 ```
