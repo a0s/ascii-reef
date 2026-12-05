@@ -117,9 +117,10 @@ is saved as you change it. The window can be resized and zoomed.
   100% is one of them. The range is wide on purpose, to play with: at 2 by 4
   pixels the characters are dots and the picture is all but a plain 3D one.
   Smaller characters cost more CPU, about in step with the number of cells:
-  under a third of the default size the picture starts to drop frames.
-- **Frames a second.** 30 or 60. At 60 everything moves more smoothly, for
-  twice the work; the default is 30.
+  on an M2 the picture keeps up down to about a quarter of the default size
+  at 30 frames a second, and down to about a third at 60.
+- **Frame rate.** 30 or 60 frames a second. At 60 everything moves more
+  smoothly, for twice the work; the default is 30.
 - **Screen saver.** The scene the screen saver shows: **Reef**, **Aquarium** or
   **Random**, one of the two picked each time the screen saver starts and for
   each display on its own. The default is Random.
@@ -163,8 +164,8 @@ of an arm, takes the stroke that runs in its direction: `|`, `/`, `\` or `-`.
 | `Sources/AsciiReef/Renderer.swift` | One full-screen Metal pass that looks each pixel up in a glyph atlas and adds a soft glow. |
 | `Sources/AsciiReef/AsciiReefView.swift` | The `ScreenSaverView`. |
 
-A frame costs about 2 ms of CPU on an M-series Mac. The saver runs at 30 frames
-per second.
+Working a frame out takes about 2 ms on an M-series Mac. The saver draws 30 or
+60 frames a second, each display on a thread of its own.
 
 ## The music
 
