@@ -121,7 +121,7 @@ final class Clam {
                     l *= 0.9 + 0.5 * light(pts[k]) * max(n.y, 0)
                     if inside { l = 0.3 + 0.25 * crest }
                     let s = cam.project(pts[k])
-                    V[k] = Vtx(s: s, lum: min(l, 1) * (0.6 + 0.4 * fog(s.z)), p: V3(inside ? 1.5 : crest, rx / rl, ry / rl))
+                    V[k] = Vtx(s: s, lum: min(l, 1) * (0.6 + 0.4 * cam.fog(s.z)), p: V3(inside ? 1.5 : crest, rx / rl, ry / rl))
                 }
             }
             for i in 0..<(A - 1) {
@@ -140,7 +140,7 @@ final class Clam {
                 let w = Float(k) / Float(M - 1)
                 // brightest along its two edges
                 let l = (0.55 + 0.45 * abs(2 * w - 1)) * (0.75 + 0.35 * light(p))
-                W[i * M + k] = Vtx(s: s, lum: min(l, 1) * (0.6 + 0.4 * fog(s.z)), p: V3(2 + w, Float(i) / Float(A - 1), 0))
+                W[i * M + k] = Vtx(s: s, lum: min(l, 1) * (0.6 + 0.4 * cam.fog(s.z)), p: V3(2 + w, Float(i) / Float(A - 1), 0))
             }
         }
         for i in 0..<(A - 1) {

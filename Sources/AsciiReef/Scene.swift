@@ -129,7 +129,6 @@ final class ReefScene {
     }
 
     private func cast() {
-        hazeFrom = place.hazeFrom
         place.school = Array(swimmers)
         place.crab = showCrab ? crab : nil
     }
@@ -274,7 +273,7 @@ final class ReefScene {
             let p = cam.project(s.p)
             if p.z < 0.6 { continue }
             if s.grain {
-                buf.plot(p, s.v.y > 0 ? ch("'") : ch(","), dust * (0.9 * fog(p.z)))
+                buf.plot(p, s.v.y > 0 ? ch("'") : ch(","), dust * (0.9 * cam.fog(p.z)))
                 continue
             }
             // thick at first and hiding what is behind it; thinned out, it only shows against the sand and the water
@@ -284,7 +283,7 @@ final class ReefScene {
                 let m = buf.mat[Int(p.y) * cols + Int(p.x)]
                 if m != Mat.empty && m != Mat.sand && m != Mat.direct { continue }
             }
-            buf.plot(p, f > 0.5 ? ch(":") : ch("."), dust * ((0.4 + 0.6 * f) * fog(p.z)))
+            buf.plot(p, f > 0.5 ? ch(":") : ch("."), dust * ((0.4 + 0.6 * f) * cam.fog(p.z)))
         }
     }
 

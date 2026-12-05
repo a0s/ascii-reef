@@ -78,20 +78,38 @@ final class SurfaceCanvas: NSView {
         return true
     }
 
-    /// Draws into the surface that is not on screen, then swaps.
-    func show(_ scene: ReefScene) -> Bool {
-        guard targets.count == 2 else { return false }
-        front = 1 - front
+    /// A frame on its way to the screen: the surface it is drawn into.
+    struct Frame {
+        fileprivate let surface: IOSurface
+        fileprivate let target: MTLTexture
+    }
+
+    /// The surface that is not on screen, for the next frame.
+    func next() -> Frame? {
+        guard targets.count == 2 else { return nil }
+        return Frame(surface: surfaces[1 - front], target: targets[1 - front])
+    }
+
+    /// Draws the scene into it and waits for the GPU. This may be done off the main thread, as long as
+    /// the canvas is not laid out meanwhile.
+    func draw(_ scene: ReefScene, into frame: Frame) -> Bool {
         let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = targets[front]
+        pass.colorAttachments[0].texture = frame.target
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         guard let cmd = renderer.draw(scene: scene, pass: pass, present: nil) else { return false }
         cmd.waitUntilCompleted()
+        return true
+    }
+
+    /// Puts a drawn frame on screen, unless its surface is no longer of this canvas. False then.
+    func present(_ frame: Frame) -> Bool {
+        guard let at = surfaces.firstIndex(where: { $0 === frame.surface }) else { return false }
+        front = at
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer?.contents = surfaces[front]
+        layer?.contents = frame.surface
         CATransaction.commit()
         shown += 1
         let now = CACurrentMediaTime()
@@ -104,6 +122,12 @@ final class SurfaceCanvas: NSView {
             shown = 0
         }
         return true
+    }
+
+    /// Draws into the surface that is not on screen, then swaps.
+    func show(_ scene: ReefScene) -> Bool {
+        guard let frame = next(), draw(scene, into: frame) else { return false }
+        return present(frame)
     }
 
     func clear() {

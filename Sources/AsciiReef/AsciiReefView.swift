@@ -7,6 +7,10 @@ private let log = Logger(subsystem: "com.a0s.AsciiReef", category: "saver")
 @objc(AsciiReefView)
 public final class AsciiReefView: ScreenSaverView {
     private var canvas: SurfaceCanvas?
+    /// Each display draws its scene on a thread of its own, so that several of them do not share one frame's time.
+    private let work = DispatchQueue(label: "com.a0s.AsciiReef.scene", qos: .userInteractive)
+    /// a frame is being drawn: the scene and the canvas are the other thread's until it is back
+    private var busy = false
     private var scene: ReefScene?
     private var lastFrame: CFTimeInterval = 0
     private var holdsMusic = false
@@ -226,7 +230,8 @@ public final class AsciiReefView: ScreenSaverView {
     }
 
     private func drawFrame() {
-        guard let canvas = canvas else { return }
+        // a frame that is not ready when the next is due is not waited for: that one is left out
+        guard let canvas = canvas, !busy else { return }
         if musicPending {
             startMusicIfWanted()
             if holdsMusic || CACurrentMediaTime() > musicDeadline { musicPending = false }
@@ -252,9 +257,19 @@ public final class AsciiReefView: ScreenSaverView {
         scene.showHUD = showHUD && !isThumbnail
         scene.fps = canvas.fps
         options.apply(to: scene)
-        scene.advance(Float(dt))
-        scene.render()
-        if canvas.show(scene) { framesDrawn += 1 }
+        guard let frame = canvas.next() else { return }
+        busy = true
+        work.async { [weak self] in
+            scene.advance(Float(dt))
+            scene.render()
+            let drawn = canvas.draw(scene, into: frame)
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.busy = false
+                // not if the scene was dropped or changed meanwhile
+                if drawn, self.scene === scene, canvas.present(frame) { self.framesDrawn += 1 }
+            }
+        }
     }
 
     // MARK: options

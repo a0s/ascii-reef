@@ -1043,7 +1043,7 @@ final class Crab: Mover {
                 if simd_dot(n, out) < 0 { n = -n }
                 if i == 0 || i == rings - 1 { n = out }
                 let sp = cam.project(P[k])
-                V[k] = Vtx(s: sp, lum: shade(P[k], n, cam, time) * (0.5 + 0.5 * fog(sp.z)), p: LP[k])
+                V[k] = Vtx(s: sp, lum: shade(P[k], n, cam, time) * (0.5 + 0.5 * cam.fog(sp.z)), p: LP[k])
             }
         }
         for i in 0..<(rings - 1) {
@@ -1196,7 +1196,7 @@ final class Crab: Mover {
             let T = norm(pts[min(k + 1, n - 1)] - pts[max(k - 1, 0)])
             let e1 = norm(simd_cross(T, norm(cam.pos - pts[k])), V3(1, 0, 0))
             let e2 = simd_cross(e1, T)
-            let dim = lit * (0.5 + 0.5 * fog(sc[k].z))
+            let dim = lit * (0.5 + 0.5 * cam.fog(sc[k].z))
             mid[k] = shade(pts[k], e2, cam, time) * dim
             for j in 0..<K {
                 let ang = Float(j) / Float(K) * TAU

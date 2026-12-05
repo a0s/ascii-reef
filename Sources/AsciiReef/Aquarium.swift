@@ -13,8 +13,6 @@ final class Aquarium: Habitat {
     let crabStart: V3
     let fishStart: V3
     let fishSize: Float = 0.52
-    /// clear water: only the far end of the tank is a little dimmer
-    var hazeFrom: Float { eyeAway + 1.4 }
     /// everything is said in characters on dark water, as on the reef: no light behind them
     let water = (top: V3(0.006, 0.016, 0.044), deep: V3(0.002, 0.005, 0.014))
 
@@ -153,6 +151,8 @@ final class Aquarium: Habitat {
         cam.aspect = grid.cellAspect
         cam.focal = Float(grid.rows) * eyeAway / visH
         cam.pos = V3(0, eyeY, zF + eyeAway)
+        // clear water: only the far end of the tank is a little dimmer
+        cam.hazeFrom = eyeAway + 1.4
 
         let small = fishSize / 1.2
         bounds = SwimBounds(seabed: seabed, halfW: wide, top: top, eye: cam.pos, yLo: 0.3 * small, zLo: zB + 0.45,
@@ -382,7 +382,7 @@ final class Aquarium: Habitat {
             // lit from above and from one side, so it is round
             var l = 0.05 + 0.8 * max(0, simd_dot(n, sideLight)) + 0.1 * n.y
             l += 0.5 * caustic(x, p.z, t) * n.y * n.y
-            l = min(l * shade(x, p.z) * (0.6 + 0.4 * fog(buf.depth[i])), 1)
+            l = min(l * shade(x, p.z) * (0.6 + 0.4 * cam.fog(buf.depth[i])), 1)
             buf.lum[i] = l
             // a pink crust in patches where it faces the lamp
             var tint = stone.tint
@@ -412,7 +412,7 @@ final class Aquarium: Habitat {
     /// The net of light on the sand is drawn in its characters: close-set and bright along its threads,
     /// a thin scatter of dim grains between.
     private func sand(light: Float, lit: Float, grain: Float, near: Float, at p: V3, depth: Float) -> (UInt8, V3) {
-        let fade = (0.6 + 0.4 * fog(depth)) * smooth(zB - 0.1, zB + 0.9, p.z)
+        let fade = (0.6 + 0.4 * cam.fog(depth)) * smooth(zB - 0.1, zB + 0.9, p.z)
         let tone = 0.55 + 0.45 * vnoise(p.x * 2.3 + 11, p.z * 2.3)
         let thread = smooth(0.18, 0.6, light)
         if grain > 0.2 + 0.14 * near + 0.62 * thread { return (0, .zero) }
