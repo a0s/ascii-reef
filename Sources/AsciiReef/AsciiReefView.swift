@@ -50,7 +50,7 @@ public final class AsciiReefView: ScreenSaverView {
     }
 
     private func setUp() {
-        animationTimeInterval = 1.0 / 30.0
+        animationTimeInterval = 1 / Double(Settings.fps)
         wantsLayer = true
         AsciiReefView.live.add(self)
         log.info("view \(Int(self.bounds.width))x\(Int(self.bounds.height)) in \(ProcessInfo.processInfo.processName, privacy: .public)[\(getpid())]")
@@ -121,6 +121,8 @@ public final class AsciiReefView: ScreenSaverView {
     private static func anyScene() -> SceneKind { Bool.random() ? .reef : .aquarium }
 
     private func readOptions() {
+        // a view that is running takes the new pace as it is set
+        animationTimeInterval = 1 / Double(Settings.fps)
         showHUD = Settings.hud
         charSize = Settings.charSize
         choice = Settings.scene

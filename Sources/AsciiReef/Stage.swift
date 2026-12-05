@@ -9,6 +9,7 @@ final class StageView: NSView {
     private var scene: ReefScene?
     private var last: CFTimeInterval = 0
     private var timer: Timer?
+    private var rate = 30
     var kind = SceneKind.reef { didSet { if kind != oldValue { scene = nil } } }
     /// Told the width in pixels of a character at the default size, once it is known and when it changes.
     var onBaseCell: ((Int) -> Void)?
@@ -30,7 +31,8 @@ final class StageView: NSView {
     func run() {
         guard timer == nil else { return }
         last = 0
-        let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.frame() }
+        rate = Settings.fps
+        let t = Timer(timeInterval: 1 / Double(rate), repeats: true) { [weak self] _ in self?.frame() }
         // a slider being dragged must not stop the picture
         RunLoop.main.add(t, forMode: .common)
         timer = t
@@ -42,6 +44,10 @@ final class StageView: NSView {
     }
 
     private func frame() {
+        if Settings.fps != rate {
+            stop()
+            run()
+        }
         guard let canvas = canvas, let resized = canvas.layout(charSize: Settings.charSize) else { return }
         let renderer = canvas.renderer
         if renderer.baseW != baseCell {
@@ -151,6 +157,7 @@ final class StageControls: NSObject {
     private let hudBox = NSButton(checkboxWithTitle: "Show the status line", target: nil, action: nil)
     private let charSize = Knob("Character size", Double(Settings.charSizes.lowerBound)...Double(Settings.charSizes.upperBound),
                                 step: 0.05) { String(format: "%.0f%%", $0 * 100) }
+    private let rateMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let sceneMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let shownTabs = NSSegmentedControl(labels: ["Reef", "Aquarium"], trackingMode: .selectOne, target: nil, action: nil)
     private let fishBox = NSButton(checkboxWithTitle: "Fish", target: nil, action: nil)
@@ -166,6 +173,9 @@ final class StageControls: NSObject {
         self.stage = stage
         super.init()
 
+        rateMenu.addItems(withTitles: Settings.rates.map { "\($0) fps" })
+        rateMenu.toolTip = "How many times a second the picture is drawn. At 60 everything moves more smoothly, "
+            + "for twice the work."
         sceneMenu.addItems(withTitles: ["Reef", "Aquarium", "Random"])
         sceneMenu.toolTip = "What the screen saver shows: the reef with the anemone, the aquarium, "
             + "or one of the two picked each time it starts."
@@ -176,7 +186,7 @@ final class StageControls: NSObject {
         countMenu.addItems(withTitles: (1...5).map(String.init))
         lowest.row.toolTip = "How far down the fish swims, as a share of its highest level: "
             + "0.00 lets it go all the way down, 1.00 keeps it at the top."
-        for c in [musicBox, hudBox, sceneMenu, shownTabs, fishBox, countMenu, crabBox, legsMenu] as [NSControl] {
+        for c in [musicBox, hudBox, rateMenu, sceneMenu, shownTabs, fishBox, countMenu, crabBox, legsMenu] as [NSControl] {
             c.target = self
             c.action = #selector(changed)
         }
@@ -225,6 +235,7 @@ final class StageControls: NSObject {
         }
         let heading = NSTextField(labelWithString: "ASCII Reef")
         heading.font = .boldSystemFont(ofSize: 14)
+        let rateRow = row("Frame rate", rateMenu)
         let sceneRow = row("Screen saver", sceneMenu)
         let shownRow = row("Shown here", shownTabs)
         let countRow = row("How many", countMenu)
@@ -254,7 +265,7 @@ final class StageControls: NSObject {
             ])
         }
 
-        let stack = column([heading, musicBox, volume.row, hudBox, charSize.row, sceneRow, line(), shownRow, sceneBox, buttons],
+        let stack = column([heading, musicBox, volume.row, hudBox, charSize.row, rateRow, sceneRow, line(), shownRow, sceneBox, buttons],
                            spacing: 12)
         stack.setCustomSpacing(6, after: shownRow)
         stack.edgeInsets = NSEdgeInsets(top: 18, left: 16, bottom: 18, right: 16)
@@ -283,6 +294,7 @@ final class StageControls: NSObject {
         volume.value = Settings.volume
         hudBox.state = Settings.hud ? .on : .off
         charSize.value = Settings.charSize
+        rateMenu.selectItem(at: Settings.rates.firstIndex(of: Settings.fps) ?? 0)
         let choice = Settings.scene
         sceneMenu.selectItem(at: SceneChoice.allCases.firstIndex(of: choice) ?? 2)
         if choice != .random || shownTabs.selectedSegment < 0 {
@@ -325,6 +337,7 @@ final class StageControls: NSObject {
             Settings.music = musicBox.state == .on
             Settings.volume = volume.value
             Settings.hud = hudBox.state == .on
+            Settings.fps = Settings.rates[max(rateMenu.indexOfSelectedItem, 0)]
             var o = Settings.options(for: kind)
             o.fish = fishBox.state == .on
             o.crab = crabBox.state == .on

@@ -118,6 +118,8 @@ is saved as you change it. The window can be resized and zoomed.
   pixels the characters are dots and the picture is all but a plain 3D one.
   Smaller characters cost more CPU, about in step with the number of cells:
   under a third of the default size the picture starts to drop frames.
+- **Frames a second.** 30 or 60. At 60 everything moves more smoothly, for
+  twice the work; the default is 30.
 - **Screen saver.** The scene the screen saver shows: **Reef**, **Aquarium** or
   **Random**, one of the two picked each time the screen saver starts and for
   each display on its own. The default is Random.
@@ -204,7 +206,7 @@ get a different piece.
 | `reefctl use [path.saver]` | makes ASCII Reef the screen saver on every display |
 | `reefctl idle 60` | starts the saver after 60 idle seconds (`0`: never) |
 | `reefctl get` | the options, as the saver reads them |
-| `reefctl set music=off volume=0.4 hud=on lowest=0.5 outline=off charsize=0.6` | changes them; a running saver picks them up on the next frame |
+| `reefctl set music=off volume=0.4 hud=on lowest=0.5 outline=off charsize=0.6 fps=60` | changes them; a running saver picks them up on the next frame |
 | `reefctl start` / `reefctl stop` | starts the saver now / dismisses it with a press of shift (the lock screen comes up if a password is required) |
 | `reefctl hosts` | the `legacyScreenSaver` processes, how long they have run, their CPU, what they loaded |
 | `reefctl reset` | ends the hosts and restarts WallpaperAgent: the next run loads the bundle fresh |
