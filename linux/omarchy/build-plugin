@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  printf 'Usage: %s [/caminho/absoluto/para/ascii-reef] [reef|aquarium|random]\n' "${0##*/}"
+}
+
+if [[ ${1:-} == --help ]]; then
+  usage
+  exit 0
+fi
+
+directory=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+repository=$(cd -- "$directory/../.." && pwd -P)
+binary=${1:-"$repository/build/linux/ascii-reef"}
+scene=${2:-random}
+
+if [[ $# -gt 2 || $binary != /* || ! $scene =~ ^(reef|aquarium|random)$ ]]; then
+  usage >&2
+  exit 2
+fi
+
+omarchy_path=${OMARCHY_PATH:-/usr/share/omarchy}
+source_directory="$omarchy_path/shell/plugins/services/idle"
+if [[ $(omarchy version) != 4.6.0-1 ]] ||
+  ! printf '%s  %s\n' '956a461e4b31ca3f3cd7260893608ee91fd6ba12a3cdf2bc72c47d1d1f4aaf76' \
+    "$source_directory/Service.qml" | sha256sum --check --status; then
+  printf 'This integration requires the verified Omarchy 4.6.0-1 idle service; the installed source differs.\n' >&2
+  exit 1
+fi
+
+mkdir -p -- "$directory/build"
+stage=$(mktemp -d -- "$directory/build/ascii-reef.idle.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+
+cp -- "$source_directory/Service.qml" "$source_directory/IdleModel.js" "$stage/"
+patch --quiet --batch --forward --fuzz=0 --directory="$stage" < "$directory/idle-service.patch"
+jq --arg id 'ascii-reef.idle' '
+  .id = $id
+  | .entryPoints.service = "ServiceEnterEsc.qml"
+  | .name = "ASCII Reef"
+  | .description = "Omarchy idle service with the ASCII Reef screensaver."
+  | .omarchy.clonedFrom = "omarchy.idle"
+' "$source_directory/manifest.json" > "$stage/manifest.json"
+{
+  printf 'var argv = '
+  jq -can --args '$ARGS.positional' -- "$binary" --scene "$scene" --fullscreen --mute --screensaver
+} > "$stage/AsciiReefCommand.js"
+mv -- "$stage/Service.qml" "$stage/ServiceEnterEsc.qml"
+
+if [[ ! -f $binary || ! -x $binary ]]; then
+  printf 'Executable not found at %s. Build the Linux port before enabling the plugin.\n' "$binary" >&2
+fi
+
+trap - EXIT
+printf '%s\n' "$stage"
