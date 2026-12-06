@@ -3,7 +3,7 @@ import ScreenSaver
 
 /// Which scene the saver shows: one of them every time, or either at random.
 enum SceneChoice: String, CaseIterable {
-    case reef, aquarium, random
+    case reef, aquarium, forest, random
 }
 
 /// What one scene has of its own; the reef and the aquarium each keep theirs.
@@ -16,11 +16,30 @@ struct SceneOptions: Equatable {
     /// The crab's legs drawn with an outline and a filling, not as strokes.
     var outline = false
     var fishCount = 1
+    var crabCount = 1
     /// next to the size the scene gives them: -0.95...2
     var fishSize: Float = 0
     var crabSize: Float = 0
-    /// how far the fish are from one size, either way: 0...0.5
+    /// How far those of a kind are from one another in something, either way: 0...0.5.
+    /// Of a size and of what is given next to the usual that is a share of it; of the lowest level, of the way up.
     var fishSpread: Float = 0
+    var lowestSpread: Float = 0
+    var crabSpread: Float = 0
+    var tentaclesSpread: Float = 0
+    var armsSpread: Float = 0
+    var weightSpread: Float = 0
+    var jelly = false
+    var jellyCount = 1
+    var jellySize: Float = 0
+    var jellySpread: Float = 0
+    /// how long the jellyfish's tentacles are next to the usual: -0.9...3
+    var tentacles: Float = 0
+    /// how large the arms round its mouth are next to the usual: -0.9...2
+    var arms: Float = 0
+    /// how much heavier than the water it is next to the usual: -0.8...1
+    var weight: Float = 0
+    /// what stands or grows there that is left out
+    var hidden: Set<Scenery> = []
 
     fileprivate mutating func take(_ source: (String) -> Any?) {
         if let v = source("fish") as? Bool { fish = v }
@@ -28,26 +47,59 @@ struct SceneOptions: Equatable {
         if let v = source("outline") as? Bool { outline = v }
         if let v = source("lowest") as? NSNumber { lowest = min(max(v.floatValue, 0), 1) }
         if let v = source("fishCount") as? NSNumber { fishCount = min(max(v.intValue, 1), 5) }
+        if let v = source("crabCount") as? NSNumber { crabCount = min(max(v.intValue, 1), 5) }
+        for (key, at) in SceneOptions.spreads {
+            if let v = source(key) as? NSNumber { self[keyPath: at] = min(max(v.floatValue, 0), 0.5) }
+        }
         if let v = source("fishSize") as? NSNumber { fishSize = min(max(v.floatValue, -0.95), 2) }
         if let v = source("crabSize") as? NSNumber { crabSize = min(max(v.floatValue, -0.95), 2) }
-        if let v = source("fishSpread") as? NSNumber { fishSpread = min(max(v.floatValue, 0), 0.5) }
+        if let v = source("jelly") as? Bool { jelly = v }
+        if let v = source("jellyCount") as? NSNumber { jellyCount = min(max(v.intValue, 1), 5) }
+        if let v = source("jellySize") as? NSNumber { jellySize = min(max(v.floatValue, -0.95), 2) }
+        if let v = source("tentacles") as? NSNumber { tentacles = min(max(v.floatValue, -0.9), 3) }
+        if let v = source("arms") as? NSNumber { arms = min(max(v.floatValue, -0.9), 2) }
+        if let v = source("weight") as? NSNumber { weight = min(max(v.floatValue, -0.8), 1) }
+        if let v = source("hidden") as? [String] { hidden = Set(v.compactMap(Scenery.init)) }
     }
 
+    private static let spreads: [(String, WritableKeyPath<SceneOptions, Float>)] = [
+        ("fishSpread", \.fishSpread), ("lowestSpread", \.lowestSpread), ("crabSpread", \.crabSpread),
+        ("jellySpread", \.jellySpread), ("tentaclesSpread", \.tentaclesSpread), ("armsSpread", \.armsSpread),
+        ("weightSpread", \.weightSpread),
+    ]
+
     fileprivate var saved: [String: Any] {
-        ["fish": fish, "crab": crab, "outline": outline, "lowest": lowest, "fishCount": fishCount,
-         "fishSize": fishSize, "crabSize": crabSize, "fishSpread": fishSpread]
+        var all: [String: Any] = [
+            "fish": fish, "crab": crab, "outline": outline, "lowest": lowest, "fishCount": fishCount, "crabCount": crabCount,
+            "fishSize": fishSize, "crabSize": crabSize, "jelly": jelly, "jellyCount": jellyCount, "jellySize": jellySize,
+            "tentacles": tentacles, "arms": arms, "weight": weight, "hidden": hidden.map(\.rawValue).sorted()]
+        for (key, at) in SceneOptions.spreads { all[key] = self[keyPath: at] }
+        return all
     }
 
     func apply(to scene: ReefScene) {
         scene.lowest = lowest
         scene.showFish = fish
         scene.showCrab = crab
-        scene.crab.outlinedLegs = outline
+        for c in scene.crabs { c.outlinedLegs = outline }
         scene.fishCount = fishCount
-        // these three rebuild what they size
+        scene.crabCount = crabCount
+        scene.lowestSpread = lowestSpread
+        scene.showJelly = jelly
+        scene.jellyCount = jellyCount
+        // these rebuild what they size
         if scene.fishScale != 1 + fishSize { scene.fishScale = 1 + fishSize }
         if scene.fishSpread != fishSpread { scene.fishSpread = fishSpread }
         if scene.crabScale != 1 + crabSize { scene.crabScale = 1 + crabSize }
+        if scene.crabSpread != crabSpread { scene.crabSpread = crabSpread }
+        if scene.jellyScale != 1 + jellySize { scene.jellyScale = 1 + jellySize }
+        if scene.jellySpread != jellySpread { scene.jellySpread = jellySpread }
+        if scene.tentacles != 1 + tentacles { scene.tentacles = 1 + tentacles }
+        if scene.tentaclesSpread != tentaclesSpread { scene.tentaclesSpread = tentaclesSpread }
+        if scene.mouthArms != 1 + arms { scene.mouthArms = 1 + arms }
+        if scene.mouthArmsSpread != armsSpread { scene.mouthArmsSpread = armsSpread }
+        if scene.jellyWeight != 1 + weight { scene.jellyWeight = 1 + weight }
+        if scene.jellyWeightSpread != weightSpread { scene.jellyWeightSpread = weightSpread }
     }
 }
 
@@ -70,8 +122,9 @@ enum Settings {
         /// characters make a finer grid, with more columns and rows.
         var charSize: Float = 1
         var fps = 30
-        var reef = SceneOptions(fish: true, crab: true)
+        var reef = SceneOptions(fish: true, crab: true, jelly: true)
         var tank = SceneOptions(fish: false, crab: true)
+        var forest = SceneOptions(fish: false, crab: false, jelly: true, jellyCount: 3, jellySpread: 0.25)
 
         /// Whatever `source` has a value for replaces what is here.
         mutating func take(_ source: (String) -> Any?) {
@@ -84,21 +137,23 @@ enum Settings {
             if let v = source("charSize") as? NSNumber { charSize = v.floatValue }
             if let v = source("fps") as? NSNumber { fps = v.intValue }
             reef.take { source($0) }
-            tank.take { source(Settings.tankKey($0)) }
+            tank.take { source(Settings.key($0, in: "tank")) }
+            forest.take { source(Settings.key($0, in: "forest")) }
         }
 
         var saved: [String: Any] {
             var all: [String: Any] = ["music": music, "volume": volume, "hud": hud, "scene": scene,
                                       "charSize": charSize, "fps": fps]
             for (key, value) in reef.saved { all[key] = value }
-            for (key, value) in tank.saved { all[Settings.tankKey(key)] = value }
+            for (key, value) in tank.saved { all[Settings.key(key, in: "tank")] = value }
+            for (key, value) in forest.saved { all[Settings.key(key, in: "forest")] = value }
             return all
         }
     }
 
-    /// The aquarium's options are saved under the reef's names with "tank" in front.
-    fileprivate static func tankKey(_ key: String) -> String {
-        "tank" + key.prefix(1).uppercased() + key.dropFirst()
+    /// The other scenes' options are saved under the reef's names with "tank" or "forest" in front.
+    fileprivate static func key(_ key: String, in scene: String) -> String {
+        scene + key.prefix(1).uppercased() + key.dropFirst()
     }
 
     /// `~/Library/Application Support/com.a0s.AsciiReef/settings.plist`.
@@ -211,12 +266,12 @@ enum Settings {
     }
 
     static func options(for kind: SceneKind) -> SceneOptions {
-        kind == .aquarium ? current().tank : current().reef
+        kind == .aquarium ? current().tank : (kind == .forest ? current().forest : current().reef)
     }
 
     static func set(_ options: SceneOptions, for kind: SceneKind) {
         var v = current()
-        if kind == .aquarium { v.tank = options } else { v.reef = options }
+        if kind == .aquarium { v.tank = options } else if kind == .forest { v.forest = options } else { v.reef = options }
         save(v)
     }
 }

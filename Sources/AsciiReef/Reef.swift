@@ -9,7 +9,8 @@ final class Reef: Habitat {
     var bounds: SwimBounds
     private(set) var cam = Camera()
     var school: [Fish] = []
-    var crab: Crab?
+    var crabs: [Crab] = []
+    var drifters: [Jellyfish] = []
     let crabStart: V3
     let fishStart: V3
 
@@ -25,15 +26,18 @@ final class Reef: Habitat {
     private let visW: Float
     private let visH: Float
     private let topY: Float
+    /// the eye kept still, close to the sand or up in the water
+    private let still: Bool
 
-    /// `bare`: no anemone and no sea fans, the eye close to the sand.
-    init(grid: Grid, seed: UInt64, rng: inout RNG, bare: Bool) {
+    /// `bare`: no anemone and no sea fans, the eye close to the sand; `open`: or up in the water over it.
+    init(grid: Grid, seed: UInt64, rng: inout RNG, bare: Bool, open: Bool = false, hidden: Set<Scenery> = []) {
         self.grid = grid
+        still = bare
         // Fit the view: a landscape screen shows more water to the sides,
         // a portrait one more water above.
         let gridAspect = grid.aspect
         let landscape = gridAspect >= 2.5 / 2.35
-        let zoom: Float = bare ? 2.0 : 1
+        let zoom: Float = open ? 1.25 : (bare ? 2.0 : 1)
         if landscape {
             visH = 2.35 / zoom
             visW = visH * gridAspect
@@ -41,7 +45,7 @@ final class Reef: Habitat {
             visW = 2.5 / zoom
             visH = visW / gridAspect
         }
-        let horizon: Float = bare ? (landscape ? 0.3 : 0.42) : (landscape ? 0.69 : 0.74)
+        let horizon: Float = open ? 0.9 : bare ? (landscape ? 0.3 : 0.42) : (landscape ? 0.69 : 0.74)
         cam.aspect = grid.cellAspect
         cam.focal = Float(grid.rows) * cam.pos.z / visH
         cam.cx = Float(grid.cols) / 2
@@ -49,8 +53,9 @@ final class Reef: Habitat {
         topY = cam.pos.y + horizon * visH
 
         let rx = clampf(visW * 0.24, 0.7, 1.1)
-        seabed = Seabed(rx: rx, rz: 0.7, seed: seed, bare: bare)
-        anemone = Anemone(on: seabed, count: bare ? 0 : Int(36 * rx / 0.9), rng: &rng)
+        let alone = bare || hidden.contains(.anemone)
+        seabed = Seabed(rx: rx, rz: 0.7, seed: seed, bare: alone, level: bare)
+        anemone = Anemone(on: seabed, count: alone ? 0 : Int(36 * rx / 0.9), rng: &rng)
         bounds = SwimBounds(
             seabed: seabed,
             halfW: min(visW * 0.5, 3.8), top: min(topY, 3.6), eye: cam.pos,
@@ -72,7 +77,7 @@ final class Reef: Habitat {
         }
 
         // a few sea fans beside the anemone
-        let spots: [Float] = bare ? [] : (landscape ? [-1.0, 1.0, -1.75] : [-1.0, 1.0])
+        let spots: [Float] = bare || hidden.contains(.fans) ? [] : (landscape ? [-1.0, 1.0, -1.75] : [-1.0, 1.0])
         for side in spots {
             let x = side * (rx + rng.range(0.45, 0.8))
             if abs(x) > visW * 0.5 + 0.2 { continue }
@@ -106,7 +111,8 @@ final class Reef: Habitat {
     func step(dt h: Float, t time: Float, rng: inout RNG) {
         var movers: [Mover] = []
         movers += school as [Mover]
-        if let c = crab { movers.append(c) }
+        movers += crabs as [Mover]
+        movers += drifters as [Mover]
         anemone.step(dt: h, t: time, movers: movers)
         seabed.relax(h)
 
@@ -148,11 +154,14 @@ final class Reef: Habitat {
         }
     }
 
+    /// the drift the specks in the water show
+    func current(_ t: Float) -> V3 { V3(0.008 + 0.005 * sin(t * 0.2), 0, 0) }
+
     // MARK: drawing
 
     func look(_ time: Float) {
         // the eye drifts a little, enough for the layers to slide over each other
-        cam.pos.x = seabed.bare ? 0 : 0.22 * sin(time * 0.045)
+        cam.pos.x = still ? 0 : 0.22 * sin(time * 0.045)
         cam.pos.y = 0.45 + 0.03 * sin(time * 0.037)
     }
 
@@ -252,7 +261,7 @@ final class Reef: Habitat {
             let ex = p.x / (anemone.rx * 1.25), ez = p.z / 1.0
             b *= 0.15 + 0.85 * smooth(0.45, 1.25, (ex * ex + ez * ez).squareRoot())
         }
-        if let crab = crab {
+        for crab in crabs {
             let dx = p.x - crab.pos.x, dz = (p.z - crab.pos.z) * 1.3
             b *= 0.2 + 0.8 * smooth(0.12, 0.42, (dx * dx + dz * dz).squareRoot())
         }

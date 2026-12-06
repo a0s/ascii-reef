@@ -17,6 +17,8 @@ struct SwimBounds {
     var lowest: Float = 0
     /// The crab, when there is one: the fish rides up over it.
     var crab: V3?
+    /// any other crabs: it rides up over them too
+    var moreCrabs: [V3] = []
     var crabClawsUp = false
     /// in a tank: how far to either side the glass is
     var wall: Float?
@@ -24,6 +26,8 @@ struct SwimBounds {
     var scale: Float = 1
     /// in a tank: quiet places to hang in
     var nooks: [V3] = []
+    /// open water with no floor in sight: how far below the eye the picture ends, at the depth of the scene's middle
+    var deep: Float?
 
     /// As high as the fish can be at this depth and still be in view whole.
     func ceiling(_ z: Float) -> Float {
@@ -49,6 +53,10 @@ struct SwimBounds {
     func bed(_ x: Float, _ z: Float) -> Float {
         var y = yLo + seabed.height(x, z) + max(0.55 - yLo, 0) * smooth(1.3, 0.5, seabed.spread(x, z))
         if let c = crab {
+            let dx = x - c.x, dz = z - c.z
+            y = max(y, c.y + 0.62 * scale * smooth(0.8, 0.3, (dx * dx + dz * dz).squareRoot()))
+        }
+        for c in moreCrabs {
             let dx = x - c.x, dz = z - c.z
             y = max(y, c.y + 0.62 * scale * smooth(0.8, 0.3, (dx * dx + dz * dz).squareRoot()))
         }

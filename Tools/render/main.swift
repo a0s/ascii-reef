@@ -3,13 +3,17 @@
 //   reef-render [--size 1512x982] [--scale 2] [--times 5,12,30] [--seed 7]
 //               [--out frame.png] [--text] [--no-hud] [--lowest 0] [--no-fish] [--no-crab] [--char-size 1]
 //               [--outlined] [--still]       the crab's legs outlined and filled, not strokes; the crab without its restless fits
+//               [--no-jelly] [--jellies 1..5] [--jelly-size 0] [--jelly-spread 0] [--tentacles 0] [--arms 0] [--weight 0]
+//               [--crabs 1..5] [--crab-spread 0] [--spread 0]   how many crabs and how far from one size; --spread: every other spread at once
 //               [--scatter]                  the fish and the crab begin anywhere, as they do in the saver
-//               [--scene reef|aquarium]      which scene; [--crab-only] the crab close up on bare sand
+//               [--hide anemone,fans,stones,grass,clam,kelp]   leave these out of the scene
+//               [--scene reef|aquarium|forest]      which scene; [--crab-only] the crab close up on bare sand, [--jelly-only] a jellyfish in open water
 //   reef-render --size 1920x1080 --scale 1 --video 2,30,30 | ffmpeg -f rawvideo -pix_fmt bgra ...
 
 import AppKit
 import ImageIO
 import Metal
+import simd
 import UniformTypeIdentifiers
 
 var width = 1512, height = 982
@@ -22,10 +26,14 @@ var hud = true
 var lowest: Float = 0
 var charSize: CGFloat = 1
 var debug = false
-var showFish = true, showCrab = true
+var showFish = true, showCrab = true, showJelly = true
+var jellies = 1
+var jellySize: Float = 0, jellySpread: Float = 0, tentacles: Float = 0, mouthArms: Float = 0, weight: Float = 0
+var crabs = 1, crabSpread: Float = 0, spread: Float = 0
 var kind = SceneKind.reef
 var outline = false, fidget = true
 var scattered = false
+var hidden: Set<Scenery> = []
 var video: (start: Double, length: Double, fps: Double)?
 var cuesPath: String?
 
@@ -48,12 +56,24 @@ while !args.isEmpty {
     case "--debug": debug = true
     case "--no-fish": showFish = false
     case "--no-crab": showCrab = false
+    case "--no-jelly": showJelly = false
+    case "--jellies": jellies = Int(value()) ?? 1
+    case "--jelly-size": jellySize = Float(value()) ?? 0
+    case "--jelly-spread": jellySpread = Float(value()) ?? 0
+    case "--tentacles": tentacles = Float(value()) ?? 0
+    case "--arms": mouthArms = Float(value()) ?? 0
+    case "--weight": weight = Float(value()) ?? 0
+    case "--crabs": crabs = Int(value()) ?? 1
+    case "--crab-spread": crabSpread = Float(value()) ?? 0
+    case "--spread": spread = Float(value()) ?? 0
     case "--crab-only": kind = .stage
+    case "--jelly-only": kind = .water
     case "--scene": kind = SceneKind(rawValue: value()) ?? .reef
     case "--strokes": outline = false
     case "--outlined": outline = true
     case "--still": fidget = false
     case "--scatter": scattered = true
+    case "--hide": hidden = Set(value().split(separator: ",").compactMap { Scenery(rawValue: String($0)) })
     // with --video: when a claw snapped, a foot came down or the sand was dug, in seconds from the first frame
     case "--cues": cuesPath = value()
     case "--video":
@@ -76,13 +96,30 @@ else {
 let pw = Int(CGFloat(width) * scale), ph = Int(CGFloat(height) * scale)
 renderer.layout(pixels: CGSize(width: pw, height: ph), scale: scale, charSize: charSize)
 let scene = ReefScene(cols: renderer.cols, rows: renderer.rows, cellAspect: renderer.cellAspect, seed: seed, kind: kind,
-                      density: renderer.density, scattered: scattered)
-scene.crab.outlinedLegs = outline
-scene.crab.lively = fidget
+                      density: renderer.density, scattered: scattered, hidden: hidden)
+for c in scene.crabs {
+    c.outlinedLegs = outline
+    c.lively = fidget
+}
+scene.crabCount = crabs
+scene.crabSpread = crabSpread
+scene.lowestSpread = spread
+scene.tentaclesSpread = spread
+scene.mouthArmsSpread = spread
+scene.jellyWeightSpread = spread
 scene.showHUD = hud
 scene.lowest = lowest
-if kind != .stage { scene.showFish = showFish }
-scene.showCrab = showCrab
+if kind != .stage && kind != .water {
+    scene.showFish = showFish
+    scene.showCrab = showCrab
+}
+if kind != .stage { scene.showJelly = showJelly }
+scene.jellyCount = jellies
+scene.jellyScale = 1 + jellySize
+scene.jellySpread = jellySpread
+scene.tentacles = 1 + tentacles
+scene.mouthArms = 1 + mouthArms
+scene.jellyWeight = 1 + weight
 FileHandle.standardError.write("grid \(renderer.cols)x\(renderer.rows), cell \(renderer.cellW)x\(renderer.cellH) px\n".data(using: .utf8)!)
 
 let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: pw, height: ph, mipmapped: false)
@@ -141,6 +178,10 @@ for (index, t) in times.sorted().enumerated() {
         let c = scene.crab
         FileHandle.standardError.write(String(format: "       crab=(%.2f, %.2f, %.2f) yaw=%.0f° rear=%.2f\n",
             c.pos.x, c.pos.y, c.pos.z, c.yaw * 180 / .pi, c.rear).data(using: .utf8)!)
+        for (i, j) in scene.bloom.prefix(jellies).enumerated() where showJelly {
+            FileHandle.standardError.write(String(format: "       jelly %d=(%.2f, %.2f, %.2f) speed=%.3f up=%.2f in=%.2f %.2f Hz %@\n",
+                i, j.pos.x, j.pos.y, j.pos.z, simd_length(j.vel), j.axis.y, j.pulledIn, j.beatHz, j.mood).data(using: .utf8)!)
+        }
     }
     if asText {
         print(scene.text())

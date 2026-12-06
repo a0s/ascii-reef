@@ -9,10 +9,12 @@ final class Aquarium: Habitat {
     var bounds: SwimBounds
     private(set) var cam = Camera()
     var school: [Fish] = []
-    var crab: Crab?
+    var crabs: [Crab] = []
+    var drifters: [Jellyfish] = []
     let crabStart: V3
     let fishStart: V3
     let fishSize: Float = 0.52
+    let jellySize: Float = 0.36
     /// everything is said in characters on dark water, as on the reef: no light behind them
     let water = (top: V3(0.006, 0.016, 0.044), deep: V3(0.002, 0.005, 0.014))
 
@@ -39,7 +41,7 @@ final class Aquarium: Habitat {
     private let eyeY: Float
     private var stones: [Stone] = []
     private let weed: Weed
-    private let clam: Clam
+    private let clam: Clam?
     private struct Bubble { var p: V3; var v: Float; var ph: Float; var r: Float }
     private struct Speck { var p: V3; var ph: Float }
     private var bubbles: [Bubble] = []
@@ -51,7 +53,7 @@ final class Aquarium: Habitat {
     private var marks: [(c: Int, r: Int, z: Float, g: UInt8, color: V3)] = []
     private var gust: Float = 0
 
-    init(grid: Grid, seed: UInt64, rng: inout RNG) {
+    init(grid: Grid, seed: UInt64, rng: inout RNG, hidden: Set<Scenery> = []) {
         self.grid = grid
         // the front glass fills the picture: a wide screen gets a long tank, a tall one a deep column of water
         let aspect = grid.aspect
@@ -93,6 +95,8 @@ final class Aquarium: Habitat {
                                 tint: [mauve, rust, slate][k % 3] * rng.range(0.85, 1.1)))
         }
         self.stones = stones
+        // where they would be still counts for where the crab likes to be and the lamp is aimed
+        if hidden.contains(.stones) { stones = [] }
 
         func gravel(_ x: Float, _ z: Float) -> Float {
             let back = smooth(zF - 0.25, zB, z)
@@ -127,21 +131,24 @@ final class Aquarium: Habitat {
         let drift = side
         // in a tall tank it grows tall
         let tall = clampf(visH * 0.72, 1.0, 2.3)
-        weed.plant(at: -side * (wide - 0.42), zB + 0.36, count: 10, height: 0.55 * tall...tall, spread: 0.2,
-                   drift: drift, kind: 2, rng: &rng)
-        weed.plant(at: -side * 0.1 * wide, zB + 0.22, count: 7, height: 0.35 * tall...0.7 * tall, spread: 0.14,
-                   drift: drift, kind: 3, rng: &rng)
-        weed.plant(at: side * 0.66 * wide, zB + 0.75, count: 6, height: 0.25...0.5, spread: 0.1, drift: drift, kind: 1,
-                   rng: &rng)
-        // and more of it further along the tank, at the edge of what the glass shows
-        weed.plant(at: side * 1.42 * wide, zB + 0.4, count: 7, height: 0.45 * tall...0.85 * tall, spread: 0.18,
-                   drift: -drift, kind: 2, rng: &rng)
-        weed.plant(at: -side * 1.5 * wide, zB + 0.3, count: 6, height: 0.3 * tall...0.6 * tall, spread: 0.15,
-                   drift: drift, kind: 3, rng: &rng)
-        weed.plant(at: -side * (wide - 0.3), zF - 0.55, count: 5, height: 0.16...0.3, spread: 0.1, drift: drift, rng: &rng)
+        let grass = !hidden.contains(.grass)
+        if grass {
+            weed.plant(at: -side * (wide - 0.42), zB + 0.36, count: 10, height: 0.55 * tall...tall, spread: 0.2,
+                       drift: drift, kind: 2, rng: &rng)
+            weed.plant(at: -side * 0.1 * wide, zB + 0.22, count: 7, height: 0.35 * tall...0.7 * tall, spread: 0.14,
+                       drift: drift, kind: 3, rng: &rng)
+            weed.plant(at: side * 0.66 * wide, zB + 0.75, count: 6, height: 0.25...0.5, spread: 0.1, drift: drift, kind: 1,
+                       rng: &rng)
+            // and more of it further along the tank, at the edge of what the glass shows
+            weed.plant(at: side * 1.42 * wide, zB + 0.4, count: 7, height: 0.45 * tall...0.85 * tall, spread: 0.18,
+                       drift: -drift, kind: 2, rng: &rng)
+            weed.plant(at: -side * 1.5 * wide, zB + 0.3, count: 6, height: 0.3 * tall...0.6 * tall, spread: 0.15,
+                       drift: drift, kind: 3, rng: &rng)
+            weed.plant(at: -side * (wide - 0.3), zF - 0.55, count: 5, height: 0.16...0.3, spread: 0.1, drift: drift, rng: &rng)
+        }
 
         let cx = -side * 0.48 * wide, cz = zB + 0.7
-        clam = Clam(at: V3(cx, seabed.height(cx, cz), cz), heading: side * 0.45, size: 0.33, rng: &rng)
+        clam = hidden.contains(.clam) ? nil : Clam(at: V3(cx, seabed.height(cx, cz), cz), heading: side * 0.45, size: 0.33, rng: &rng)
         let ax = side * 0.12 * wide, az = zB + 0.32
         airStone = V3(ax, seabed.height(ax, az), az)
         for _ in 0..<Int(26 * wide) {
@@ -159,10 +166,10 @@ final class Aquarium: Habitat {
                             zHi: zF - 0.4, home: 1, homeZ: 0.7)
         bounds.wall = wide
         bounds.scale = small
-        bounds.nooks = [V3(-side * (wide - 0.75), y0 + 0.6, zB + 0.5), V3(-side * 0.1 * wide, y0 + 0.5, zB + 0.45)]
+        if grass { bounds.nooks = [V3(-side * (wide - 0.75), y0 + 0.6, zB + 0.5), V3(-side * 0.1 * wide, y0 + 0.5, zB + 0.45)] }
         ground = CrabGround(seabed: seabed, halfW: wide * cam.pos.z / eyeAway, eye: V3(0, eyeY, cam.pos.z), zBack: zB + 0.42, zFront: zF - 0.42,
                             home: 1, homeZ: 0.7)
-        let slab = stones[0]
+        let slab = self.stones[0]
         lampAt = V3(0.5 * slab.x, 0, zF - 0.85)
         ground.haunts = [
             (V3(-side * 0.15 * wide, 0, zF - 0.5), 0.45, 3),
@@ -172,8 +179,8 @@ final class Aquarium: Habitat {
             (V3(-side * 0.04 * wide, 0, zB + 1.15), 0.1, 1.2),
         ]
         // as near as it gets to something it cannot climb, its legs all but touch it
-        ground.blocks = stones[1..<heaped].map { (V3($0.x, 0, $0.z), max($0.ax, $0.az) + 0.3) }
-        ground.blocks.append((clam.at, clam.reach + 0.3))
+        ground.blocks = stones.isEmpty ? [] : stones[1..<heaped].map { (V3($0.x, 0, $0.z), max($0.ax, $0.az) + 0.3) }
+        if let clam = clam { ground.blocks.append((clam.at, clam.reach + 0.3)) }
         // nowhere it wants to go is a place it cannot stand
         let blocks = ground.blocks
         ground.haunts.removeAll { h in blocks.contains { simd_length(V3(h.at.x - $0.at.x, 0, h.at.z - $0.at.z)) < $0.r + h.spread } }
@@ -185,10 +192,11 @@ final class Aquarium: Habitat {
     func step(dt: Float, t: Float, rng: inout RNG) {
         var movers: [Mover] = []
         movers += school as [Mover]
-        if let c = crab { movers.append(c) }
+        movers += crabs as [Mover]
+        movers += drifters as [Mover]
         weed.step(dt: dt, t: t, movers: movers)
         seabed.relax(dt)
-        if clam.step(dt: dt, t: t, near: movers.map { $0.pos }, rng: &rng) {
+        if let clam = clam, clam.step(dt: dt, t: t, near: movers.map { $0.pos }, rng: &rng) {
             for _ in 0..<(7 + rng.int(6)) {
                 let r = rng.range(0.006, 0.022)
                 bubbles.append(Bubble(p: clam.mouth + V3(rng.range(-0.1, 0.1), rng.range(-0.03, 0.03), rng.range(-0.05, 0.05)),
@@ -231,6 +239,9 @@ final class Aquarium: Habitat {
         }
     }
 
+    /// the water goes to and fro along the tank, as the grass shows
+    func current(_ t: Float) -> V3 { V3(0.012 * sin(0.21 * t), 0, 0) }
+
     // MARK: the eye
 
     /// The eye sways a little in front of the glass. The glass itself stays where the screen is,
@@ -247,7 +258,7 @@ final class Aquarium: Habitat {
         marks.removeAll(keepingCapacity: true)
         drawTank(buf)
         weed.draw(buf, cam, lamp: top)
-        clam.draw(buf, cam) { self.caustic($0.x, $0.z, t) }
+        clam?.draw(buf, cam) { self.caustic($0.x, $0.z, t) }
         cast(cam)
         silt(cam)
         drawBubbles(buf, cam)
@@ -344,9 +355,12 @@ final class Aquarium: Habitat {
 
     /// How much of the lamp's light reaches a place on the floor: less under the crab.
     private func shade(_ x: Float, _ z: Float) -> Float {
-        guard let crab = crab else { return 1 }
-        let dx = x - crab.pos.x, dz = (z - crab.pos.z) * 1.2
-        return 0.3 + 0.7 * smooth(0.1, 0.4, (dx * dx + dz * dz).squareRoot())
+        var light: Float = 1
+        for crab in crabs {
+            let dx = x - crab.pos.x, dz = (z - crab.pos.z) * 1.2
+            light *= 0.3 + 0.7 * smooth(0.1, 0.4, (dx * dx + dz * dz).squareRoot())
+        }
+        return light
     }
 
     /// It is darker on the sand right beside a stone.
@@ -448,7 +462,7 @@ final class Aquarium: Habitat {
                 if m != Mat.wall && m != Mat.sand && m != Mat.empty && buf.glyph[i] != 0 {
                     let d = buf.depth[i]
                     let wx = cam.pos.x + (Float(c) + 0.5 - cam.cx) * d / (cam.focal * cam.aspect), wz = cam.pos.z - d
-                    let cast = m == Mat.shell || m == Mat.limb || m == Mat.body || m == Mat.direct
+                    let cast = m == Mat.shell || m == Mat.limb || m == Mat.body || m == Mat.direct || m == Mat.bell || m == Mat.frill
                     let far = smooth(zF - 0.6, zB, wz) * (cast ? 0.3 : 1)
                     var col = cast ? buf.color[i] : buf.color[i] * (0.86 + 0.6 * (lamp(wx, wz) - 0.68))
                     let grey = (col.x + col.y + col.z) / 3

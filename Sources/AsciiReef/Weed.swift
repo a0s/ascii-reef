@@ -4,7 +4,8 @@ import simd
 /// Sea grass: flat blades that are chains of points. They sway with the water, give way to
 /// whoever pushes through them and ease back.
 final class Weed {
-    static let nodes = 10
+    /// points along a blade
+    let nodes: Int
 
     struct Blade {
         var root: V3
@@ -28,26 +29,29 @@ final class Weed {
     private let seabed: Seabed
     /// which way the gusts of the pump go
     var gustWay: Float = 1
+    /// how far the water takes the blades with it, next to the grass of a tank
+    var sway: Float = 1
 
-    init(on seabed: Seabed) {
+    init(on seabed: Seabed, nodes: Int = 10) {
         self.seabed = seabed
+        self.nodes = nodes
     }
 
     /// A clump of blades growing from about one place, fanning out a little.
     func plant(at x: Float, _ z: Float, count: Int, height: ClosedRange<Float>, spread: Float, drift: Float,
-               kind: Int = 0, rng: inout RNG) {
-        let n = Weed.nodes
+               kind: Int = 0, wide: Float = 1, limp: Float = 1, rng: inout RNG) {
+        let n = nodes
         for i in 0..<count {
             let around = Float(i) * 2.39996 + rng.range(-0.3, 0.3)
             let out = spread * (0.2 + 0.8 * ((Float(i) + 0.5) / Float(count)).squareRoot())
             let rx = x + out * cos(around), rz = z + 0.6 * out * sin(around)
             let root = V3(rx, seabed.height(rx, rz) - 0.01, rz)
             let len = rng.range(height.lowerBound, height.upperBound)
-            let lean = rng.range(0.02, 0.16)
+            let lean = rng.range(0.02, 0.16) * limp
             let dir = norm(V3(lean * cos(around), 1, 0.5 * lean * sin(around)))
             // the tips all hang over the way the water mostly goes
             let outward = norm(V3(drift, 0, 0.25 * sin(around)))
-            let curl = rng.range(0.1, 0.3)
+            let curl = rng.range(0.1, 0.3) * limp
             var rest = [V3]()
             for k in 0..<n {
                 let u = Float(k) / Float(n - 1)
@@ -56,7 +60,7 @@ final class Weed {
                     - V3(0, 0.12 * curl * len * u * u * u, 0))
             }
             blades.append(Blade(
-                root: root, link: len / Float(n - 1), width: rng.range(0.032, 0.044) * (0.75 + 0.35 * min(len, 1)),
+                root: root, link: len / Float(n - 1), width: wide * rng.range(0.032, 0.044) * (0.75 + 0.35 * min(len, 1)),
                 shade: rng.uni(), kind: kind,
                 ph1: rng.range(0, TAU), ph2: rng.range(0, TAU), f1: rng.range(0.14, 0.32), f2: rng.range(0.1, 0.26),
                 face: rng.range(0, TAU), twist: rng.range(-2.4, 2.4),
@@ -65,7 +69,7 @@ final class Weed {
     }
 
     func step(dt: Float, t: Float, movers: [Mover]) {
-        let n = Weed.nodes
+        let n = nodes
         for a in blades.indices {
             let root = blades[a].root, link = blades[a].link
             let reach = link * Float(n - 1)
@@ -74,13 +78,13 @@ final class Weed {
                 // the water goes to and fro across the whole tank, and the long blades show it most
                 let s1 = sin(0.21 * t + root.x * 0.9 + root.z * 0.5 - 2.2 * u)
                 let s2 = cos(0.15 * t + root.x * 0.7 - 1.8 * u + 1)
-                let surge = V3(s1, 0, 0.4 * s2) * (0.15 * reach * pow(u, 1.6))
+                let surge = V3(s1, 0, 0.4 * s2) * (0.15 * sway * reach * pow(u, 1.6))
                 let w1 = sin(t * blades[a].f1 + blades[a].ph1 - 3.2 * u)
                 let w2 = cos(t * blades[a].f2 + blades[a].ph2 - 2.8 * u)
-                var own = V3(w1, 0, 0.6 * w2) * (0.07 * reach * u)
+                var own = V3(w1, 0, 0.6 * w2) * (0.07 * sway * reach * u)
                 // now and then the pump sends a gust through, from one end of the tank to the other
                 let front = (t.truncatingRemainder(dividingBy: 40)) * 0.3 - 2.5 - root.x * gustWay
-                own.x += gustWay * 0.22 * reach * u * u * exp(-front * front * 0.7)
+                own.x += gustWay * 0.22 * sway * reach * u * u * exp(-front * front * 0.7)
                 var bend = blades[a].bend[k] * exp(-dt / lerp(2.5, 5, u))
                 var p = blades[a].pos[k]
                 for m in movers {
@@ -127,7 +131,7 @@ final class Weed {
     }
 
     func draw(_ buf: CellBuffer, _ cam: Camera, lamp: Float) {
-        let n = Weed.nodes
+        let n = nodes
         var edge = [Vtx](repeating: Vtx(s: .zero, lum: 0, p: .zero), count: n * 3)
         var sc = [V3](repeating: .zero, count: n)
         var cl = [Float](repeating: 0, count: n)

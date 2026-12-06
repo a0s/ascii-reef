@@ -43,9 +43,9 @@ final class Crab: Mover {
     /// shell width in world units
     static let baseW: Float = 0.28
     private(set) var W = Crab.baseW
-    static let shellOid: UInt16 = 2
-    static let eyeOid: UInt16 = 3
-    static let limbOid: UInt16 = 10
+    let shellOid: UInt16
+    let eyeOid: UInt16
+    let limbOid: UInt16
     static let ramp: [UInt8] = Array(":=+x#%@".utf8)
 
     static let red = rgb(236, 62, 46)
@@ -223,7 +223,12 @@ final class Crab: Mover {
     private var chewing = false
     private var clock: Float = 0
 
-    init(at start: V3, ground g: CrabGround) {
+    /// The first has the numbers the one crab always had; each other a run of its own.
+    init(at start: V3, ground g: CrabGround, index: Int = 0) {
+        let run = 800 + 64 * UInt16(index)
+        shellOid = index == 0 ? 2 : run
+        eyeOid = index == 0 ? 3 : run + 1
+        limbOid = index == 0 ? 10 : run + 8
         pos = V3(start.x, g.height(start.x, start.z) + Crab.stance * W, start.z)
         bodyY = pos.y
         target = pos
@@ -328,7 +333,7 @@ final class Crab: Mover {
             return
         }
         let r = rng.uni()
-        inAnemone = r < 0.1
+        inAnemone = r < 0.1 && !g.seabed.bare
         if inAnemone {
             // up onto the crown from behind, in among the arms
             let a = rng.range(.pi + 0.2, TAU - 0.2), e = rng.range(0.5, 0.9)
@@ -492,6 +497,16 @@ final class Crab: Mover {
             }
         }
 
+        // a place another has taken is given up for the nearest free one
+        if walking {
+            for b in g.blocks {
+                let off = V3(target.x - b.at.x, 0, target.z - b.at.z), gap = simd_length(off)
+                if gap < b.r {
+                    let away = gap > 1e-3 ? off / gap : norm(V3(pos.x - b.at.x, 0, pos.z - b.at.z), V3(1, 0, 0))
+                    target = V3(b.at.x, target.y, b.at.z) + away * b.r
+                }
+            }
+        }
         var to = V3(target.x - pos.x, 0, target.z - pos.z)
         var dist = simd_length(to)
         if walking {
@@ -965,6 +980,15 @@ final class Crab: Mover {
         }
     }
 
+    func owns(_ id: UInt16) -> Bool {
+        id == shellOid || (id >= eyeOid && id < eyeOid + 2) || (id >= limbOid && id < limbOid + 50)
+    }
+
+    /// Moved bodily by another crab that is where it is: its feet catch up.
+    func shove(_ by: V3) {
+        pos += V3(by.x, 0, by.z)
+    }
+
     func pushOut(_ p: V3, margin: Float) -> V3? {
         let d = p - pos
         let far = 1.7 * W + margin
@@ -1074,7 +1098,7 @@ final class Crab: Mover {
                 P[i * NT + j] = world(lp)
             }
         }
-        surface(buf, cam, P, LP, rings: NA, around: NT, centre: pos, oid: Crab.shellOid, time: time)
+        surface(buf, cam, P, LP, rings: NA, around: NT, centre: pos, oid: shellOid, time: time)
 
         // two plates hang over its mouth, hinged at the top; they part when it chews
         for (i, side) in [Float(-1), 1].enumerated() {
@@ -1082,7 +1106,7 @@ final class Crab: Mover {
             tube(buf, cam,
                  [world(V3(0.42, 0.0, side * 0.045)), world(V3(0.455, -0.06, side * (0.05 + 0.03 * g))),
                   world(V3(0.43 + 0.03 * g, -0.125, side * (0.04 + 0.07 * g)))],
-                 [0.04 * W, 0.05 * W, 0.035 * W], [4.0, 4.3, 4.8], oid: Crab.limbOid + 40 + UInt16(i), time: time)
+                 [0.04 * W, 0.05 * W, 0.035 * W], [4.0, 4.3, 4.8], oid: limbOid + 40 + UInt16(i), time: time)
         }
 
         // eyes on stalks at the front corners: the stalks bend the way the eyes look, and now and then one folds down
@@ -1100,7 +1124,7 @@ final class Crab: Mover {
             }
             let eye = stalk[3]
             tube(buf, cam, stalk, [0.05 * W, 0.045 * W, 0.042 * W, 0.04 * W], [0.5, 0.5, 0.5, 0.5],
-                 oid: Crab.limbOid + 30 + UInt16(i), time: time)
+                 oid: limbOid + 30 + UInt16(i), time: time)
             let gaze = norm(F * e.look.x + U * e.look.y + S * e.look.z, F)
             let over = norm(U - gaze * simd_dot(U, gaze), F)
             let across = simd_cross(gaze, over)
@@ -1116,7 +1140,7 @@ final class Crab: Mover {
                     Q[r * K + k] = eye + (gaze * lp.x + over * lp.y + across * lp.z) * (0.095 * W)
                 }
             }
-            surface(buf, cam, Q, LQ, rings: R, around: K, centre: eye, oid: Crab.eyeOid + UInt16(i), time: time)
+            surface(buf, cam, Q, LQ, rings: R, around: K, centre: eye, oid: eyeOid + UInt16(i), time: time)
         }
 
         for (i, l) in legs.enumerated() {
@@ -1125,14 +1149,14 @@ final class Crab: Mover {
             // and each leg is lit a little differently from the next, so they do not merge
             let lit: Float = (simd_dot(foot - pos, cam.pos - pos) > 0 ? 1 : 0.7) * (i % 2 == 0 ? 1 : 0.8)
             let (pts, rad, tone) = legCurve(hip, knee, foot, l)
-            tube(buf, cam, pts, rad, tone, oid: Crab.limbOid + UInt16(i), lit: lit, time: time)
+            tube(buf, cam, pts, rad, tone, oid: limbOid + UInt16(i), lit: lit, time: time)
         }
 
         for (i, c) in claws.enumerated() {
             let n = UInt16(i)
             let (sh, elbow, wrist, hand, dir) = joints(c)
             tube(buf, cam, [sh, elbow, wrist], [0.07 * W, 0.065 * W, 0.06 * W], [0.05, 0.15, 0.25],
-                 oid: Crab.limbOid + 10 + n, time: time)
+                 oid: limbOid + 10 + n, time: time)
 
             // raised claws open towards each other, lowered ones upwards
             let wide = lerp(U, S * -c.side, rear)
@@ -1142,13 +1166,13 @@ final class Crab: Mover {
             // the palm runs into the finger that does not move
             tube(buf, cam, [at(-0.17, 0), at(-0.05, 0.01), at(0.09, -0.02), at(0.23, -0.1), at(0.4, -0.09)],
                  [0.07 * W, 0.13 * W, 0.115 * W, 0.06 * W, 0.018 * W], [2.0, 2.1, 2.3, 2.7, 3.0],
-                 oid: Crab.limbOid + 12 + n, time: time)
+                 oid: limbOid + 12 + n, time: time)
 
             let hinge = at(0.09, 0.07)
             let along = dir * cos(c.open) + across * sin(c.open)
             let out = across * cos(c.open) - dir * sin(c.open)
             tube(buf, cam, [hinge, hinge + (along * 0.15 + out * 0.035) * W, hinge + along * (0.32 * W)],
-                 [0.065 * W, 0.05 * W, 0.014 * W], [2.4, 2.7, 3.0], oid: Crab.limbOid + 14 + n, time: time)
+                 [0.065 * W, 0.05 * W, 0.014 * W], [2.4, 2.7, 3.0], oid: limbOid + 14 + n, time: time)
         }
     }
 

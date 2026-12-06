@@ -9,9 +9,16 @@
 #   Tools/reefctl get                 the options, as the saver reads them
 #   Tools/reefctl set k=v ...         music=on|off volume=0..1 hud=on|off lowest=0..1 fish=on|off crab=on|off
 #                                     outline=on|off (the crab's legs on the reef: outlined and filled, or strokes)
-#                                     scene=reef|aquarium|random tankfish=on|off tankcrab=on|off tankoutline=on|off
-#                                     fishcount=1..5 fishsize=-0.95..2 fishspread=0..0.5 crabsize=-0.95..2,
-#                                     and the same four and lowest with tank in front for the aquarium;
+#                                     scene=reef|aquarium|forest|random tankfish=on|off tankcrab=on|off tankoutline=on|off
+#                                     fishcount=1..5 fishsize=-0.95..2 fishspread=0..0.5 lowestspread=0..0.5
+#                                     crabcount=1..5 crabsize=-0.95..2 crabspread=0..0.5,
+#                                     jelly=on|off jellycount=1..5 jellysize=-0.95..2 jellyspread=0..0.5
+#                                     tentacles=-0.9..3 arms=-0.9..2 (a jellyfish's tentacles and the arms round its mouth),
+#                                     weight=-0.8..1 (how much heavier than the water it is),
+#                                     tentaclesspread= armsspread= weightspread=0..0.5 (how far they are from one another in each),
+#                                     and all of these and lowest with tank in front for the aquarium;
+#                                     hidden=anemone,fans tankhidden=stones,grass,clam foresthidden=kelp
+#                                     (what stands or grows in a scene and is left out of it; empty: all of it shown)
 #                                     charsize=0.05..2 (the size of the characters, for both scenes)
 #                                     fps=30|60 (frames a second)
 #   Tools/reefctl start               start the screen saver now
@@ -150,22 +157,28 @@ get)
     else
         echo "(no file yet: music=True volume=0.6 hud=True lowest=0 fish=True crab=True outline=False" \
              "scene=random tankFish=False tankCrab=True tankOutline=False;" \
-             "one fish, sizes as they are, charSize=1 fps=30)"
+             "jelly=True tankJelly=False, one fish, one jellyfish, sizes as they are, charSize=1 fps=30)"
     fi
     ;;
 
 set)
     shift
-    [ $# -gt 0 ] || die "set music=on|off volume=0..1 hud=on|off lowest=0..1 fish=on|off crab=on|off outline=on|off scene=reef|aquarium|random tankfish=on|off tankcrab=on|off tankoutline=on|off fishcount=1..5 fishsize=-0.95..2 fishspread=0..0.5 crabsize=-0.95..2 (and tank… for the aquarium, tanklowest= too) charsize=0.05..2 fps=30|60"
+    [ $# -gt 0 ] || die "set music=on|off volume=0..1 hud=on|off lowest=0..1 fish=on|off crab=on|off outline=on|off scene=reef|aquarium|forest|random tankfish=on|off tankcrab=on|off tankoutline=on|off fishcount=1..5 fishsize=-0.95..2 fishspread=0..0.5 lowestspread=0..0.5 crabcount=1..5 crabsize=-0.95..2 crabspread=0..0.5 jelly=on|off jellycount=1..5 jellysize=-0.95..2 jellyspread=0..0.5 tentacles=-0.9..3 arms=-0.9..2 weight=-0.8..1 tentaclesspread=0..0.5 armsspread=0..0.5 weightspread=0..0.5 (and tank… for the aquarium, tanklowest= too) hidden=anemone,fans tankhidden=stones,grass,clam foresthidden=kelp charsize=0.05..2 fps=30|60"
     python3 -I - "$SETTINGS" "$@" <<'EOF'
 import os, plistlib, sys
 path, pairs = sys.argv[1], sys.argv[2:]
 values = {"music": True, "volume": 0.6, "hud": True, "lowest": 0.0, "fish": True, "crab": True,
           "outline": False, "scene": "random", "tankFish": False, "tankCrab": True,
-          "tankOutline": False, "charSize": 1.0, "fps": 30}
-sizes = {"fishSize": (-0.95, 2), "fishSpread": (0, 0.5), "crabSize": (-0.95, 2)}
-names = ["tankFish", "tankCrab", "tankOutline", "fishCount", *sizes]
+          "tankOutline": False, "charSize": 1.0, "fps": 30, "jelly": True, "tankJelly": False}
+sizes = {"fishSize": (-0.95, 2), "fishSpread": (0, 0.5), "lowestSpread": (0, 0.5), "crabSize": (-0.95, 2), "crabSpread": (0, 0.5),
+         "jellySize": (-0.95, 2), "jellySpread": (0, 0.5), "tentacles": (-0.9, 3), "arms": (-0.9, 2),
+         "weight": (-0.8, 1), "tentaclesSpread": (0, 0.5), "armsSpread": (0, 0.5), "weightSpread": (0, 0.5)}
+counts = ["fishCount", "crabCount", "jellyCount"]
+names = ["tankFish", "tankCrab", "tankOutline", *counts, "jelly", *sizes]
 names += ["tank" + n[0].upper() + n[1:] for n in names[3:]] + ["tankLowest"]
+names += ["forest" + n[0].upper() + n[1:] for n in ["fish", "lowest", *names[3:4 + len(counts) + len(sizes)]] if not n.startswith("crab")]
+names += ["hidden", "tankHidden", "forestHidden"]
+scenery = {"hidden": {"anemone", "fans"}, "tankHidden": {"stones", "grass", "clam"}, "forestHidden": {"kelp"}}
 names.append("charSize")
 names.append("fps")
 if os.path.exists(path):
@@ -173,16 +186,19 @@ if os.path.exists(path):
 for pair in pairs:
     key, _, raw = pair.partition("=")
     key = {n.lower(): n for n in names}.get(key, key)
-    scene_key = key[4].lower() + key[5:] if key.startswith("tank") else key
+    scene_key = key
+    for scene in ("tank", "forest"):
+        if key.startswith(scene) and len(key) > len(scene):
+            scene_key = key[len(scene)].lower() + key[len(scene) + 1:]
     if key == "scene":
-        if raw not in ("reef", "aquarium", "random"):
-            sys.exit("reefctl: scene is reef, aquarium or random")
+        if raw not in ("reef", "aquarium", "forest", "random"):
+            sys.exit("reefctl: scene is reef, aquarium, forest or random")
         values[key] = raw
-    elif key in ("music", "hud", "fish", "crab", "outline", "tankFish", "tankCrab", "tankOutline"):
+    elif key in ("music", "hud", "fish", "crab", "outline", "jelly", "tankFish", "tankCrab", "tankOutline", "tankJelly", "forestFish", "forestJelly"):
         if raw.lower() not in ("on", "off", "true", "false", "1", "0", "yes", "no"):
             sys.exit(f"reefctl: {key} is on or off")
         values[key] = raw.lower() in ("on", "true", "1", "yes")
-    elif scene_key == "fishCount":
+    elif scene_key in counts:
         if raw not in "12345" or len(raw) != 1:
             sys.exit(f"reefctl: {key} is 1 to 5")
         values[key] = int(raw)
@@ -192,6 +208,11 @@ for pair in pairs:
         if not low <= v <= high:
             sys.exit(f"reefctl: {key} is between {low} and {high}")
         values[key] = v
+    elif key in scenery:
+        things = [t for t in raw.split(",") if t]
+        if not set(things) <= scenery[key]:
+            sys.exit(f"reefctl: {key} is a list of " + ", ".join(sorted(scenery[key])))
+        values[key] = things
     elif key == "fps":
         if raw not in ("30", "60"):
             sys.exit("reefctl: fps is 30 or 60")
@@ -201,7 +222,7 @@ for pair in pairs:
         if not 0.05 <= v <= 2:
             sys.exit(f"reefctl: {key} is between 0.05 and 2")
         values[key] = v
-    elif key in ("volume", "lowest", "tankLowest"):
+    elif key in ("volume", "lowest", "tankLowest", "forestLowest"):
         v = float(raw)
         if not 0 <= v <= 1:
             sys.exit(f"reefctl: {key} is between 0 and 1")

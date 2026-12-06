@@ -22,7 +22,8 @@ final class Seabed {
     private var dug = (x0: Float(0), x1: Float(0), z0: Float(0), z1: Float(0))
 
     /// The reef: dunes and a rise with the low body of the anemone on top of it.
-    init(rx: Float, rz: Float, seed: UInt64, bare: Bool = false) {
+    /// `bare`: no anemone; `level`: and the sand flat in the middle with no dune close to the eye.
+    init(rx: Float, rz: Float, seed: UInt64, bare: Bool = false, level: Bool = true) {
         self.rx = rx
         self.rz = rz
         self.bare = bare
@@ -40,14 +41,15 @@ final class Seabed {
             let front = 0.24 * exp(-pow((z - 3.1) / 0.9, 2))
             for i in 0..<nx {
                 let x = x0 + Float(i) * cell
-                let e = spread(x, z)
+                let e = (x * x / (rx * rx) + z * z / (rz * rz)).squareRoot()
                 let dunes = 0.2 * (vnoise(x * 0.33 + ox, z * 0.26 + oz) - 0.5)
                     + 0.16 * (vnoise(x * 0.85 + oz, z * 0.7 + ox) - 0.5)
                     + 0.04 * (vnoise(x * 2.1 + ox, z * 1.7 + oz) - 0.5)
                 let rise = bare ? 0 : 0.14 * exp(-e * e / 5)
                 // level ground where the anemone stands
-                grid[j * nx + i] = dunes * (0.25 + 0.75 * smooth(1.05, 1.9, e)) + rise
-                    + (bare ? 0 : front * smooth(0.1, 0.9, near * x) + Seabed.body(e))
+                let calm = bare && !level ? 1 : 0.25 + 0.75 * smooth(1.05, 1.9, e)
+                grid[j * nx + i] = dunes * calm + rise
+                    + (bare && level ? 0 : front * smooth(0.1, 0.9, near * x)) + (bare ? 0 : Seabed.body(e))
             }
         }
     }
@@ -81,7 +83,7 @@ final class Seabed {
 
     /// 1 on the edge of the anemone's body, less inside it.
     @inline(__always) func spread(_ x: Float, _ z: Float) -> Float {
-        guard rx > 0 else { return .greatestFiniteMagnitude }
+        guard rx > 0, !bare else { return .greatestFiniteMagnitude }
         let ex = x / rx, ez = z / rz
         return (ex * ex + ez * ez).squareRoot()
     }

@@ -8,10 +8,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue)
 
-A macOS screen saver with two scenes, both drawn in text characters. On the
-reef a clownfish lives in a sea anemone and a crab keeps to the sand around it.
+A macOS screen saver with three scenes, all drawn in text characters. On the
+reef a clownfish lives in a sea anemone, a crab keeps to the sand around it and
+a moon jellyfish drifts overhead.
 In the aquarium the crab has a small sea-water tank to itself: sea grass, a
-giant clam, a stone to climb on, air bubbling up. A slow underwater ambient
+giant clam, a stone to climb on, air bubbling up. In the kelp forest jellyfish
+drift in open water between tall, taut stems of kelp. A slow underwater ambient
 loop plays along.
 
 ```sh
@@ -37,6 +39,11 @@ It was built with Claude Code. How that went:
 <p align="center">
   <img src="docs/crab.gif" width="820"
        alt="The crab close up: it picks at the sand, rears up with its claws raised and snapping, and settles again">
+</p>
+
+<p align="center">
+  <img src="docs/jelly.gif" width="820"
+       alt="A moon jellyfish close up: its bell pulls in and springs back, it glides towards the eye and tips over, its tentacles and mouth arms trailing">
 </p>
 
 ## Install
@@ -67,7 +74,7 @@ make install
 ```
 
 `make run` opens the saver in a window if you want a look before installing;
-`make reef` and `make aquarium` open one scene by name.
+`make reef`, `make aquarium` and `make forest` open one scene by name.
 
 It needs macOS 13 or later and runs on Apple silicon and Intel.
 
@@ -121,10 +128,10 @@ is saved as you change it. The window can be resized and zoomed.
   at 30 frames a second, and down to about a third at 60.
 - **Frame rate.** 30 or 60 frames a second. At 60 everything moves more
   smoothly, for twice the work; the default is 30.
-- **Screen saver.** The scene the screen saver shows: **Reef**, **Aquarium** or
-  **Random**, one of the two picked each time the screen saver starts and for
-  each display on its own. The default is Random.
-- **Shown here.** The scene in the window, **Reef** or **Aquarium**. The
+- **Screen saver.** The scene the screen saver shows: **Reef**, **Aquarium**,
+  **Kelp forest** or **Random**, one of the three picked each time the screen
+  saver starts and for each display on its own. The default is Random.
+- **Shown here.** The scene in the window, **Reef**, **Aquarium** or **Kelp**. The
   options under it belong to that scene: each scene keeps its own.
 - **Fish.** Whether the fish lives in the scene. On for the reef, off for the
   aquarium by default: turn it on there and a small clownfish shares the tank.
@@ -135,11 +142,34 @@ is saved as you change it. The window can be resized and zoomed.
   of its range. The default is 0.00.
 - **Fish size** and **Crab size.** Larger or smaller than the scene makes them,
   from -95% to +200%.
-- **Size spread.** With more than one fish, how far they are from one size.
-- **Crab.** Whether the crab lives in the scene. On by default in both.
+- **Spread.** Under every knob of a creature there is one, set in behind a
+  turned arrow: with more than one of them, how far they are from one another
+  in what the knob above sets, either way, up to ±50%. The first stays as set,
+  and no two things are spread the same way round, so the largest is not also
+  the heaviest.
+- **Jellyfish.** Whether moon jellyfish drift through the scene, and **how
+  many**: one to five, each in a colour of its own. On for the reef, off for
+  the aquarium, and three of them in the kelp forest by default.
+- **Jellyfish size.** As for the fish.
+- **Tentacles.** How long the tentacles round the edge of the bell are, from
+  -90% to +300%. At 0% they are a moon jellyfish's own: short.
+- **Mouth arms.** How large the four frilled arms that hang from the middle of
+  a jellyfish are, from -90% to +200%.
+- **Weight.** How much heavier than the water a jellyfish is, from -80% to
+  +100%. A lighter one hangs in the water between beats and swims gently; a
+  heavier one sinks sooner and has to beat harder and more often.
+- **Crab.** Whether a crab lives in the scene, and **how many**: one to
+  five. They go round each other and give up a place another has taken. On by default on the reef and
+  in the aquarium; the kelp forest has no floor, so no crab.
 - **Crab's legs.** How the crab's legs are drawn: **Strokes**, as lines that
   run along them, or **Outlined**, with an outline and a filling like its
   claws. The default is Strokes.
+- **Scenery.** What stands or grows in the scene, each of it shown or left
+  out: on the reef the **anemone and its mound** and the **red sea fans**, in
+  the aquarium the **stones**, the **sea grass** and the **clam**, in the kelp
+  forest the **kelp**. All of it is shown by default. Without the anemone the
+  sand runs on in dunes where its mound was. The scene starts over, in the
+  same place, when one of these changes.
 - **Sizes to 0%** puts the sizes of the scene back; **Start over** begins the
   scene again; **Zoom** fills the screen with the window or puts it back.
 
@@ -159,6 +189,9 @@ of an arm, takes the stroke that runs in its direction: `|`, `/`, `\` or `-`.
 | `Sources/AsciiReef/Seabed.swift` | The floor: low dunes and the rise the anemone sits on, as a height map that everything stands on. A claw leaves a hollow in it that slowly fills in again. |
 | `Sources/AsciiReef/Fish.swift` | The clownfish: where it wants to go, how the tail beat pushes it, the bending body, the face, and fins made of single rays. |
 | `Sources/AsciiReef/Crab.swift` | The crab, a Sally Lightfoot that keeps to the background: it runs sideways in short bursts behind and beside the anemone on eight legs that each find their own footing, stops dead, picks at the sand with its claws, wipes an eye, climbs in among the arms, and puts its claws up and darts away when the fish comes close. Its eyes look about on their own, on stalks that bend. |
+| `Sources/AsciiReef/Jellyfish.swift` | The moon jellyfish: a bell whose wall is pulled in by its ring muscle and springs back, the push of that wall on the water, which is all that moves and turns it, and the tentacles and mouth arms, chains that the water around the bell takes along. |
+| `Sources/AsciiReef/Forest.swift` | The kelp forest: open water, and stands of kelp rising through it from below the picture. |
+| `Sources/AsciiReef/Kelp.swift` | The kelp: a long thin stem from the floor to the surface, held taut between the two, small plump leaves all round it with their tips up, and an amber float swelling it here and there. It cannot lean: a slow bend runs up it as along a string, and it gives a little to whoever pushes through. |
 | `Sources/AsciiReef/Anemone.swift` | The anemone: a low body and the arms that grow from it. Each arm is a chain of points that sways in the surge, springs back and moves out of the way of the fish and the crab. |
 | `Sources/AsciiReef/Scene.swift` | Light shafts, the sand with its lit crests and ripple marks, the silt the crab stirs up, drifting specks, bubbles and sea fans, plus the step that turns shaded cells into characters. |
 | `Sources/AsciiReef/Renderer.swift` | One full-screen Metal pass that looks each pixel up in a glyph atlas and adds a soft glow. |
@@ -187,6 +220,7 @@ get a different piece.
 | `make run` | opens the saver in a window, with sound |
 | `make stage` | opens what **Options…** opens: a scene with its options beside it |
 | `make crab` | opens the crab alone, close up: `1` switches how its legs are drawn, `2` its restless fits |
+| `make jelly` | opens a jellyfish alone in open water: `1` to `5` how many, `[` `]` its tentacles, `,` `.` its mouth arms, `;` `'` its weight, `-` `=` its size |
 | `make check` | loads the bundle and draws 30 frames without showing anything |
 | `make frame` | renders one frame to `build/frame.png` |
 | `make promo` | renders 16:9 and 9:16 preview clips with sound into `promo/` (needs ffmpeg) |

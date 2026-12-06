@@ -126,7 +126,7 @@ public final class AsciiReefView: ScreenSaverView {
         return NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.loginwindow"
     }
 
-    private static func anyScene() -> SceneKind { Bool.random() ? .reef : .aquarium }
+    private static func anyScene() -> SceneKind { [.reef, .aquarium, .forest].randomElement() ?? .reef }
 
     private func readOptions() {
         // a view that is running takes the new pace as it is set
@@ -139,6 +139,7 @@ public final class AsciiReefView: ScreenSaverView {
         switch choice {
         case .reef: kind = .reef
         case .aquarium: kind = .aquarium
+        case .forest: kind = .forest
         case .random: kind = drawn
         }
         options = Settings.options(for: kind)
@@ -256,11 +257,11 @@ public final class AsciiReefView: ScreenSaverView {
         guard let resized = canvas.layout(charSize: charSize) else { return }
         let renderer = canvas.renderer
         if resized || scene == nil || scene?.cols != renderer.cols || scene?.rows != renderer.rows
-            || scene?.kind != kind || (scene?.time ?? 0) > 6 * 3600 {
+            || scene?.kind != kind || scene?.hidden != options.hidden || (scene?.time ?? 0) > 6 * 3600 {
             scene = ReefScene(
                 cols: renderer.cols, rows: renderer.rows, cellAspect: renderer.cellAspect,
                 seed: UInt64.random(in: 1...UInt64.max >> 1), kind: kind, density: renderer.density,
-                scattered: true)
+                scattered: true, hidden: options.hidden)
             log.info("scene: \(self.kind.rawValue, privacy: .public)")
         }
         guard let scene = scene else { return }

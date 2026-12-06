@@ -7,7 +7,7 @@ SWIFTC    := xcrun swiftc
 OPT       := -O -wmo -enforce-exclusivity=unchecked
 SWIFTFLAGS := $(OPT) -swift-version 5 -parse-as-library -module-name $(NAME)
 
-CORE      := $(addprefix Sources/AsciiReef/,Core.swift CellBuffer.swift Seabed.swift Fish.swift Crab.swift Anemone.swift Habitat.swift Reef.swift Weed.swift Clam.swift Aquarium.swift Scene.swift Renderer.swift)
+CORE      := $(addprefix Sources/AsciiReef/,Core.swift CellBuffer.swift Seabed.swift Fish.swift Crab.swift Jellyfish.swift Anemone.swift Habitat.swift Reef.swift Weed.swift Kelp.swift Clam.swift Aquarium.swift Forest.swift Scene.swift Renderer.swift)
 SOURCES   := $(wildcard Sources/AsciiReef/*.swift)
 INSTALL_DIR := $(HOME)/Library/Screen Savers
 
@@ -35,7 +35,7 @@ else
 NOTARY_AUTH := --keychain-profile "$(NOTARY_PROFILE)"
 endif
 
-.PHONY: all saver install uninstall run reef aquarium check crab stage music thumbnail frame promo zip notarize dmg clean
+.PHONY: all saver install uninstall run reef aquarium forest check crab jelly stage music thumbnail frame promo zip notarize dmg clean
 
 all: saver
 
@@ -77,7 +77,7 @@ build/reef-host: Tools/host/main.swift
 run: $(SAVER) build/reef-host
 	build/reef-host $(SAVER)
 
-reef aquarium: $(SAVER) build/reef-host
+reef aquarium forest: $(SAVER) build/reef-host
 	build/reef-host $(SAVER) --scene $@
 
 # load the bundle and draw a second's worth of frames without showing anything
@@ -85,6 +85,7 @@ check: $(SAVER) build/reef-host
 	build/reef-host $(SAVER) --preview --frames 30
 	build/reef-host $(SAVER) --mute --frames 30 --scene reef
 	build/reef-host $(SAVER) --mute --frames 30 --scene aquarium
+	build/reef-host $(SAVER) --mute --frames 30 --scene forest
 
 # the off-screen renderer: `make frame` writes build/frame.png
 build/reef-render: $(CORE) Tools/render/main.swift
@@ -98,6 +99,14 @@ build/reef-crab: $(CORE) Tools/crab/main.swift
 
 crab: build/reef-crab
 	build/reef-crab
+
+# a jellyfish in open water: 1-5 how many, [ and ] its tentacles, , and . its mouth arms, ; and ' its weight, - and = its size
+build/reef-jelly: $(CORE) Tools/jelly/main.swift
+	@mkdir -p build
+	$(SWIFTC) $(OPT) -swift-version 5 -module-name ReefJelly $(CORE) Tools/jelly/main.swift -o $@
+
+jelly: build/reef-jelly
+	build/reef-jelly
 
 # what "Options…" opens: a scene in a window with its options beside it, changed while it runs
 stage: $(SAVER) build/reef-host
