@@ -34,8 +34,6 @@ protocol Habitat: AnyObject {
     var fishSize: Float { get }
     /// the water behind everything, at the top of the picture and at its bottom
     var water: (top: V3, deep: V3) { get }
-    /// how far from the eye things start to dim
-    var hazeFrom: Float { get }
 
     func step(dt: Float, t: Float, rng: inout RNG)
     func look(_ t: Float)
@@ -49,7 +47,6 @@ protocol Habitat: AnyObject {
 
 extension Habitat {
     var fishSize: Float { 1.2 }
-    var hazeFrom: Float { 4.7 }
     var water: (top: V3, deep: V3) { (V3(0.016, 0.026, 0.050), V3(0.004, 0.006, 0.012)) }
     func finish(_ buf: CellBuffer, backdrop: inout [V3], t: Float) {}
 }

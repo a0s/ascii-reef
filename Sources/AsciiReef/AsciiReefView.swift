@@ -7,6 +7,18 @@ private let log = Logger(subsystem: "com.a0s.AsciiReef", category: "saver")
 @objc(AsciiReefView)
 public final class AsciiReefView: ScreenSaverView {
     private var canvas: SurfaceCanvas?
+    /// The displays draw their scenes one after another on a thread of their own, as long as that keeps up.
+    /// When frames are left out there, each display draws on its own: threads running side by side keep
+    /// up further, but cost a third more of the processor, so they are not the first choice.
+    private static let together = DispatchQueue(label: "com.a0s.AsciiReef.scenes", qos: .userInteractive)
+    private let alone = DispatchQueue(label: "com.a0s.AsciiReef.scene", qos: .userInteractive)
+    private static var apart = false
+    /// frames left out while together, and since when they are counted
+    private static var missed = (count: 0, since: 0.0)
+    /// how long the last frame took to work out and draw, seconds
+    private var took: Double = 0
+    /// a frame is being drawn: the scene and the canvas are the other thread's until it is back
+    private var busy = false
     private var scene: ReefScene?
     private var lastFrame: CFTimeInterval = 0
     private var holdsMusic = false
@@ -46,7 +58,7 @@ public final class AsciiReefView: ScreenSaverView {
     }
 
     private func setUp() {
-        animationTimeInterval = 1.0 / 30.0
+        animationTimeInterval = 1 / Double(Settings.fps)
         wantsLayer = true
         AsciiReefView.live.add(self)
         log.info("view \(Int(self.bounds.width))x\(Int(self.bounds.height)) in \(ProcessInfo.processInfo.processName, privacy: .public)[\(getpid())]")
@@ -117,6 +129,8 @@ public final class AsciiReefView: ScreenSaverView {
     private static func anyScene() -> SceneKind { Bool.random() ? .reef : .aquarium }
 
     private func readOptions() {
+        // a view that is running takes the new pace as it is set
+        animationTimeInterval = 1 / Double(Settings.fps)
         showHUD = Settings.hud
         charSize = Settings.charSize
         choice = Settings.scene
@@ -227,6 +241,11 @@ public final class AsciiReefView: ScreenSaverView {
 
     private func drawFrame() {
         guard let canvas = canvas else { return }
+        // a frame that is not ready when the next is due is not waited for: that one is left out
+        if busy {
+            AsciiReefView.missedOne()
+            return
+        }
         if musicPending {
             startMusicIfWanted()
             if holdsMusic || CACurrentMediaTime() > musicDeadline { musicPending = false }
@@ -252,9 +271,40 @@ public final class AsciiReefView: ScreenSaverView {
         scene.showHUD = showHUD && !isThumbnail
         scene.fps = canvas.fps
         options.apply(to: scene)
-        scene.advance(Float(dt))
-        scene.render()
-        if canvas.show(scene) { framesDrawn += 1 }
+        guard let frame = canvas.next() else { return }
+        busy = true
+        if AsciiReefView.apart {
+            // what they take apart is more than they would take together, so this is on the safe side
+            let all = AsciiReefView.live.allObjects.filter { !$0.dormant }.reduce(0) { $0 + $1.took }
+            if all < 0.5 * animationTimeInterval { AsciiReefView.apart = false }
+        }
+        (AsciiReefView.apart ? alone : AsciiReefView.together).async { [weak self] in
+            let began = CACurrentMediaTime()
+            scene.advance(Float(dt))
+            scene.render()
+            let drawn = canvas.draw(scene, into: frame)
+            let took = CACurrentMediaTime() - began
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.busy = false
+                self.took = took
+                // not if the scene was dropped or changed meanwhile
+                if drawn, self.scene === scene, canvas.present(frame) { self.framesDrawn += 1 }
+            }
+        }
+    }
+
+    /// Together, a few frames left out within two seconds send the displays apart; one now and then does not.
+    private static func missedOne() {
+        guard !apart else { return }
+        let now = CACurrentMediaTime()
+        if now - missed.since > 2 { missed = (0, now) }
+        missed.count += 1
+        if missed.count >= 6 {
+            apart = true
+            missed = (0, now)
+            log.info("the displays draw apart")
+        }
     }
 
     // MARK: options

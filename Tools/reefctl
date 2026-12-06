@@ -13,6 +13,7 @@
 #                                     fishcount=1..5 fishsize=-0.95..2 fishspread=0..0.5 crabsize=-0.95..2,
 #                                     and the same four and lowest with tank in front for the aquarium;
 #                                     charsize=0.05..2 (the size of the characters, for both scenes)
+#                                     fps=30|60 (frames a second)
 #   Tools/reefctl start               start the screen saver now
 #   Tools/reefctl stop                dismiss it (a press of shift)
 #   Tools/reefctl hosts               legacyScreenSaver processes: age, CPU, what they loaded
@@ -149,23 +150,24 @@ get)
     else
         echo "(no file yet: music=True volume=0.6 hud=True lowest=0 fish=True crab=True outline=False" \
              "scene=random tankFish=False tankCrab=True tankOutline=False;" \
-             "one fish, sizes as they are, charSize=1)"
+             "one fish, sizes as they are, charSize=1 fps=30)"
     fi
     ;;
 
 set)
     shift
-    [ $# -gt 0 ] || die "set music=on|off volume=0..1 hud=on|off lowest=0..1 fish=on|off crab=on|off outline=on|off scene=reef|aquarium|random tankfish=on|off tankcrab=on|off tankoutline=on|off fishcount=1..5 fishsize=-0.95..2 fishspread=0..0.5 crabsize=-0.95..2 (and tank… for the aquarium, tanklowest= too) charsize=0.05..2"
+    [ $# -gt 0 ] || die "set music=on|off volume=0..1 hud=on|off lowest=0..1 fish=on|off crab=on|off outline=on|off scene=reef|aquarium|random tankfish=on|off tankcrab=on|off tankoutline=on|off fishcount=1..5 fishsize=-0.95..2 fishspread=0..0.5 crabsize=-0.95..2 (and tank… for the aquarium, tanklowest= too) charsize=0.05..2 fps=30|60"
     python3 -I - "$SETTINGS" "$@" <<'EOF'
 import os, plistlib, sys
 path, pairs = sys.argv[1], sys.argv[2:]
 values = {"music": True, "volume": 0.6, "hud": True, "lowest": 0.0, "fish": True, "crab": True,
           "outline": False, "scene": "random", "tankFish": False, "tankCrab": True,
-          "tankOutline": False, "charSize": 1.0}
+          "tankOutline": False, "charSize": 1.0, "fps": 30}
 sizes = {"fishSize": (-0.95, 2), "fishSpread": (0, 0.5), "crabSize": (-0.95, 2)}
 names = ["tankFish", "tankCrab", "tankOutline", "fishCount", *sizes]
 names += ["tank" + n[0].upper() + n[1:] for n in names[3:]] + ["tankLowest"]
 names.append("charSize")
+names.append("fps")
 if os.path.exists(path):
     values.update(plistlib.load(open(path, "rb")))
 for pair in pairs:
@@ -190,6 +192,10 @@ for pair in pairs:
         if not low <= v <= high:
             sys.exit(f"reefctl: {key} is between {low} and {high}")
         values[key] = v
+    elif key == "fps":
+        if raw not in ("30", "60"):
+            sys.exit("reefctl: fps is 30 or 60")
+        values[key] = int(raw)
     elif key == "charSize":
         v = float(raw)
         if not 0.05 <= v <= 2:

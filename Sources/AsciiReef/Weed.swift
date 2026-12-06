@@ -148,7 +148,7 @@ final class Weed {
                 let w = b.width * (0.55 + 0.9 * u) * (1 - pow(u, 3)) + 0.004
                 // more light the nearer the lamp, and on the side that is turned to the eye
                 let facing = abs(simd_dot(nrm, norm(cam.pos - b.pos[k])))
-                let l = (0.5 + 0.5 * smooth(0, lamp, b.pos[k].y)) * (0.7 + 0.3 * facing) * (0.6 + 0.4 * fog(sc[k].z))
+                let l = (0.5 + 0.5 * smooth(0, lamp, b.pos[k].y)) * (0.7 + 0.3 * facing) * (0.6 + 0.4 * cam.fog(sc[k].z))
                 cl[k] = l
                 // the half of the code a blade's colour is in: its shade, and red or green
                 let code = u + 2 * Float(b.kind) + 8 * Float(Int(b.shade * 7.99))

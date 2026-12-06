@@ -182,12 +182,12 @@ final class Reef: Habitat {
             for s in c.segs {
                 let a = cam.project(swayed(s.a, c, time))
                 let b = cam.project(swayed(s.b, c, time))
-                let lit = (0.35 + 0.9 * (s.b.y - c.foot)) * fog(b.z)
+                let lit = (0.35 + 0.9 * (s.b.y - c.foot)) * cam.fog(b.z)
                 buf.stroke(a, b, c.tint * min(lit, 0.85))
             }
             for (i, t) in c.tips.enumerated() {
                 let p = cam.project(swayed(t, c, time) + V3(0, 0.02, 0))
-                let lit = min((0.5 + 0.9 * (t.y - c.foot)) * fog(p.z), 1)
+                let lit = min((0.5 + 0.9 * (t.y - c.foot)) * cam.fog(p.z), 1)
                 buf.plot(V3(p.x, p.y, p.z - 0.01), i % 3 == 0 ? ch("o") : ch("*"), c.tint * lit)
             }
         }
@@ -268,7 +268,7 @@ final class Reef: Habitat {
             let w = 0.5 + 0.5 * sin(time * s.sp + s.ph)
             let b = 0.3 + 0.7 * w * w
             let g: UInt8 = b < 0.5 ? ch(".") : (b < 0.8 ? ch("+") : ch("*"))
-            buf.plot(p, g, blue * (b * (0.45 + 0.55 * fog(p.z))))
+            buf.plot(p, g, blue * (b * (0.45 + 0.55 * cam.fog(p.z))))
         }
     }
 
@@ -278,7 +278,7 @@ final class Reef: Habitat {
             let p = cam.project(b.p)
             if p.z < 0.6 { continue }
             let g: UInt8 = b.size < 0.4 ? ch(".") : (b.size < 0.75 ? ch("o") : ch("O"))
-            buf.plot(p, g, pale * (0.85 * fog(p.z)))
+            buf.plot(p, g, pale * (0.85 * cam.fog(p.z)))
         }
     }
 

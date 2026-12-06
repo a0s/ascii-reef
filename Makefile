@@ -3,7 +3,9 @@ SAVER     := build/$(NAME).saver
 MIN_OS    := 13.0
 ARCHS     := arm64 x86_64
 SWIFTC    := xcrun swiftc
-SWIFTFLAGS := -O -wmo -swift-version 5 -parse-as-library -module-name $(NAME)
+# the checks of exclusive access the runtime makes cost a quarter of the frame, and the scene has one owner
+OPT       := -O -wmo -enforce-exclusivity=unchecked
+SWIFTFLAGS := $(OPT) -swift-version 5 -parse-as-library -module-name $(NAME)
 
 CORE      := $(addprefix Sources/AsciiReef/,Core.swift CellBuffer.swift Seabed.swift Fish.swift Crab.swift Anemone.swift Habitat.swift Reef.swift Weed.swift Clam.swift Aquarium.swift Scene.swift Renderer.swift)
 SOURCES   := $(wildcard Sources/AsciiReef/*.swift)
@@ -87,12 +89,12 @@ check: $(SAVER) build/reef-host
 # the off-screen renderer: `make frame` writes build/frame.png
 build/reef-render: $(CORE) Tools/render/main.swift
 	@mkdir -p build
-	$(SWIFTC) -O -wmo -swift-version 5 -module-name ReefRender $(CORE) Tools/render/main.swift -o $@
+	$(SWIFTC) $(OPT) -swift-version 5 -module-name ReefRender $(CORE) Tools/render/main.swift -o $@
 
 # the crab alone, close up, in a window: 1 switches how its legs are drawn, 2 its restless fits
 build/reef-crab: $(CORE) Tools/crab/main.swift
 	@mkdir -p build
-	$(SWIFTC) -O -wmo -swift-version 5 -module-name ReefCrab $(CORE) Tools/crab/main.swift -o $@
+	$(SWIFTC) $(OPT) -swift-version 5 -module-name ReefCrab $(CORE) Tools/crab/main.swift -o $@
 
 crab: build/reef-crab
 	build/reef-crab

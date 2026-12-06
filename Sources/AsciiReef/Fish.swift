@@ -469,7 +469,7 @@ final class Fish {
             let q = Float(k) / Float(n)
             let ab = lerp(a, m, q), mb = lerp(m, b, q)
             let cur = cam.project(lerp(ab, mb, q))
-            let col = Fish.finColor(q - 0.5 / Float(n)) * (bright * (0.45 + 0.55 * fog(cur.z)))
+            let col = Fish.finColor(q - 0.5 / Float(n)) * (bright * (0.45 + 0.55 * cam.fog(cur.z)))
             buf.stroke(prev, cur, col)
             prev = cur
         }
@@ -525,7 +525,7 @@ final class Fish {
                 // light rippling down from the surface
                 l *= 0.82 + 0.36 * vnoise(P[k].x * 3.1 + time * 0.9, P[k].y * 2.2 + P[k].z * 3.1 - time * 0.6)
                 let sp = cam.project(P[k])
-                V[k] = Vtx(s: sp, lum: min(l, 1) * (0.45 + 0.55 * fog(sp.z)), p: LP[k])
+                V[k] = Vtx(s: sp, lum: min(l, 1) * (0.45 + 0.55 * cam.fog(sp.z)), p: LP[k])
             }
         }
         for i in 0..<(NS - 1) {

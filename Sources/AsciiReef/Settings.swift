@@ -69,6 +69,7 @@ enum Settings {
         /// The size of the characters, as a share of the default: smaller
         /// characters make a finer grid, with more columns and rows.
         var charSize: Float = 1
+        var fps = 30
         var reef = SceneOptions(fish: true, crab: true)
         var tank = SceneOptions(fish: false, crab: true)
 
@@ -81,13 +82,14 @@ enum Settings {
             if let v = source("hud") as? Bool { hud = v }
             if let v = source("scene") as? String { scene = v }
             if let v = source("charSize") as? NSNumber { charSize = v.floatValue }
+            if let v = source("fps") as? NSNumber { fps = v.intValue }
             reef.take { source($0) }
             tank.take { source(Settings.tankKey($0)) }
         }
 
         var saved: [String: Any] {
             var all: [String: Any] = ["music": music, "volume": volume, "hud": hud, "scene": scene,
-                                      "charSize": charSize]
+                                      "charSize": charSize, "fps": fps]
             for (key, value) in reef.saved { all[key] = value }
             for (key, value) in tank.saved { all[Settings.tankKey(key)] = value }
             return all
@@ -198,6 +200,14 @@ enum Settings {
     static var charSize: Float {
         get { min(max(current().charSize, charSizes.lowerBound), charSizes.upperBound) }
         set { var v = current(); v.charSize = newValue; save(v) }
+    }
+
+    /// How many frames a second there are to choose from.
+    static let rates = [30, 60]
+
+    static var fps: Int {
+        get { rates.contains(current().fps) ? current().fps : 30 }
+        set { var v = current(); v.fps = newValue; save(v) }
     }
 
     static func options(for kind: SceneKind) -> SceneOptions {
