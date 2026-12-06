@@ -165,7 +165,8 @@ of an arm, takes the stroke that runs in its direction: `|`, `/`, `\` or `-`.
 | `Sources/AsciiReef/AsciiReefView.swift` | The `ScreenSaverView`. |
 
 Working a frame out takes about 2 ms on an M-series Mac. The saver draws 30 or
-60 frames a second, each display on a thread of its own.
+60 frames a second. Several displays take turns on one thread while that keeps
+up, and each goes to a thread of its own when it does not.
 
 ## The music
 

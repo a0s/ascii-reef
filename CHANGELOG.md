@@ -4,9 +4,11 @@
 
 - New option, "Frame rate": 30 frames a second, as it was, or 60, where
   everything moves more smoothly for twice the work. `reefctl set fps=30|60`.
-- Each display draws its scene on a thread of its own. They used to take
-  turns on one, so with two or three displays, small characters and 60 frames
-  a second there was not time enough for all of them.
+- The displays no longer take turns on the main thread. They draw on a
+  thread of their own, one after another, and when that does not keep up,
+  each on its own thread. With three displays and characters a third of the
+  default size every one of them now gets its 30 frames a second, where the
+  last of them got 15.
 - Working a frame out takes about half the time: 1.7 ms for the reef on a
   14-inch MacBook's grid on an M2, where it was 3.1 ms, and the saver as a
   whole takes about a fifth less of the processor. The picture is the same,
