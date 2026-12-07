@@ -98,8 +98,11 @@ bool viewer_init(bool saver, bool mouse_dismiss, bool any_key) {
     SDL_SetHint("SDL_APP_ID", "ascii-reef");
     SDL_SetHint("SDL_VIDEO_WAYLAND_WMCLASS", "ascii-reef");
     SDL_SetHint("SDL_VIDEO_X11_WMCLASS", "ascii-reef");
-    signal(SIGTERM, stop);
-    signal(SIGINT, stop);
+    struct sigaction quit = {0};
+    quit.sa_handler = stop;
+    sigemptyset(&quit.sa_mask);
+    sigaction(SIGTERM, &quit, NULL);
+    sigaction(SIGINT, &quit, NULL);
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) < 0) {
         fprintf(stderr, "SDL: %s\n", SDL_GetError());
         return false;
@@ -306,6 +309,9 @@ void viewer_music(const char *path, int volume) {
         mpv_set_option_string(player, "stop-screensaver", "no");
         mpv_set_option_string(player, "audio-display", "no");
         mpv_set_option_string(player, "loop-file", "inf");
+        // the one file next to the program, nothing from the network and no scripts
+        mpv_set_option_string(player, "ytdl", "no");
+        mpv_set_option_string(player, "load-scripts", "no");
         char level[8];
         snprintf(level, sizeof level, "%d", volume);
         mpv_set_option_string(player, "volume", level);

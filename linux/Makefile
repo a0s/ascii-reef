@@ -3,6 +3,8 @@
 #   make            build/ascii-reef, the screen saver in a window or on every display,
 #                   and build/ascii-reef-settings, its settings window
 #   make check      the shared check, then every scene drawn, captured and timed
+#   make ui-check   the programs used as a person uses them, in a Wayland session with no screen
+#                   (needs sway, grim, wtype, jq, python3-pyatspi)
 #   make install    both, for this user, under $(PREFIX) (~/.local): the settings window in the menu
 #   make install-gnome   also starts the saver when a GNOME session is idle (a user service)
 #   make uninstall
@@ -29,7 +31,7 @@ PREFIX     ?= $(HOME)/.local
 HERE       := $(PREFIX)/share/ascii-reef
 UNITS      := $(HOME)/.config/systemd/user
 
-.PHONY: all check install install-gnome uninstall clean
+.PHONY: all check ui-check install install-gnome uninstall clean
 
 all: build/ascii-reef build/ambient.m4a build/ascii-reef-settings
 
@@ -60,26 +62,31 @@ check: build/ascii-reef build/input-test
 	build/input-test
 	sh check.sh build/ascii-reef
 
+ui-check: all
+	bash test/ui-check.sh
+
 install: all
-	install -d $(HERE) $(PREFIX)/bin $(PREFIX)/share/applications
-	install -m 755 build/ascii-reef build/ascii-reef-settings gnome/ascii-reef-idle $(HERE)/
-	install -m 644 build/ambient.m4a $(HERE)/
-	ln -sf $(HERE)/ascii-reef $(HERE)/ascii-reef-settings $(PREFIX)/bin/
+	@case "$(PREFIX)" in /*) ;; *) echo "PREFIX must be an absolute path"; exit 1;; esac
+	@case "$(PREFIX)" in *[!A-Za-z0-9/._-]*) echo "PREFIX may hold letters, digits and / . _ - only"; exit 1;; esac
+	install -d "$(HERE)" "$(PREFIX)/bin" "$(PREFIX)/share/applications"
+	install -m 755 build/ascii-reef build/ascii-reef-settings gnome/ascii-reef-idle "$(HERE)/"
+	install -m 644 build/ambient.m4a "$(HERE)/"
+	ln -sf "$(HERE)/ascii-reef" "$(HERE)/ascii-reef-settings" "$(PREFIX)/bin/"
 	sed 's|^Exec=.*|Exec=$(HERE)/ascii-reef-settings|' gnome/ascii-reef-settings.desktop \
-		> $(PREFIX)/share/applications/ascii-reef-settings.desktop
+		> "$(PREFIX)/share/applications/ascii-reef-settings.desktop"
 
 install-gnome: install
-	install -d $(UNITS)
-	sed 's|^ExecStart=.*|ExecStart=$(HERE)/ascii-reef-idle|' gnome/ascii-reef-idle.service > $(UNITS)/ascii-reef-idle.service
+	install -d "$(UNITS)"
+	sed 's|^ExecStart=.*|ExecStart=$(HERE)/ascii-reef-idle|' gnome/ascii-reef-idle.service > "$(UNITS)/ascii-reef-idle.service"
 	systemctl --user daemon-reload
 	systemctl --user enable --now ascii-reef-idle.service
 	systemctl --user restart ascii-reef-idle.service
 
 uninstall:
 	-systemctl --user disable --now ascii-reef-idle.service 2>/dev/null
-	rm -f $(UNITS)/ascii-reef-idle.service $(PREFIX)/share/applications/ascii-reef-settings.desktop
-	rm -f $(PREFIX)/bin/ascii-reef $(PREFIX)/bin/ascii-reef-settings
-	rm -rf $(HERE)
+	rm -f "$(UNITS)/ascii-reef-idle.service" "$(PREFIX)/share/applications/ascii-reef-settings.desktop"
+	rm -f "$(PREFIX)/bin/ascii-reef" "$(PREFIX)/bin/ascii-reef-settings"
+	rm -rf "$(HERE)"
 
 clean:
 	rm -rf build

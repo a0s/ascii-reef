@@ -10,12 +10,13 @@
 set -u
 
 after=${1:-${ASCII_REEF_IDLE:-120}}
+case $after in ''|*[!0-9]*) echo "ascii-reef-idle: the idle time is a number of seconds, not $after" >&2; exit 2;; esac
 saver=${ASCII_REEF:-$(dirname "$(readlink -f "$0")")/ascii-reef}
 
 idle_ms() {
     gdbus call --session --dest org.gnome.Mutter.IdleMonitor \
         --object-path /org/gnome/Mutter/IdleMonitor/Core \
-        --method org.gnome.Mutter.IdleMonitor.GetIdletime 2>/dev/null | tr -dc '0-9'
+        --method org.gnome.Mutter.IdleMonitor.GetIdletime 2>/dev/null | sed -n 's/^(uint64 \([0-9]*\),)$/\1/p'
 }
 
 # the screen is locked or blanked: nothing to show it on
