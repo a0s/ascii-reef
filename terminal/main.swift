@@ -1,0 +1,664 @@
+// ASCII Reef in a terminal.
+//
+// The scene is the screen saver's own engine, compiled from ../Sources/AsciiReef as it is. This file
+// stands where the Metal view stands: it sizes the grid to the terminal, steps and renders the scene the
+// way AsciiReefView does, and draws every cell the way Renderer.swift's shader composes it:
+//
+//   background = the water (top to deep, with its vignette) + backdrop + 0.34 * glow
+//   cell       = the glyph, in its own colour, over that background
+//
+// A terminal with 24-bit colour draws a glyph in a foreground colour over a background colour: the same
+// blend the shader makes with its glyph atlas. Only the cells that changed are sent.
+
+import Foundation
+
+// MARK: - options
+
+struct Opts {
+    var scene = "random"          // reef | aquarium | forest | random
+    var fps = 30
+    var hud = true
+    var seed: UInt64?
+    var fish: Int?                // 0 leaves it out
+    var crabs: Int?
+    var jellies: Int?
+    var lowest: Float = 0
+    var outlined = false
+    var hide: Set<Scenery> = []
+    var aspect: Float?
+    var colors256 = false
+    /// a cell is sent again only when its colour moved more than this many levels (of 255) from what is on screen
+    var tolerance = 3
+    /// as a screen saver: the D-pad changes the scene, any other key or the trackball ends it
+    var saver = false
+    /// where to note when the D-pad was last pressed (for the idle watcher, so a D-pad press does not wake it)
+    var dpadNote: String?
+    // headless
+    var dump = false
+    var ansi = false
+    var frames = 1
+    var at: Float = 8
+    var cols = 0
+    var rows = 0
+    var bench: Float = 0
+}
+
+let usage = """
+asciireef - the ASCII Reef screen saver, in a terminal
+
+  asciireef [--scene reef|aquarium|forest|random] [--fps 30|60] [--no-hud] [--seed N]
+            [--fish 0-5] [--crabs 0-5] [--jellies 0-5] [--lowest 0..1] [--outlined]
+            [--hide anemone,fans,stones,grass,clam,kelp] [--aspect H/W] [--256] [--tolerance 0-32]
+            [--saver [--dpad-note FILE]]
+
+  keys:  D-pad/arrows: left/right the scene before/after, up/down the same scene laid out anew
+         space/n next scene   r start over   h status line   f fish   c crab   j jellyfish
+         o crab's legs outlined/strokes   q or Esc quit
+  --saver: the D-pad changes the scene; any other key, a click or the trackball ends it
+
+  headless:
+  asciireef --dump [--ansi] [--scene S] [--cols C --rows R] [--at SECONDS] [--frames N] [--seed N]
+  asciireef --bench SECONDS [--scene S] [--cols C --rows R]
+
+The scene is ASCII Reef's own engine (Sources/AsciiReef); this program only puts it on a terminal.
+Needs a terminal with 24-bit colour (or --256).
+"""
+
+func parseOpts() -> Opts {
+    var o = Opts()
+    var args = Array(CommandLine.arguments.dropFirst())
+    func fail(_ m: String) -> Never {
+        fputs("asciireef: \(m)\n\n\(usage)\n", stderr)
+        exit(2)
+    }
+    while !args.isEmpty {
+        let a = args.removeFirst()
+        func value() -> String {
+            guard !args.isEmpty else { fail("\(a) needs a value") }
+            return args.removeFirst()
+        }
+        func int(_ lo: Int, _ hi: Int) -> Int {
+            let v = value()
+            guard let n = Int(v), n >= lo, n <= hi else { fail("\(a) takes \(lo)...\(hi), not \(v)") }
+            return n
+        }
+        switch a {
+        case "-h", "--help": print(usage); exit(0)
+        case "--scene":
+            o.scene = value()
+            guard ["reef", "aquarium", "forest", "random", "kelp"].contains(o.scene) else { fail("unknown scene \(o.scene)") }
+            if o.scene == "kelp" { o.scene = "forest" }
+        case "--fps": o.fps = int(5, 60)
+        case "--no-hud": o.hud = false
+        case "--hud": o.hud = true
+        case "--seed": guard let s = UInt64(value()) else { fail("--seed takes a number") }; o.seed = s
+        case "--fish": o.fish = int(0, 5)
+        case "--crabs", "--crab": o.crabs = int(0, 5)
+        case "--jellies", "--jelly": o.jellies = int(0, 5)
+        case "--lowest": guard let v = Float(value()) else { fail("--lowest takes 0...1") }; o.lowest = min(max(v, 0), 1)
+        case "--outlined": o.outlined = true
+        case "--hide":
+            for name in value().split(separator: ",") {
+                guard let s = Scenery(rawValue: String(name)) else { fail("unknown scenery \(name)") }
+                o.hide.insert(s)
+            }
+        case "--aspect": guard let v = Float(value()), v > 0.5, v < 4 else { fail("--aspect takes a cell height/width, ~2") }; o.aspect = v
+        case "--256": o.colors256 = true
+        case "--saver": o.saver = true
+        case "--dpad-note": o.dpadNote = value()
+        case "--tolerance": o.tolerance = int(0, 32)
+        case "--dump": o.dump = true
+        case "--ansi": o.ansi = true
+        case "--frames": o.frames = int(1, 10000)
+        case "--at": guard let v = Float(value()), v >= 0 else { fail("--at takes seconds") }; o.at = v
+        case "--cols": o.cols = int(8, 2000)
+        case "--rows": o.rows = int(4, 1000)
+        case "--bench": guard let v = Float(value()), v > 0 else { fail("--bench takes seconds") }; o.bench = v
+        default: fail("unknown option \(a)")
+        }
+    }
+    return o
+}
+
+// MARK: - who is in each scene (the defaults of Settings.swift)
+
+struct Cast {
+    var fish: Bool, fishCount: Int
+    var crab: Bool, crabCount: Int
+    var jelly: Bool, jellyCount: Int, jellySpread: Float
+    var outlined: Bool
+
+    init(_ kind: SceneKind, _ o: Opts) {
+        switch kind {
+        case .aquarium:
+            (fish, crab, jelly) = (false, true, false); (jellyCount, jellySpread) = (1, 0)
+        case .forest:
+            (fish, crab, jelly) = (false, false, true); (jellyCount, jellySpread) = (3, 0.25)
+        default:
+            (fish, crab, jelly) = (true, true, true); (jellyCount, jellySpread) = (1, 0)
+        }
+        fishCount = 1
+        crabCount = 1
+        outlined = o.outlined
+        if let n = o.fish { fish = n > 0; fishCount = max(n, 1) }
+        if let n = o.crabs { crab = n > 0; crabCount = max(n, 1) }
+        if let n = o.jellies { jelly = n > 0; jellyCount = max(n, 1) }
+    }
+
+    /// As SceneOptions.apply, every frame.
+    func apply(to s: ReefScene, lowest: Float) {
+        s.lowest = lowest
+        s.showFish = fish
+        s.showCrab = crab
+        for c in s.crabs where c.outlinedLegs != outlined { c.outlinedLegs = outlined }
+        s.fishCount = fishCount
+        s.crabCount = crabCount
+        s.showJelly = jelly
+        s.jellyCount = jellyCount
+        if s.jellySpread != jellySpread { s.jellySpread = jellySpread }
+    }
+}
+
+func sceneKind(_ name: String) -> SceneKind {
+    switch name {
+    case "reef": return .reef
+    case "aquarium": return .aquarium
+    case "forest": return .forest
+    default: return [SceneKind.reef, .aquarium, .forest].randomElement() ?? .reef
+    }
+}
+
+/// As Renderer.swift: `density` is the cells along a line for each one at the default character size,
+/// and the default size gives at least 110 columns and 60 rows of cells twice as tall as wide.
+func densityFor(cols: Int, rows: Int, aspect: Float) -> Float {
+    min(Float(cols) / 110, Float(rows) * aspect / 120)
+}
+
+// MARK: - the terminal
+
+func now() -> Double {
+    var ts = timespec()
+    clock_gettime(CLOCK_MONOTONIC, &ts)
+    return Double(ts.tv_sec) + Double(ts.tv_nsec) * 1e-9
+}
+
+func writeAll(_ p: UnsafePointer<UInt8>, _ n: Int) {
+    var off = 0, stalls = 0
+    while off < n {
+        let w = write(1, p + off, n - off)
+        if w > 0 { off += w; stalls = 0 } else {
+            stalls += 1
+            if stalls > 1000 { return }
+            usleep(1000)
+        }
+    }
+}
+
+func say(_ s: String) {
+    var s = s
+    s.withUTF8 { writeAll($0.baseAddress!, $0.count) }
+}
+
+var gotResize: Int32 = 0
+var gotQuit: Int32 = 0
+
+enum Key: Equatable {
+    case char(UInt8)
+    case up, down, left, right
+    case esc
+    case mouse
+    /// a function key or sequence we do not use
+    case other
+
+    var isArrow: Bool { self == .up || self == .down || self == .left || self == .right }
+}
+
+/// Note the moment of a D-pad press (CLOCK_MONOTONIC seconds, as Python's time.monotonic()), so the idle
+/// watcher can tell a press that changed the scene from one that should wake the screen.
+func noteDpad(_ path: String?) {
+    guard let path = path, let f = fopen(path + ".tmp", "w") else { return }
+    fputs(String(format: "%.3f\n", now()), f)
+    fclose(f)
+    rename(path + ".tmp", path)
+}
+
+final class Term {
+    private var saved = termios()
+    private var raw = false
+
+    func enter(mouse: Bool = false) {
+        if tcgetattr(0, &saved) == 0 {
+            var t = saved
+            t.c_lflag &= ~tcflag_t(ICANON | ECHO)
+            withUnsafeMutableBytes(of: &t.c_cc) { cc in
+                cc[Int(VMIN)] = 0
+                cc[Int(VTIME)] = 0
+            }
+            raw = tcsetattr(0, TCSANOW, &t) == 0
+        }
+        // own screen, no cursor, no wrapping at the right edge
+        say("\u{1b}[?1049h\u{1b}[?25l\u{1b}[?7l\u{1b}[0m\u{1b}[2J")
+        // every mouse move and click reported (SGR form): the trackball ends a screen saver
+        if mouse { say("\u{1b}[?1003h\u{1b}[?1006h") }
+    }
+
+    func leave() {
+        say("\u{1b}[?1003l\u{1b}[?1006l\u{1b}[0m\u{1b}[2J\u{1b}[?7h\u{1b}[?25h\u{1b}[?1049l")
+        if raw { tcsetattr(0, TCSANOW, &saved); raw = false }
+    }
+
+    func size() -> (cols: Int, rows: Int, xpix: Int, ypix: Int)? {
+        var ws = winsize()
+        guard ioctl(1, UInt(TIOCGWINSZ), &ws) == 0, ws.ws_col > 0, ws.ws_row > 0 else { return nil }
+        return (Int(ws.ws_col), Int(ws.ws_row), Int(ws.ws_xpixel), Int(ws.ws_ypixel))
+    }
+
+    /// What came in since the last call: keys, the arrows (the uConsole's D-pad), mouse reports, a lone Esc.
+    func keys() -> [Key] {
+        var got = [UInt8]()
+        var b = [UInt8](repeating: 0, count: 256)
+        while true {
+            let n = read(0, &b, b.count)
+            if n <= 0 { break }
+            got += b[0..<n]
+        }
+        return Term.parse(got)
+    }
+
+    static func parse(_ got: [UInt8]) -> [Key] {
+        var out = [Key]()
+        var i = 0
+        while i < got.count {
+            let c = got[i]
+            guard c == 27 else { out.append(.char(c)); i += 1; continue }
+            // Esc alone (nothing after it in this read) is the Esc key
+            guard i + 1 < got.count else { out.append(.esc); i += 1; continue }
+            let intro = got[i + 1]
+            if intro == 91 || intro == 79 {               // CSI "Esc [" or SS3 "Esc O"
+                if intro == 91, i + 2 < got.count, got[i + 2] == 77 {
+                    out.append(.mouse)                    // X10 mouse report: Esc [ M b x y
+                    i += 6
+                    continue
+                }
+                let sgrMouse = intro == 91 && i + 2 < got.count && got[i + 2] == 60   // Esc [ < ... M/m
+                var j = i + 2
+                while j < got.count, !(got[j] >= 64 && got[j] <= 126) { j += 1 }
+                let final = j < got.count ? got[j] : 0
+                if sgrMouse { out.append(.mouse) } else {
+                    switch final {
+                    case 65: out.append(.up)                // A
+                    case 66: out.append(.down)              // B
+                    case 67: out.append(.right)             // C
+                    case 68: out.append(.left)              // D
+                    default: out.append(.other)             // other function keys
+                    }
+                }
+                i = j + 1
+                continue
+            }
+            out.append(.esc)                              // Esc, then an ordinary key
+            i += 1
+        }
+        return out
+    }
+}
+
+// MARK: - drawing cells
+
+/// The nearest of xterm's 256 colours, for terminals without 24-bit colour.
+let xterm256: [UInt8] = {
+    let levels: [Int] = [0, 95, 135, 175, 215, 255]
+    func nearestLevel(_ v: Int) -> Int {
+        var best = 0
+        for k in 1..<6 where abs(levels[k] - v) < abs(levels[best] - v) { best = k }
+        return best
+    }
+    var lut = [UInt8](repeating: 0, count: 32 * 32 * 32)
+    for r5 in 0..<32 { for g5 in 0..<32 { for b5 in 0..<32 {
+        let r = r5 * 255 / 31, g = g5 * 255 / 31, b = b5 * 255 / 31
+        let (ri, gi, bi) = (nearestLevel(r), nearestLevel(g), nearestLevel(b))
+        let cube = 16 + 36 * ri + 6 * gi + bi
+        let cd = (levels[ri] - r) * (levels[ri] - r) + (levels[gi] - g) * (levels[gi] - g) + (levels[bi] - b) * (levels[bi] - b)
+        let avg = (r + g + b) / 3
+        let gk = min(max((avg - 8 + 5) / 10, 0), 23)
+        let gv = 8 + 10 * gk
+        let gd = (gv - r) * (gv - r) + (gv - g) * (gv - g) + (gv - b) * (gv - b)
+        lut[(r5 << 10) | (g5 << 5) | b5] = UInt8(gd < cd ? 232 + gk : cube)
+    }}}
+    return lut
+}()
+
+/// Three ASCII digits (or fewer) for 0...255.
+let decimal: [[UInt8]] = (0...255).map { Array(String($0).utf8) }
+
+final class Painter {
+    let cols: Int, rows: Int
+    private let water: [V3]
+    private var onG: [UInt8], onF: [UInt32], onB: [UInt32]
+    private var fresh = true
+    private let use256: Bool
+    private let tol: UInt32
+    private let cap: Int
+    let out: UnsafeMutablePointer<UInt8>
+    private(set) var n = 0
+
+    init(cols: Int, rows: Int, water: (top: V3, deep: V3), use256: Bool, tolerance: Int = 0) {
+        self.cols = cols
+        self.rows = rows
+        self.use256 = use256
+        tol = UInt32(tolerance)
+        // the water behind everything, as the shader has it: a little lighter where the light comes in
+        var w = [V3](repeating: .zero, count: cols * rows)
+        for r in 0..<rows {
+            let vy = (Float(r) + 0.5) / Float(rows)
+            for c in 0..<cols {
+                let vx = (Float(c) + 0.5) / Float(cols)
+                var col = lerp(water.top, water.deep, smooth(0, 0.9, vy))
+                let dx = vx - 0.5, dy = vy - 0.42
+                col *= 1 - 0.55 * (dx * dx + dy * dy)
+                w[r * cols + c] = col
+            }
+        }
+        self.water = w
+        onG = [UInt8](repeating: 0, count: cols * rows)
+        onF = [UInt32](repeating: 0, count: cols * rows)
+        onB = onF
+        cap = cols * rows * 48 + 4096
+        out = .allocate(capacity: cap)
+    }
+
+    deinit { out.deallocate() }
+
+    /// Next frame draws every cell, whatever was there.
+    func invalidate() { fresh = true }
+
+    @inline(__always) private func put(_ b: UInt8) { out[n] = b; n += 1 }
+    @inline(__always) private func put(_ bytes: [UInt8]) { for b in bytes { out[n] = b; n += 1 } }
+    @inline(__always) private func put(_ s: StaticString) {
+        s.withUTF8Buffer { for b in $0 { out[n] = b; n += 1 } }
+    }
+    @inline(__always) private func num(_ v: Int) {
+        if v < 256 { put(decimal[v]); return }
+        put(Array(String(v).utf8))
+    }
+    @inline(__always) private func rgb(_ c: UInt32) {
+        num(Int(c >> 16)); put(59); num(Int((c >> 8) & 255)); put(59); num(Int(c & 255))
+    }
+    @inline(__always) private func idx(_ c: UInt32) -> Int {
+        Int(xterm256[Int(((c >> 19) & 31) << 10 | ((c >> 11) & 31) << 5 | ((c >> 3) & 31))])
+    }
+    private func pen(fg: UInt32?, bg: UInt32?) {
+        put("\u{1b}[")
+        if let f = fg {
+            if use256 { put("38;5;"); num(idx(f)) } else { put("38;2;"); rgb(f) }
+            if bg != nil { put(59) }
+        }
+        if let b = bg {
+            if use256 { put("48;5;"); num(idx(b)) } else { put("48;2;"); rgb(b) }
+        }
+        put(109) // m
+    }
+
+    @inline(__always) private func to8(_ x: Float) -> UInt32 { UInt32(clamp01(x) * 255 + 0.5) }
+
+    /// whether two colours are within the tolerance of each other in every channel
+    @inline(__always) private func near(_ a: UInt32, _ b: UInt32) -> Bool {
+        if a == b { return true }
+        if tol == 0 { return false }
+        @inline(__always) func d(_ s: UInt32) -> UInt32 { let x = (a >> s) & 255, y = (b >> s) & 255; return x > y ? x - y : y - x }
+        return d(16) <= tol && d(8) <= tol && d(0) <= tol
+    }
+
+    /// One frame of `s`, as bytes in `out[0..<n]`. `hud`: the status line, when the scene left it to the renderer.
+    func paint(_ s: ReefScene, hud: (row: Int, col: Int, text: [UInt8])?, rowBreaks: Bool = false) {
+        n = 0
+        let tint = ReefScene.hudTint
+        let hudInk = (to8(tint.x) << 16) | (to8(tint.y) << 8) | to8(tint.z)
+        if !rowBreaks { put("\u{1b}[?2026h") }  // one update, where the terminal can hold it
+        var penF = UInt32.max, penB = UInt32.max
+        var curR = -1, curC = -1
+        let k: Float = 1 / 255, halo: Float = 0.34 / 255
+        s.cells.withUnsafeBufferPointer { cells in
+        s.glow.withUnsafeBufferPointer { glow in
+        s.backdrop.withUnsafeBufferPointer { back in
+            for r in 0..<rows {
+                if rowBreaks {
+                    if r > 0 { put("\u{1b}[0m\n") }
+                    penF = .max; penB = .max
+                    curR = r; curC = 0
+                }
+                for c in 0..<cols {
+                    let i = r * cols + c, j = i * 4
+                    let gi = cells[j + 3]
+                    var g: UInt8 = gi == 0 ? 32 : gi + 32
+                    var f = (UInt32(cells[j]) << 16) | (UInt32(cells[j + 1]) << 8) | UInt32(cells[j + 2])
+                    if let h = hud, r == h.row, c >= h.col, c - h.col < h.text.count {
+                        g = h.text[c - h.col]
+                        f = hudInk
+                    }
+                    let w = water[i]
+                    let b = (to8(w.x + Float(back[j]) * k + Float(glow[j]) * halo) << 16)
+                        | (to8(w.y + Float(back[j + 1]) * k + Float(glow[j + 1]) * halo) << 8)
+                        | to8(w.z + Float(back[j + 2]) * k + Float(glow[j + 2]) * halo)
+                    if g == 32 { f = 0 }
+                    // what is on screen is near enough: leave it (the error stays within the tolerance)
+                    if !fresh && !rowBreaks && onG[i] == g && (g == 32 || near(onF[i], f)) && near(onB[i], b) { continue }
+                    onG[i] = g; onF[i] = f; onB[i] = b
+                    if curR == r && c > curC {
+                        put("\u{1b}["); num(c - curC); put(67)  // C: forward along the row
+                        curC = c
+                    } else if curR != r || curC != c {
+                        put("\u{1b}["); num(r + 1); put(59); num(c + 1); put(72)  // H
+                        curR = r; curC = c
+                    }
+                    let wantF = g != 32 && f != penF
+                    if b != penB || wantF {
+                        pen(fg: wantF ? f : nil, bg: b != penB ? b : nil)
+                        if wantF { penF = f }
+                        penB = b
+                    }
+                    put(g)
+                    curC += 1
+                }
+            }
+        }}}
+        if rowBreaks { put("\u{1b}[0m\n") } else { put("\u{1b}[?2026l") }
+        fresh = false
+    }
+}
+
+func hudOverlay(_ s: ReefScene, density: Float) -> (row: Int, col: Int, text: [UInt8])? {
+    guard let line = s.hudLine else { return nil }
+    let row = Int((Float(ReefScene.hudAt.row) * density).rounded())
+    let col = Int((Float(ReefScene.hudAt.col) * density).rounded())
+    // a blank cell either side, so the line does not run into whatever swims behind it
+    return (min(row, s.rows - 1), max(col - 1, 0), Array((" " + line + " ").utf8))
+}
+
+// MARK: - modes
+
+func runDump(_ o: Opts) -> Int32 {
+    let cols = o.cols > 0 ? o.cols : 120, rows = o.rows > 0 ? o.rows : 40
+    let aspect = o.aspect ?? 2
+    let density = densityFor(cols: cols, rows: rows, aspect: aspect)
+    let kind = o.scene == "random" ? SceneKind.reef : sceneKind(o.scene)
+    let s = ReefScene(cols: cols, rows: rows, cellAspect: aspect, seed: o.seed ?? 7, kind: kind, density: density,
+                      scattered: false, hidden: o.hide)
+    let cast = Cast(kind, o)
+    s.showHUD = o.hud
+    var t: Float = 0
+    while t < o.at {
+        cast.apply(to: s, lowest: o.lowest)
+        s.advance(1 / 30)
+        t += 1 / 30
+    }
+    let painter = Painter(cols: cols, rows: rows, water: s.water, use256: o.colors256)
+    for f in 0..<o.frames {
+        if f > 0 {
+            for _ in 0..<15 { cast.apply(to: s, lowest: o.lowest); s.advance(1 / 30) }
+        }
+        cast.apply(to: s, lowest: o.lowest)
+        s.render()
+        print("--- \(kind.rawValue) \(cols)x\(rows) t=\(s.time) density=\(density) chars=\(s.charCount) ---")
+        if o.ansi {
+            painter.paint(s, hud: hudOverlay(s, density: density), rowBreaks: true)
+            fflush(stdout)
+            writeAll(painter.out, painter.n)
+        } else {
+            print(s.text(), terminator: "")
+        }
+    }
+    return 0
+}
+
+func runBench(_ o: Opts) -> Int32 {
+    let sizes: [(Int, Int)] = o.cols > 0 && o.rows > 0 ? [(o.cols, o.rows)] : [(110, 30), (160, 45), (213, 60)]
+    let kinds: [SceneKind] = o.scene == "random" ? [.reef, .aquarium, .forest] : [sceneKind(o.scene)]
+    let aspect = o.aspect ?? 2.1
+    for kind in kinds {
+        for (cols, rows) in sizes {
+            let density = densityFor(cols: cols, rows: rows, aspect: aspect)
+            let s = ReefScene(cols: cols, rows: rows, cellAspect: aspect, seed: o.seed ?? 7, kind: kind, density: density,
+                              scattered: true, hidden: o.hide)
+            let cast = Cast(kind, o)
+            s.showHUD = o.hud
+            let painter = Painter(cols: cols, rows: rows, water: s.water, use256: o.colors256, tolerance: o.tolerance)
+            for _ in 0..<30 { cast.apply(to: s, lowest: o.lowest); s.advance(1 / 30); s.render(); painter.paint(s, hud: nil) }
+            var engine = 0.0, paint = 0.0, bytes = 0, frames = 0
+            let end = now() + Double(o.bench)
+            while now() < end {
+                let t0 = now()
+                cast.apply(to: s, lowest: o.lowest)
+                s.advance(1 / 30)
+                s.render()
+                let t1 = now()
+                painter.paint(s, hud: hudOverlay(s, density: density))
+                let t2 = now()
+                engine += t1 - t0; paint += t2 - t1; bytes += painter.n; frames += 1
+            }
+            let e = engine / Double(frames) * 1000, p = paint / Double(frames) * 1000
+            let name = kind.rawValue + String(repeating: " ", count: max(0, 9 - kind.rawValue.count))
+            print(name + String(format: "%dx%d  engine %.1f ms  paint %.1f ms  sent %d KB/frame  (%.0f fps of CPU)",
+                                cols, rows, e, p, bytes / frames / 1024, 1000 / (e + p)))
+        }
+    }
+    return 0
+}
+
+func runLive(_ o: Opts) -> Int32 {
+    guard isatty(1) != 0 else {
+        fputs("asciireef: the output is not a terminal (for a frame as text: asciireef --dump)\n", stderr)
+        return 1
+    }
+    signal(SIGWINCH) { _ in gotResize = 1 }
+    signal(SIGINT) { _ in gotQuit = 1 }
+    signal(SIGTERM) { _ in gotQuit = 1 }
+    signal(SIGHUP) { _ in gotQuit = 1 }
+    let term = Term()
+    term.enter(mouse: o.saver)
+    defer { term.leave() }
+
+    let kinds: [SceneKind] = [.reef, .aquarium, .forest]
+    var kind = sceneKind(o.scene)
+    var cast = Cast(kind, o)
+    var hud = o.hud
+    var scene: ReefScene?
+    var painter: Painter?
+    var density: Float = 1
+    var rebuild = true
+    var seed = o.seed
+    var last = 0.0
+    var shownFps: Float = 0, counted = 0, countFrom = now()
+    var due = now()
+    let frame = 1 / Double(o.fps)
+
+    func step(_ by: Int) {
+        kind = kinds[((kinds.firstIndex(of: kind) ?? 0) + by + kinds.count) % kinds.count]
+        cast = Cast(kind, o)
+        rebuild = true
+    }
+
+    while gotQuit == 0 {
+        for k in term.keys() {
+            // the D-pad: left/right the scene before/after, up/down the same scene laid out anew
+            if k.isArrow {
+                switch k {
+                case .left: step(-1)
+                case .right: step(1)
+                default: rebuild = true
+                }
+                if o.saver { noteDpad(o.dpadNote) }
+                continue
+            }
+            // as a screen saver, anything else ends it
+            if o.saver { gotQuit = 1; break }
+            switch k {
+            case .esc, .char(UInt8(ascii: "q")), .char(UInt8(ascii: "Q")), .char(3): gotQuit = 1
+            case .char(UInt8(ascii: " ")), .char(UInt8(ascii: "n")): step(1)
+            case .char(UInt8(ascii: "r")): rebuild = true
+            case .char(UInt8(ascii: "h")): hud.toggle(); painter?.invalidate()
+            case .char(UInt8(ascii: "f")): cast.fish.toggle()
+            case .char(UInt8(ascii: "c")): cast.crab.toggle()
+            case .char(UInt8(ascii: "j")): cast.jelly.toggle()
+            case .char(UInt8(ascii: "o")): cast.outlined.toggle()
+            default: break
+            }
+        }
+        if gotQuit != 0 { break }
+        if gotResize != 0 {
+            gotResize = 0
+            rebuild = true
+        }
+        if rebuild || (scene?.time ?? 0) > 6 * 3600 {
+            guard let sz = term.size() else { usleep(100_000); continue }
+            let aspect = o.aspect ?? (sz.xpix > 0 && sz.ypix > 0
+                ? Float(sz.ypix) / Float(sz.rows) / (Float(sz.xpix) / Float(sz.cols)) : 2)
+            density = densityFor(cols: sz.cols, rows: sz.rows, aspect: aspect)
+            let s = ReefScene(cols: sz.cols, rows: sz.rows, cellAspect: aspect,
+                              seed: seed ?? UInt64.random(in: 1...(UInt64.max >> 1)), kind: kind, density: density,
+                              scattered: true, hidden: o.hide)
+            seed = nil  // a given seed is for the first scene; starting over is a new one
+            scene = s
+            painter = Painter(cols: s.cols, rows: s.rows, water: s.water, use256: o.colors256, tolerance: o.tolerance)
+            say("\u{1b}[0m\u{1b}[2J")
+            rebuild = false
+            last = 0
+        }
+        guard let s = scene, let p = painter else { break }
+
+        let t = now()
+        let dt = last == 0 ? 1.0 / 30.0 : t - last
+        last = t
+        s.showHUD = hud
+        s.fps = shownFps
+        cast.apply(to: s, lowest: o.lowest)
+        s.advance(Float(dt))
+        s.render()
+        p.paint(s, hud: hud ? hudOverlay(s, density: density) : nil)
+        writeAll(p.out, p.n)
+
+        counted += 1
+        if t - countFrom >= 1 {
+            shownFps = Float(Double(counted) / (t - countFrom))
+            counted = 0
+            countFrom = t
+        }
+        due += frame
+        let after = now()
+        if due > after {
+            usleep(UInt32((due - after) * 1_000_000))
+        } else if after - due > 0.25 {
+            due = after  // fell behind: do not try to catch up
+        }
+    }
+    return 0
+}
+
+let opts = parseOpts()
+if opts.bench > 0 {
+    exit(runBench(opts))
+} else if opts.dump {
+    exit(runDump(opts))
+} else {
+    exit(runLive(opts))
+}
