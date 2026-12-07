@@ -170,10 +170,21 @@ final class ReefRenderer {
     }
 
     private func makeAtlas(cw: Int, ch: Int) -> MTLTexture? {
+        guard let glyphs = ReefRenderer.glyphs(cw: cw, ch: ch) else { return nil }
+        let w = cw * 96
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: w, height: ch, mipmapped: false)
+        d.usage = .shaderRead
+        guard let tex = device.makeTexture(descriptor: d) else { return nil }
+        tex.replace(region: MTLRegionMake2D(0, 0, w, ch), mipmapLevel: 0, withBytes: glyphs.coverage, bytesPerRow: w)
+        return tex
+    }
+
+    /// The characters from " " to "~" side by side, one cell each, in the system's monospaced font.
+    static func glyphs(cw: Int, ch: Int) -> Raster.Atlas? {
         let n = 96
         let w = cw * n, h = ch
         guard let ctx = CGContext(
-            data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+            data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
         else { return nil }
         ctx.setFillColor(gray: 0, alpha: 1)
@@ -208,11 +219,8 @@ final class ReefRenderer {
             ctx.restoreGState()
         }
 
-        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: w, height: h, mipmapped: false)
-        d.usage = .shaderRead
-        guard let tex = device.makeTexture(descriptor: d), let data = ctx.data else { return nil }
-        tex.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: data, bytesPerRow: ctx.bytesPerRow)
-        return tex
+        guard let data = ctx.data else { return nil }
+        return Raster.Atlas(cellW: cw, cellH: ch, coverage: Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: w * h)))
     }
 
     /// Encode one frame of `scene` into `pass`; the scene must have been

@@ -1198,8 +1198,11 @@ final class Crab: Mover {
             let p0 = ctl[max(k - 1, 0)], p1 = ctl[k], p2 = ctl[k + 1], p3 = ctl[min(k + 2, spans)]
             for step in 0..<2 {
                 let t = Float(step) / 2, t2 = t * t, t3 = t2 * t
-                pts.append(((p1 * 2) + (p2 - p0) * t + (p0 * 2 - p1 * 5 + p2 * 4 - p3) * t2
-                    + (p1 * 3 - p0 - p2 * 3 + p3) * t3) * 0.5)
+                // in parts, the same sums in the same order: as one expression it is too much for older compilers
+                let c1: V3 = (p2 - p0) * t
+                let c2: V3 = (p0 * 2 - p1 * 5 + p2 * 4 - p3) * t2
+                let c3: V3 = (p1 * 3 - p0 - p2 * 3 + p3) * t3
+                pts.append((p1 * 2 + c1 + c2 + c3) * 0.5)
                 rad.append(thick[k * 2 + step] * W)
                 tone.append(Float(k * 2 + step) / Float(spans * 2))
             }
