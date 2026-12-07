@@ -39,6 +39,7 @@ enum SettingsFile {
         var problems: [Problem] = []
         var section: String?
         var seen: [String: [String: Stored]] = [:]
+        let known = SceneKind.shown.map(\.rawValue)
         for (i, raw) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             let n = i + 1
             let line = strip(String(raw))
@@ -46,7 +47,6 @@ enum SettingsFile {
             if line.hasPrefix("[") {
                 guard line.hasSuffix("]") else { problems.append(Problem(line: n, text: "a section needs a closing ]")); continue }
                 let name = line.dropFirst().dropLast().trimmingCharacters(in: .whitespaces)
-                let known = Preferences.scenes.map(\.name)
                 section = known.contains(name) ? name : (name == "tank" ? "aquarium" : nil)
                 if section == nil {
                     problems.append(Problem(line: n, text: "no scene is called \(name): \(known.joined(separator: ", "))"))
@@ -81,7 +81,7 @@ enum SettingsFile {
             if !ok { problems.append(Problem(line: n, text: "\(key) takes \(what), not \(rest)")) }
             seen[section ?? "", default: [:]][key] = value
         }
-        values.take { scene, key in seen[scene ?? ""]?[key]?.any }
+        values.take { scene, key in seen[scene?.rawValue ?? ""]?[key]?.any }
         return (values, problems)
     }
 
@@ -98,9 +98,9 @@ enum SettingsFile {
         """
         let defaults = Preferences()
         for f in Preferences.fields { out += entry(f, f.get(p), f.get(defaults)) }
-        for (name, kind) in Preferences.scenes {
-            out += "\n# ---- the \(name == "forest" ? "kelp forest" : name) " + String(repeating: "-", count: 50) + "\n"
-            out += "[\(name)]\n\n"
+        for kind in SceneKind.shown {
+            out += "\n# ---- the \(kind.title.lowercased()) " + String(repeating: "-", count: 50) + "\n"
+            out += "[\(kind.rawValue)]\n\n"
             let o = p.options(for: kind), d = defaults.options(for: kind)
             for f in SceneOptions.fields { out += entry(f, f.get(o), f.get(d)) }
         }

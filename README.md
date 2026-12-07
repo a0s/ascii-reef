@@ -202,6 +202,8 @@ platform. `common/Kit` holds what each front-end needs around them: the options
 and their defaults, the settings file, how a picture is cut into cells and how
 a frame is composed. What is only the Mac's is in `macos/`; other platforms get
 a folder of their own beside it.
+[docs/PLATFORMS.md](docs/PLATFORMS.md) says what to touch on every platform
+when a creature, a scene or an option is added.
 
 Working a frame out takes about 2 ms on an M-series Mac. The saver draws 30 or
 60 frames a second. Several displays take turns on one thread while that keeps
