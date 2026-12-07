@@ -43,8 +43,13 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
           queries: security-extended
+      # the newest Xcode there is: older compilers give up on some of the scene's expressions
       - if: matrix.build-mode == 'manual'
-        run: swift --version && make saver ARCHS=arm64
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          swift --version
+      - if: matrix.build-mode == 'manual'
+        run: make saver ARCHS=arm64 OPT=-Onone
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}
