@@ -1,0 +1,275 @@
+import Foundation
+
+/// Which scene the saver shows: one of them every time, or any of them at random.
+enum SceneChoice: String, CaseIterable {
+    case reef, aquarium, forest, random
+}
+
+/// A value as it is stored: in the macOS property list or the Linux settings file.
+enum Stored: Equatable {
+    case flag(Bool)
+    case whole(Int)
+    case number(Double)
+    case word(String)
+    case words([String])
+
+    /// what a property list or a parser hands over
+    init?(_ any: Any?) {
+        #if canImport(ObjectiveC)
+        // a property list's numbers and booleans are all NSNumber, and 1 would pass for a Bool
+        if let n = any as? NSNumber {
+            if CFGetTypeID(n) == CFBooleanGetTypeID() { self = .flag(n.boolValue) }
+            else if CFNumberIsFloatType(n) { self = .number(n.doubleValue) }
+            else { self = .whole(n.intValue) }
+            return
+        }
+        #endif
+        switch any {
+        case let v as Bool: self = .flag(v)
+        case let v as Int: self = .whole(v)
+        case let v as Double: self = .number(v)
+        case let v as Float: self = .number(Double(v))
+        case let v as String: self = .word(v)
+        case let v as [String]: self = .words(v)
+        default: return nil
+        }
+    }
+
+    var any: Any {
+        switch self {
+        case .flag(let v): return v
+        case .whole(let v): return v
+        case .number(let v): return Float(v)
+        case .word(let v): return v
+        case .words(let v): return v
+        }
+    }
+
+    var double: Double? {
+        switch self {
+        case .whole(let v): return Double(v)
+        case .number(let v): return v
+        default: return nil
+        }
+    }
+}
+
+/// One setting: its name where it is stored, what it means and what it can be.
+struct Field<Root> {
+    enum Kind {
+        case flag
+        case whole(ClosedRange<Int>)
+        /// one of these numbers
+        case wholes([Int])
+        case number(ClosedRange<Double>)
+        /// one of these words
+        case word([String])
+        /// some of these words
+        case words([String])
+    }
+
+    let key: String
+    let doc: String
+    let kind: Kind
+    let get: (Root) -> Stored
+    let put: (inout Root, Stored) -> Void
+
+    static func flag(_ key: String, _ doc: String, _ at: WritableKeyPath<Root, Bool>) -> Field {
+        Field(key: key, doc: doc, kind: .flag, get: { .flag($0[keyPath: at]) }) { root, v in
+            if case .flag(let b) = v { root[keyPath: at] = b }
+        }
+    }
+
+    static func whole(_ key: String, _ doc: String, _ range: ClosedRange<Int>, _ at: WritableKeyPath<Root, Int>) -> Field {
+        Field(key: key, doc: doc, kind: .whole(range), get: { .whole($0[keyPath: at]) }) { root, v in
+            if let d = v.double { root[keyPath: at] = min(max(Int(d.rounded()), range.lowerBound), range.upperBound) }
+        }
+    }
+
+    static func number(_ key: String, _ doc: String, _ range: ClosedRange<Float>, _ at: WritableKeyPath<Root, Float>) -> Field {
+        Field(key: key, doc: doc, kind: .number(Double(range.lowerBound)...Double(range.upperBound)),
+              get: { .number(Double($0[keyPath: at])) }) { root, v in
+            if let d = v.double { root[keyPath: at] = min(max(Float(d), range.lowerBound), range.upperBound) }
+        }
+    }
+
+    /// Whether `value` is of the kind this field holds and within its range.
+    func accepts(_ value: Stored) -> Bool {
+        switch (kind, value) {
+        case (.flag, .flag): return true
+        case (.whole(let r), .whole(let v)): return r.contains(v)
+        case (.wholes(let all), .whole(let v)): return all.contains(v)
+        case (.number(let r), _): return value.double.map(r.contains) ?? false
+        case (.word(let all), .word(let v)): return all.contains(v)
+        case (.words(let all), .words(let v)): return v.allSatisfy(all.contains)
+        default: return false
+        }
+    }
+}
+
+/// What one scene has of its own; each scene keeps its own.
+struct SceneOptions: Equatable {
+    var fish: Bool
+    var crab: Bool
+    /// The lowest level the fish swims at, as a share of the highest:
+    /// 0 lets it go all the way down, 1 keeps it at the top.
+    var lowest: Float = 0
+    /// The crab's legs drawn with an outline and a filling, not as strokes.
+    var outline = false
+    var fishCount = 1
+    var crabCount = 1
+    /// next to the size the scene gives them: -0.95...2
+    var fishSize: Float = 0
+    var crabSize: Float = 0
+    /// How far those of a kind are from one another in something, either way: 0...0.5.
+    /// Of a size and of what is given next to the usual that is a share of it; of the lowest level, of the way up.
+    var fishSpread: Float = 0
+    var lowestSpread: Float = 0
+    var crabSpread: Float = 0
+    var tentaclesSpread: Float = 0
+    var armsSpread: Float = 0
+    var weightSpread: Float = 0
+    var jelly = false
+    var jellyCount = 1
+    var jellySize: Float = 0
+    var jellySpread: Float = 0
+    /// how long the jellyfish's tentacles are next to the usual: -0.9...3
+    var tentacles: Float = 0
+    /// how large the arms round its mouth are next to the usual: -0.9...2
+    var arms: Float = 0
+    /// how much heavier than the water it is next to the usual: -0.8...1
+    var weight: Float = 0
+    /// what stands or grows there that is left out
+    var hidden: Set<Scenery> = []
+
+    private static let spread = "How far they are from one another in this, either way: 0 all alike, 0.5 the most."
+    private static let size = "Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice."
+
+    static let fields: [Field<SceneOptions>] = [
+        .flag("fish", "The clownfish.", \.fish),
+        .whole("fishCount", "How many clownfish.", 1...5, \.fishCount),
+        .number("fishSize", size, -0.95...2, \.fishSize),
+        .number("fishSpread", spread, 0...0.5, \.fishSpread),
+        .number("lowest", "The lowest level the fish swims at, as a share of the highest: 0 all the way down, 1 at the top.",
+                0...1, \.lowest),
+        .number("lowestSpread", spread, 0...0.5, \.lowestSpread),
+        .flag("crab", "The crab.", \.crab),
+        .whole("crabCount", "How many crabs.", 1...5, \.crabCount),
+        .number("crabSize", size, -0.95...2, \.crabSize),
+        .number("crabSpread", spread, 0...0.5, \.crabSpread),
+        .flag("outline", "The crab's legs outlined and filled (true) or drawn as strokes (false).", \.outline),
+        .flag("jelly", "The moon jellyfish.", \.jelly),
+        .whole("jellyCount", "How many jellyfish.", 1...5, \.jellyCount),
+        .number("jellySize", size, -0.95...2, \.jellySize),
+        .number("jellySpread", spread, 0...0.5, \.jellySpread),
+        .number("tentacles", "How long a jellyfish's tentacles are next to the usual: 0 the usual, -0.9 short, 3 long.",
+                -0.9...3, \.tentacles),
+        .number("tentaclesSpread", spread, 0...0.5, \.tentaclesSpread),
+        .number("arms", "How large the arms round its mouth are next to the usual: 0 the usual, -0.9 small, 2 large.",
+                -0.9...2, \.arms),
+        .number("armsSpread", spread, 0...0.5, \.armsSpread),
+        .number("weight", "How much heavier than the water it is next to the usual: -0.8 light, 0 the usual, 1 heavy.",
+                -0.8...1, \.weight),
+        .number("weightSpread", spread, 0...0.5, \.weightSpread),
+        Field(key: "hidden", doc: "What stands or grows there that is left out.",
+              kind: .words(Scenery.allCases.map(\.rawValue)),
+              get: { .words($0.hidden.map(\.rawValue).sorted()) }) { o, v in
+            if case .words(let all) = v { o.hidden = Set(all.compactMap(Scenery.init)) }
+        },
+    ]
+
+    /// Whatever `source` has a value for replaces what is here.
+    mutating func take(_ source: (String) -> Any?) {
+        for f in SceneOptions.fields { if let v = Stored(source(f.key)) { f.put(&self, v) } }
+    }
+
+    var saved: [String: Any] {
+        var all: [String: Any] = [:]
+        for f in SceneOptions.fields { all[f.key] = f.get(self).any }
+        return all
+    }
+
+    func apply(to scene: ReefScene) {
+        scene.lowest = lowest
+        scene.showFish = fish
+        scene.showCrab = crab
+        for c in scene.crabs where c.outlinedLegs != outline { c.outlinedLegs = outline }
+        scene.fishCount = fishCount
+        scene.crabCount = crabCount
+        scene.lowestSpread = lowestSpread
+        scene.showJelly = jelly
+        scene.jellyCount = jellyCount
+        // these rebuild what they size
+        if scene.fishScale != 1 + fishSize { scene.fishScale = 1 + fishSize }
+        if scene.fishSpread != fishSpread { scene.fishSpread = fishSpread }
+        if scene.crabScale != 1 + crabSize { scene.crabScale = 1 + crabSize }
+        if scene.crabSpread != crabSpread { scene.crabSpread = crabSpread }
+        if scene.jellyScale != 1 + jellySize { scene.jellyScale = 1 + jellySize }
+        if scene.jellySpread != jellySpread { scene.jellySpread = jellySpread }
+        if scene.tentacles != 1 + tentacles { scene.tentacles = 1 + tentacles }
+        if scene.tentaclesSpread != tentaclesSpread { scene.tentaclesSpread = tentaclesSpread }
+        if scene.mouthArms != 1 + arms { scene.mouthArms = 1 + arms }
+        if scene.mouthArmsSpread != armsSpread { scene.mouthArmsSpread = armsSpread }
+        if scene.jellyWeight != 1 + weight { scene.jellyWeight = 1 + weight }
+        if scene.jellyWeightSpread != weightSpread { scene.jellyWeightSpread = weightSpread }
+    }
+}
+
+/// Everything the user can choose, with its defaults: what "Options…" shows on
+/// macOS and what the settings file holds elsewhere.
+struct Preferences: Equatable {
+    var scene = SceneChoice.random
+    var music = true
+    var volume: Float = 0.6
+    var hud = true
+    /// The size of the characters, as a share of the default: smaller
+    /// characters make a finer grid, with more columns and rows.
+    var charSize: Float = 1
+    var fps = 30
+    var reef = SceneOptions(fish: true, crab: true, jelly: true)
+    var tank = SceneOptions(fish: false, crab: true)
+    var forest = SceneOptions(fish: false, crab: false, jelly: true, jellyCount: 3, jellySpread: 0.25)
+
+    /// Wide on purpose, to play with: the renderer stops at characters 2 pixels
+    /// wide, and a scene needs a few dozen columns to be one.
+    static let charSizes: ClosedRange<Float> = 0.05...2
+    /// how many frames a second there are to choose from
+    static let rates = [30, 60]
+
+    static let fields: [Field<Preferences>] = [
+        Field(key: "scene", doc: "Which scene: reef, aquarium, forest, or random for any of them each time.",
+              kind: .word(SceneChoice.allCases.map(\.rawValue)), get: { .word($0.scene.rawValue) }) { p, v in
+            if case .word(let w) = v, let c = SceneChoice(rawValue: w) { p.scene = c }
+        },
+        .flag("music", "Play the ambient music.", \.music),
+        .number("volume", "How loud the music is: 0 to 1.", 0...1, \.volume),
+        .flag("hud", "Show the status line in the corner.", \.hud),
+        .number("charSize", "The size of the characters next to the default: 0.5 half as large, for a finer grid; 2 twice.",
+                charSizes, \.charSize),
+        Field(key: "fps", doc: "Frames a second: 30 or 60.", kind: .wholes(rates), get: { .whole($0.fps) }) { p, v in
+            if let d = v.double, rates.contains(Int(d)) { p.fps = Int(d) }
+        },
+    ]
+
+    /// The scenes' own options, in the order the settings file has them, with their names there.
+    static let scenes: [(name: String, kind: SceneKind)] = [("reef", .reef), ("aquarium", .aquarium), ("forest", .forest)]
+
+    func options(for kind: SceneKind) -> SceneOptions {
+        kind == .aquarium ? tank : (kind == .forest ? forest : reef)
+    }
+
+    mutating func set(_ options: SceneOptions, for kind: SceneKind) {
+        if kind == .aquarium { tank = options } else if kind == .forest { forest = options } else { reef = options }
+    }
+
+    /// Whatever `source` has a value for replaces what is here; `source` takes
+    /// a scene's name (nil for the settings of all of them) and a key.
+    mutating func take(_ source: (String?, String) -> Any?) {
+        for f in Preferences.fields { if let v = Stored(source(nil, f.key)) { f.put(&self, v) } }
+        for (name, kind) in Preferences.scenes {
+            var o = options(for: kind)
+            o.take { source(name, $0) }
+            set(o, for: kind)
+        }
+    }
+}

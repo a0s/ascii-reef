@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 /// Something that pushes the arms of the anemone aside as it moves.
 protocol Mover: AnyObject {
