@@ -1,0 +1,30 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: make saver build/reef-render
+      - run: build/reef-render --size 1280x800 --scale 1 --times 5 --out build/frame.png
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift
+        run: |
+          curl -fsSLO "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz"
+          tar zxf "swiftly-$(uname -m).tar.gz"
+          ./swiftly init --quiet-shell-followup --assume-yes
+          . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
+          echo "$SWIFTLY_BIN_DIR" >> "$GITHUB_PATH"
+          swift --version
+      # the scenes and the kit, which every platform shares, without anything of a Mac's
+      - run: swiftc -O -wmo -swift-version 5 -parse-as-library -module-name AsciiReef -emit-library -static common/Engine/*.swift common/Kit/*.swift -o libAsciiReef.a
