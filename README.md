@@ -346,10 +346,7 @@ idle, and that pull request has an Omarchy integration too. Neither is merged
 yet. Until then `asciireef --saver` is what an idle watcher can run.
 
 **Is there a Windows version?**
-No. There is none here and none is planned for now. Two forks have Windows
-ports of their own, [em0g/ascii-scr](https://github.com/em0g/ascii-scr) and
-[mrquintao/ascii-reef](https://github.com/mrquintao/ascii-reef). They are other
-people's projects and are not built or checked here.
+No. There is none here and none is planned for now.
 
 **Can I make a scene of my own?**
 Yes. A scene is a habitat in `common/Engine`, as `Reef.swift`,

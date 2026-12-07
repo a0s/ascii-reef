@@ -36,7 +36,7 @@ STORE="$HOME/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
 # the saver runs sandboxed in legacyScreenSaver and keeps its options in that container
 CONTAINER="$HOME/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data"
 SETTINGS="$CONTAINER/Library/Application Support/com.a0s.$NAME/settings.plist"
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG=/usr/bin/log   # zsh has a builtin of that name
 
 die() { echo "reefctl: $*" >&2; exit 1; }
