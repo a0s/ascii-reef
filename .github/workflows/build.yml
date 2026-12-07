@@ -13,6 +13,7 @@ jobs:
       - run: swift --version
       - run: make saver build/reef-render
       - run: build/reef-render --size 1280x800 --scale 1 --times 5 --out build/frame.png
+      - run: make -C terminal check
 
   linux:
     runs-on: ubuntu-24.04
@@ -28,3 +29,4 @@ jobs:
           swift --version
       # the scenes and the kit, which every platform shares, without anything of a Mac's
       - run: swiftc -O -wmo -swift-version 5 -parse-as-library -module-name AsciiReef -emit-library -static common/Engine/*.swift common/Kit/*.swift -o libAsciiReef.a
+      - run: make -C terminal check
