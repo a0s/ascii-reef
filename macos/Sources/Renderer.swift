@@ -138,37 +138,28 @@ final class ReefRenderer {
     /// Returns false if nothing changed.
     @discardableResult
     func layout(pixels: CGSize, scale: CGFloat, charSize: CGFloat = 1) -> Bool {
-        guard pixels.width >= 16, pixels.height >= 16 else { return false }
-        let s = max(scale, 1)
-        let wPt = pixels.width / s, hPt = pixels.height / s
-        // at least ~110 columns and ~60 rows, whichever asks for smaller cells
-        let base = max(Int((min(wPt / 110, hPt / 60 / 2) * s).rounded()), 4)
-        // below 2 by 4 pixels there is no character left to draw
-        let cw = max(Int((CGFloat(base) * charSize).rounded()), 2)
-        if pixels == targetSize && cw == cellW && atlas != nil { return false }
+        guard let g = Layout(width: Int(pixels.width), height: Int(pixels.height), scale: Double(scale), charSize: Double(charSize))
+        else { return false }
+        if pixels == targetSize && g.cellW == cellW && atlas != nil { return false }
         targetSize = pixels
-        if base != baseW || hudAtlas == nil { hudAtlas = makeAtlas(cw: base, ch: base * 2) }
-        baseW = base
-        // where the scene puts the line on a grid of the default size
-        let across = (pixels.width / CGFloat(base)).rounded(.up), down = (pixels.height / CGFloat(base * 2)).rounded(.up)
-        hudX = Float(((pixels.width - across * CGFloat(base)) / 2).rounded()) + Float(ReefScene.hudAt.col * base)
-        hudY = Float(((pixels.height - down * CGFloat(base * 2)) / 2).rounded()) + Float(ReefScene.hudAt.row * base * 2)
+        if g.base != baseW || hudAtlas == nil { hudAtlas = makeAtlas(cw: g.base, ch: g.base * 2) }
+        baseW = g.base
+        hudX = Float(g.hudX)
+        hudY = Float(g.hudY)
         if hudTex == nil {
             let hd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: ReefRenderer.hudRoom, height: 1, mipmapped: false)
             hd.usage = .shaderRead
             hudTex = device.makeTexture(descriptor: hd)
         }
-        let ch = cw * 2
-        // exactly 1 at the default size, so the default picture is as before
-        density = Float(base) / Float(cw)
-        let changed = cw != cellW || atlas == nil
-        cellW = cw
-        cellH = ch
-        cols = Int((pixels.width / CGFloat(cw)).rounded(.up))
-        rows = Int((pixels.height / CGFloat(ch)).rounded(.up))
-        originX = Float((pixels.width - CGFloat(cols * cw)) / 2).rounded()
-        originY = Float((pixels.height - CGFloat(rows * ch)) / 2).rounded()
-        if changed { atlas = makeAtlas(cw: cw, ch: ch) }
+        density = g.density
+        let changed = g.cellW != cellW || atlas == nil
+        cellW = g.cellW
+        cellH = g.cellH
+        cols = g.cols
+        rows = g.rows
+        originX = Float(g.originX)
+        originY = Float(g.originY)
+        if changed { atlas = makeAtlas(cw: cellW, ch: cellH) }
 
         let cd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: cols, height: rows, mipmapped: false)
         cd.usage = .shaderRead
@@ -259,7 +250,7 @@ final class ReefRenderer {
         var u: [Float] = [
             originX, originY, Float(cellW), Float(cellH),
             Float(cols), Float(rows), Float(targetSize.width), Float(targetSize.height),
-            scene.time, 0.34, 0, 0,
+            scene.time, Compose.glow, 0, 0,
             water.top.x, water.top.y, water.top.z, 0,
             water.deep.x, water.deep.y, water.deep.z, 0,
             hudX, hudY, Float(baseW), Float(baseW * 2),

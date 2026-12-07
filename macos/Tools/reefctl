@@ -3,11 +3,11 @@
 # look at the processes that host it, clean up after them. Nothing here needs
 # System Settings.
 #
-#   Tools/reefctl status              what is chosen, the timeout, the options, the host processes
-#   Tools/reefctl use [path.saver]    make ASCII Reef the screen saver (default: the installed copy)
-#   Tools/reefctl idle <sec|0>        start the saver after this many seconds idle (0: never)
-#   Tools/reefctl get                 the options, as the saver reads them
-#   Tools/reefctl set k=v ...         music=on|off volume=0..1 hud=on|off lowest=0..1 fish=on|off crab=on|off
+#   macos/Tools/reefctl status              what is chosen, the timeout, the options, the host processes
+#   macos/Tools/reefctl use [path.saver]    make ASCII Reef the screen saver (default: the installed copy)
+#   macos/Tools/reefctl idle <sec|0>        start the saver after this many seconds idle (0: never)
+#   macos/Tools/reefctl get                 the options, as the saver reads them
+#   macos/Tools/reefctl set k=v ...         music=on|off volume=0..1 hud=on|off lowest=0..1 fish=on|off crab=on|off
 #                                     outline=on|off (the crab's legs on the reef: outlined and filled, or strokes)
 #                                     scene=reef|aquarium|forest|random tankfish=on|off tankcrab=on|off tankoutline=on|off
 #                                     fishcount=1..5 fishsize=-0.95..2 fishspread=0..0.5 lowestspread=0..0.5
@@ -21,13 +21,13 @@
 #                                     (what stands or grows in a scene and is left out of it; empty: all of it shown)
 #                                     charsize=0.05..2 (the size of the characters, for both scenes)
 #                                     fps=30|60 (frames a second)
-#   Tools/reefctl start               start the screen saver now
-#   Tools/reefctl stop                dismiss it (a press of shift)
-#   Tools/reefctl hosts               legacyScreenSaver processes: age, CPU, what they loaded
-#   Tools/reefctl reset               kill the hosts and restart WallpaperAgent: a clean slate
-#   Tools/reefctl settings            open System Settings at the screen saver
-#   Tools/reefctl options             what "Options…" opens, without System Settings (build/reef-host)
-#   Tools/reefctl log [minutes]       what the saver and its hosts logged (default: follow live)
+#   macos/Tools/reefctl start               start the screen saver now
+#   macos/Tools/reefctl stop                dismiss it (a press of shift)
+#   macos/Tools/reefctl hosts               legacyScreenSaver processes: age, CPU, what they loaded
+#   macos/Tools/reefctl reset               kill the hosts and restart WallpaperAgent: a clean slate
+#   macos/Tools/reefctl settings            open System Settings at the screen saver
+#   macos/Tools/reefctl options             what "Options…" opens, without System Settings (build/reef-host)
+#   macos/Tools/reefctl log [minutes]       what the saver and its hosts logged (default: follow live)
 set -euo pipefail
 
 NAME=AsciiReef
