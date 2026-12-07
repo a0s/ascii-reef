@@ -21,6 +21,8 @@ var scale: CGFloat = 2
 var times: [Float] = [8]
 var seed: UInt64 = 7
 var out = "frame.png"
+/// draw with the processor (common/Kit/Raster.swift) instead of Metal
+var cpu = false
 var asText = false
 var hud = true
 var lowest: Float = 0
@@ -49,6 +51,7 @@ while !args.isEmpty {
     case "--times": times = value().split(separator: ",").compactMap { Float($0) }
     case "--seed": seed = UInt64(value()) ?? 7
     case "--out": out = value()
+    case "--cpu": cpu = true
     case "--text": asText = true
     case "--no-hud": hud = false
     case "--lowest": lowest = Float(value()) ?? 0
@@ -187,18 +190,28 @@ for (index, t) in times.sorted().enumerated() {
         print(scene.text())
         continue
     }
-    let pass = MTLRenderPassDescriptor()
-    pass.colorAttachments[0].texture = target
-    pass.colorAttachments[0].loadAction = .clear
-    pass.colorAttachments[0].storeAction = .store
-    guard let cmd = renderer.draw(scene: scene, pass: pass, present: nil) else {
-        FileHandle.standardError.write("draw failed\n".data(using: .utf8)!)
-        exit(1)
-    }
-    cmd.waitUntilCompleted()
-
     var pixels = [UInt8](repeating: 0, count: pw * ph * 4)
-    target.getBytes(&pixels, bytesPerRow: pw * 4, from: MTLRegionMake2D(0, 0, pw, ph), mipmapLevel: 0)
+    if cpu {
+        guard let layout = Layout(width: pw, height: ph, scale: Double(scale), charSize: Double(charSize)),
+              let atlas = ReefRenderer.glyphs(cw: layout.cellW, ch: layout.cellH),
+              let hudAtlas = ReefRenderer.glyphs(cw: layout.base, ch: layout.base * 2) else { exit(1) }
+        let raster = Raster(width: pw, height: ph, layout: layout, atlas: atlas, hudAtlas: hudAtlas)
+        let t0 = CFAbsoluteTimeGetCurrent()
+        raster.draw(scene)
+        FileHandle.standardError.write(String(format: "raster: %.1f ms\n", (CFAbsoluteTimeGetCurrent() - t0) * 1000).data(using: .utf8)!)
+        raster.pixels.withUnsafeBytes { pixels = Array($0) }
+    } else {
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        guard let cmd = renderer.draw(scene: scene, pass: pass, present: nil) else {
+            FileHandle.standardError.write("draw failed\n".data(using: .utf8)!)
+            exit(1)
+        }
+        cmd.waitUntilCompleted()
+        target.getBytes(&pixels, bytesPerRow: pw * 4, from: MTLRegionMake2D(0, 0, pw, ph), mipmapLevel: 0)
+    }
     let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
     let image = pixels.withUnsafeMutableBytes { raw -> CGImage? in
         CGContext(data: raw.baseAddress, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: pw * 4,
