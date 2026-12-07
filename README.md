@@ -185,17 +185,25 @@ of an arm, takes the stroke that runs in its direction: `|`, `/`, `\` or `-`.
 
 | File | What is in it |
 | --- | --- |
-| `Sources/AsciiReef/CellBuffer.swift` | The rasterizer: triangles, strokes, and the pass that finds the rim of each shape. |
-| `Sources/AsciiReef/Seabed.swift` | The floor: low dunes and the rise the anemone sits on, as a height map that everything stands on. A claw leaves a hollow in it that slowly fills in again. |
-| `Sources/AsciiReef/Fish.swift` | The clownfish: where it wants to go, how the tail beat pushes it, the bending body, the face, and fins made of single rays. |
-| `Sources/AsciiReef/Crab.swift` | The crab, a Sally Lightfoot that keeps to the background: it runs sideways in short bursts behind and beside the anemone on eight legs that each find their own footing, stops dead, picks at the sand with its claws, wipes an eye, climbs in among the arms, and puts its claws up and darts away when the fish comes close. Its eyes look about on their own, on stalks that bend. |
-| `Sources/AsciiReef/Jellyfish.swift` | The moon jellyfish: a bell whose wall is pulled in by its ring muscle and springs back, the push of that wall on the water, which is all that moves and turns it, and the tentacles and mouth arms, chains that the water around the bell takes along. |
-| `Sources/AsciiReef/Forest.swift` | The kelp forest: open water, and stands of kelp rising through it from below the picture. |
-| `Sources/AsciiReef/Kelp.swift` | The kelp: a long thin stem from the floor to the surface, held taut between the two, small plump leaves all round it with their tips up, and an amber float swelling it here and there. It cannot lean: a slow bend runs up it as along a string, and it gives a little to whoever pushes through. |
-| `Sources/AsciiReef/Anemone.swift` | The anemone: a low body and the arms that grow from it. Each arm is a chain of points that sways in the surge, springs back and moves out of the way of the fish and the crab. |
-| `Sources/AsciiReef/Scene.swift` | Light shafts, the sand with its lit crests and ripple marks, the silt the crab stirs up, drifting specks, bubbles and sea fans, plus the step that turns shaded cells into characters. |
-| `Sources/AsciiReef/Renderer.swift` | One full-screen Metal pass that looks each pixel up in a glyph atlas and adds a soft glow. |
-| `Sources/AsciiReef/AsciiReefView.swift` | The `ScreenSaverView`. |
+| `common/Engine/CellBuffer.swift` | The rasterizer: triangles, strokes, and the pass that finds the rim of each shape. |
+| `common/Engine/Seabed.swift` | The floor: low dunes and the rise the anemone sits on, as a height map that everything stands on. A claw leaves a hollow in it that slowly fills in again. |
+| `common/Engine/Fish.swift` | The clownfish: where it wants to go, how the tail beat pushes it, the bending body, the face, and fins made of single rays. |
+| `common/Engine/Crab.swift` | The crab, a Sally Lightfoot that keeps to the background: it runs sideways in short bursts behind and beside the anemone on eight legs that each find their own footing, stops dead, picks at the sand with its claws, wipes an eye, climbs in among the arms, and puts its claws up and darts away when the fish comes close. Its eyes look about on their own, on stalks that bend. |
+| `common/Engine/Jellyfish.swift` | The moon jellyfish: a bell whose wall is pulled in by its ring muscle and springs back, the push of that wall on the water, which is all that moves and turns it, and the tentacles and mouth arms, chains that the water around the bell takes along. |
+| `common/Engine/Forest.swift` | The kelp forest: open water, and stands of kelp rising through it from below the picture. |
+| `common/Engine/Kelp.swift` | The kelp: a long thin stem from the floor to the surface, held taut between the two, small plump leaves all round it with their tips up, and an amber float swelling it here and there. It cannot lean: a slow bend runs up it as along a string, and it gives a little to whoever pushes through. |
+| `common/Engine/Anemone.swift` | The anemone: a low body and the arms that grow from it. Each arm is a chain of points that sways in the surge, springs back and moves out of the way of the fish and the crab. |
+| `common/Engine/Scene.swift` | Light shafts, the sand with its lit crests and ripple marks, the silt the crab stirs up, drifting specks, bubbles and sea fans, plus the step that turns shaded cells into characters. |
+| `macos/Sources/Renderer.swift` | One full-screen Metal pass that looks each pixel up in a glyph atlas and adds a soft glow. |
+| `macos/Sources/AsciiReefView.swift` | The `ScreenSaverView`. |
+
+The scenes in `common/Engine` are plain Swift and Foundation, the same on every
+platform. `common/Kit` holds what each front-end needs around them: the options
+and their defaults, the settings file, how a picture is cut into cells and how
+a frame is composed. What is only the Mac's is in `macos/`; other platforms get
+a folder of their own beside it.
+[docs/PLATFORMS.md](docs/PLATFORMS.md) says what to touch on every platform
+when a creature, a scene or an option is added.
 
 Working a frame out takes about 2 ms on an M-series Mac. The saver draws 30 or
 60 frames a second. Several displays take turns on one thread while that keeps
@@ -203,7 +211,7 @@ up, and each goes to a thread of its own when it does not.
 
 ## The music
 
-`Resources/ambient.m4a` is not a recording. `Tools/music/main.swift` generates
+`macos/Resources/ambient.m4a` is not a recording. `macos/Tools/music/main.swift` generates
 it: slow pads in D minor over a low drone, filtered noise for the water, a few
 glassy notes, bubbles, and a distant call now and then, all in a large reverb.
 The loop is 192 seconds long and periodic, so it repeats without a seam.
@@ -234,7 +242,7 @@ get a different piece.
 
 ## From the command line
 
-`Tools/reefctl` does what System Settings does, without the clicking:
+`macos/Tools/reefctl` does what System Settings does, without the clicking:
 
 | Command | Result |
 | --- | --- |
