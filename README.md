@@ -7,7 +7,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue)
-![Linux: from source](https://img.shields.io/badge/Linux-from%20source-blue)
+![Linux x86-64](https://img.shields.io/badge/Linux-x86--64-blue)
 
 A screen saver for macOS and Linux with three scenes, all drawn in text
 characters. On the reef a clownfish lives in a sea anemone, a crab keeps to the
@@ -16,27 +16,27 @@ In the aquarium the crab has a small sea-water tank to itself: sea grass, a
 giant clam, a stone to climb on, air bubbling up. In the kelp forest jellyfish
 drift in open water between tall, taut stems of kelp.
 
-On macOS it comes ready to install, with a slow underwater ambient loop playing
-along:
+It comes ready to install, with a slow underwater ambient loop playing along.
+On macOS:
 
 ```sh
 brew install --cask a0s/ascii-reef/ascii-reef
 ```
 
-On Linux it is built from source for now, and runs in a terminal with 24-bit
-colour:
+On a Linux desktop (x86-64: Ubuntu 24.04, Debian 13, Fedora, Arch and the like):
 
 ```sh
-git clone https://github.com/a0s/ascii-reef.git
-cd ascii-reef/terminal && make && build/asciireef
+curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh
 ```
+
+In a terminal with 24-bit colour, a Raspberry Pi too, it is built from source.
 
 [Install](#install) has the rest for both, and [Where it runs](#where-it-runs)
 says what there is on each today.
 
 There is no video inside. The fish, the crab and the anemone are simulated on
 every frame and drawn into a grid of character cells, which Metal puts on
-screen on the Mac and a terminal shows as coloured text, so the fish never
+screen on the Mac, OpenGL on Linux and a terminal as coloured text, so the fish never
 swims the same way twice. Sometimes it comes right up to the glass, looks at
 you for a few seconds and goes back. The crab sits and picks at the sand, runs
 sideways to another spot, and puts its claws up when the fish comes too close.
@@ -70,11 +70,11 @@ on every platform. This is what there is around them today:
 
 | | macOS | Linux |
 | --- | --- | --- |
-| The full-screen screen saver | Yes, on macOS 13 or later. | On its way in [#5](https://github.com/a0s/ascii-reef/pull/5): it starts when a GNOME session is idle. Not in `main` yet. |
+| The full-screen screen saver | Yes, on macOS 13 or later. | Yes. On GNOME it starts by itself when the session is idle; elsewhere an idle daemon starts it ([Omarchy](linux/omarchy/README.md)). |
 | The scenes in a terminal | Yes. | Yes, on a Raspberry Pi too. `--saver` lets an idle watcher run it as a screen saver. |
 | The options | The **Options…** window. | The settings window (GTK 4) and a text file. |
-| The music | Yes. | Not yet: the terminal version is silent. |
-| Ready-made builds | A Homebrew cask and a disk image. | None yet: it is built from source. |
+| The music | Yes. | Yes, in the screen saver and the settings window; the terminal version is silent. |
+| Ready-made builds | A Homebrew cask and a disk image. | One command installs it on x86-64; other machines build it from source. |
 
 ## Install
 
@@ -116,9 +116,22 @@ The terminal version builds on a Mac as well, the same way as on Linux.
 
 ### Linux
 
-There are no packages and no ready-made programs for Linux yet: it is built
-from source. You need a Swift toolchain from https://www.swift.org/install/
-(built and tested with 6.4.3).
+**One command**, for this user, on x86-64 with glibc 2.38 or later (Ubuntu
+24.04, Debian 13, Fedora 39, Arch, Omarchy and the like):
+
+```sh
+curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh
+```
+
+It downloads the latest release, checks it against its checksum and puts the
+screen saver, the settings window and the music under `~/.local`. Libraries it
+needs and does not find (SDL2, Cairo, OpenGL ES, GTK 4, libmpv) it installs
+with apt, pacman or dnf, which asks for your password. On GNOME it also adds a
+user service that starts the saver when the session is idle. Run the same
+command again for a later version.
+
+**From source**, on other machines or to work on it: a Swift toolchain from
+https://www.swift.org/install/ (built and tested with 6.4.3).
 
 ```sh
 git clone https://github.com/a0s/ascii-reef.git
@@ -140,20 +153,18 @@ runtime, so it runs where Swift is not installed.
 [terminal/README.md](terminal/README.md) has the keys, the command line and
 the build for a Raspberry Pi.
 
-**The settings window.** It needs GTK 4's development files as well:
-`libgtk-4-dev` on Ubuntu and Debian, `gtk4` on Arch.
+**The screen saver and the settings window** for the desktop. They need the
+development files of SDL2, Cairo, OpenGL ES, GTK 4 and, for the music, libmpv:
+`libsdl2-dev libcairo2-dev libgles-dev libgtk-4-dev libmpv-dev` on Ubuntu and
+Debian, `sdl2 cairo libglvnd gtk4 mpv` on Arch.
 
 ```sh
 cd linux
 make
-build/ascii-reef-settings
+make install-gnome    # or make install where it is not GNOME
 ```
 
 See [linux/README.md](linux/README.md).
-
-**The full-screen screen saver** for the desktop, which starts when a GNOME
-session is idle, is on its way in
-[#5](https://github.com/a0s/ascii-reef/pull/5) and is not part of `main` yet.
 
 ## Turn it on
 
@@ -181,7 +192,22 @@ To see it right away without waiting: `open -a ScreenSaverEngine`.
 
 ### Linux
 
-`build/asciireef` runs the scenes in the terminal it is started in. Left and
+**On GNOME** there is no place for a screen saver in Settings: GNOME itself only
+blanks and locks the screen (**Settings → Power → Screen Blank**, **Settings →
+Privacy → Screen Lock**). The installer adds a user service instead, which
+starts the reef on every display when nobody has touched anything for the time
+set as **Start after** in the settings window, two minutes unless set; any
+key, a click or the mouse ends it. Set Screen Blank later than that, or the
+screen goes dark first: the settings window says when GNOME blanks it and warns
+when that comes before the reef. When the screen goes dark or locks, the reef
+ends, music and all. **Show it now** in the settings window starts it at once.
+The settings window is in the menu as **ASCII Reef**.
+
+**Elsewhere** an idle daemon starts `ascii-reef --screensaver`; Enter, Escape or
+`SIGTERM` ends it, and `--wake-on-input` makes any key or the mouse end it too.
+[linux/omarchy](linux/omarchy/README.md) sets that up on Omarchy.
+
+**In a terminal** `build/asciireef` runs the scenes in the terminal it is started in. Left and
 Right change the scene, Up and Down lay the same scene out anew, and `q` or Esc
 quits. The font size of the terminal is the size of the characters: a smaller
 font gives a finer grid.
@@ -189,8 +215,7 @@ font gives a finer grid.
 As a screen saver: `asciireef --saver` keeps the arrow keys for the scenes and
 ends on any other key, a click or a move of the mouse, so an idle watcher can
 start it and anything you do puts it away. Nothing here sets such a watcher up
-for you yet. Starting by itself when a GNOME session is idle is what
-[#5](https://github.com/a0s/ascii-reef/pull/5) brings.
+for you.
 
 ## Options
 
@@ -201,10 +226,12 @@ scene running in it and the options beside it. What you change shows in the
 scene at once and is saved as you change it. The window can be resized and
 zoomed.
 
-**Linux.** `ascii-reef-settings` is that window for the Linux desktop: the
-same options, with the scene they belong to running beside them. It keeps them
-in `~/.config/ascii-reef/settings.toml` (or under `$XDG_CONFIG_HOME`), and the
-terminal version reads that file when it starts. It is a text file with a
+**Linux.** The settings window, **ASCII Reef** in the menu or
+`ascii-reef-settings`, is that window for the Linux desktop: the same options,
+with the scene they belong to running beside them, and the music playing while
+it is open. It keeps them in `~/.config/ascii-reef/settings.toml` (or under
+`$XDG_CONFIG_HOME`), and the screen saver and the terminal version read that
+file when they start. It is a text file with a
 comment above every setting that says what it does and what it can be, so it
 can be edited by hand as well. `asciireef --check-settings` says what in it
 cannot be read, and when nothing is wrong writes it out whole, every setting
@@ -215,11 +242,11 @@ For the saver as a whole:
 
 - **Play ambient music.** On by default. On the Mac it plays while the options
   are open, so the volume can be set by ear; the small preview in System
-  Settings stays silent either way. On Linux nothing plays it yet: the terminal
-  version is silent.
+  Settings stays silent either way. On Linux the settings window plays it the
+  same way; the terminal version is silent.
 - **Volume.**
-- **Show the status line.** That is the `tail 1.3 Hz  speed 0.46  chars 3995  30 fps`
-  readout in the top left corner.
+- **Show the status line.** That is the `chars 3995   30 fps` readout in the
+  top left corner. Off by default.
 - **Character size.** For every scene, down to 2 by 4 pixels and up to 200%
   of the default. Smaller characters draw the same scene on a finer grid: at
   50% a 14-inch MacBook gets about 380 by 120 characters instead of 190 by 62,
@@ -237,6 +264,9 @@ For the saver as a whole:
 - **Screen saver.** The scene the screen saver shows: **Reef**, **Aquarium**,
   **Kelp forest** or **Random**, one of the three picked each time the screen
   saver starts and for each display on its own. The default is Random.
+- **Start after.** Linux only: how long nobody touches anything before the
+  screen saver starts, from 1 to 60 minutes. The default is 2. On the Mac
+  System Settings sets this.
 
 For each scene on its own:
 
@@ -302,9 +332,15 @@ Delete that folder to forget them.
 
 ### Linux
 
-Nothing is installed outside the checkout unless you ran `make install` in
-`terminal/`: then delete `/usr/local/bin/asciireef`. The settings are in
-`~/.config/ascii-reef`.
+Installed with the one command:
+
+```sh
+curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall
+```
+
+Built from source: `make uninstall` in `linux/`, and if you ran `make install`
+in `terminal/`, delete `/usr/local/bin/asciireef`. Either way the settings stay
+in `~/.config/ascii-reef`; delete that folder to forget them.
 
 ## Questions
 
@@ -313,7 +349,8 @@ On the Mac open **Options…** and untick **Play ambient music**; **Volume** is
 right under it. If the music plays although the box is unticked, the copy is
 1.0.2 or older: on macOS 26 those lost the setting, and 1.0.3 put that right.
 Get the current one with `brew upgrade --cask ascii-reef` or from the
-[latest release](https://github.com/a0s/ascii-reef/releases/latest). The
+[latest release](https://github.com/a0s/ascii-reef/releases/latest). On Linux
+the settings window has the same box, and the music plays while it is open. The
 terminal version has no music.
 
 **How much CPU, memory and battery does it take?**
@@ -338,12 +375,12 @@ drawing out of sight: a minute after you are back it stops, and the process
 that hosts it quits. In Activity Monitor that process is `legacyScreenSaver`.
 
 **Does it run on my Linux desktop? On Omarchy?**
-The terminal version runs wherever there is a terminal with 24-bit colour, and
-the settings window wherever GTK 4 is; both are built from source, see
-[Install](#linux). The full-screen saver in review in
-[#5](https://github.com/a0s/ascii-reef/pull/5) starts when a GNOME session is
-idle, and that pull request has an Omarchy integration too. Neither is merged
-yet. Until then `asciireef --saver` is what an idle watcher can run.
+Yes. On x86-64 with glibc 2.38 or later one command installs it, see
+[Install](#linux). On GNOME it starts by itself when the session is idle; on
+Omarchy [linux/omarchy](linux/omarchy/README.md) puts it in place of Omarchy's
+own screen saver; anywhere else an idle daemon can run `ascii-reef
+--screensaver`. On other machines, ARM ones too, it is built from source, and
+the terminal version runs wherever there is a terminal with 24-bit colour.
 
 **Is there a Windows version?**
 No. There is none here and none is planned for now.

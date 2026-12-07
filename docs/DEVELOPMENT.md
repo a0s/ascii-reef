@@ -58,7 +58,10 @@ version is in `terminal/` and the Linux desktop in `linux/`.
 | `macos/Sources/Settings.swift` | Where the Mac keeps the options: a property list of the saver's own. |
 | `macos/Sources/Music.swift` | The player of the ambient loop. |
 | `terminal/main.swift` | The terminal version: the same scenes as coloured text. |
-| `linux/settings/` | The settings window of the Linux desktop, in GTK 4. |
+| `linux/main.swift`, `linux/Viewer.c` | The Linux screen saver: SDL2 windows on every display, the frame drawn with OpenGL ES, the music through libmpv. |
+| `linux/settings/` | The settings window of the Linux desktop, in GTK 4, with the music while it is open. |
+| `linux/gnome/` | The user service that starts the saver when a GNOME session is idle, and the menu entry. |
+| `linux/install.sh` | The one-command install from a release (`install-linux.sh` among its files). |
 
 ## Building
 
@@ -114,7 +117,13 @@ Run in `linux/`. See [linux/README.md](../linux/README.md).
 
 | Target | Result |
 | --- | --- |
-| `make` | `build/ascii-reef-settings`, the settings window |
+| `make` | `build/ascii-reef`, the screen saver, and `build/ascii-reef-settings`, the settings window |
+| `make check` | the shared check, then every scene drawn, captured and timed |
+| `make ui-check` | both programs used as a person uses them, in a Wayland session with no screen; needs sway, grim, wtype, jq and python3-pyatspi |
+| `make install` | both, for this user, under `~/.local`, the settings window in the menu |
+| `make install-gnome` | also the user service that starts the saver when a GNOME session is idle |
+| `make dist` | `build/ascii-reef-linux-<arch>.tar.gz` and its `.sha256`, what `install.sh` installs |
+| `make uninstall` | takes all of that away again |
 | `make clean` | deletes `build/` |
 
 ### The checks every platform shares
