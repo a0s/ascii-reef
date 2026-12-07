@@ -206,11 +206,39 @@ enum Key: Equatable {
     case char(UInt8)
     case up, down, left, right
     case esc
-    case mouse
+    case mouse(Mouse)
     /// a function key or sequence we do not use
     case other
 
     var isArrow: Bool { self == .up || self == .down || self == .left || self == .right }
+}
+
+/// A mouse report: where the pointer is (in cells, from 1), and whether it is a movement rather than a button.
+struct Mouse: Equatable {
+    let motion: Bool
+    let x: Int
+    let y: Int
+}
+
+/// Tells the mouse moving from the movement reports a terminal makes up by itself. When the screen saver's window
+/// appears under the pointer, when the window manager makes it full screen, and when a window that covered it goes
+/// away, the cell under a pointer that did not move changes, and a terminal can report that as movement (alacritty
+/// does, once each time). So the reports in the first second and in the half second after a resize, or else the
+/// first report, only say where the pointer is; a movement counts when it takes the pointer two cells or more from
+/// there (one cell can be the pointer resting on a cell's edge).
+struct PointerWatch {
+    var quietUntil: Double
+    var seen: (x: Int, y: Int)? = nil
+
+    mutating func resized(at t: Double) {
+        quietUntil = max(quietUntil, t + 0.5)
+        seen = nil
+    }
+
+    mutating func moved(_ m: Mouse, at t: Double) -> Bool {
+        guard t >= quietUntil, let s = seen else { seen = (m.x, m.y); return false }
+        return abs(m.x - s.x) + abs(m.y - s.y) >= 2
+    }
 }
 
 /// Note the moment of a D-pad press (CLOCK_MONOTONIC seconds, as Python's time.monotonic()), so the idle
@@ -242,7 +270,22 @@ final class Term {
         if mouse { say("\u{1b}[?1003h\u{1b}[?1006h") }
     }
 
+    /// Whether the terminal's own background was set to the scene's edges (OSC 11), to be reset on leaving.
+    var tinted = false
+
+    /// The terminal's own background, for its padding and the pixels left over around the grid: the colour of the
+    /// scene's edges, so the reef reaches the edge of the window with no frame of another colour around it.
+    func tint(_ c: UInt32) {
+        let hex: [UInt8] = Array("0123456789abcdef".utf8)
+        var s: [UInt8] = Array("\u{1b}]11;#".utf8)
+        for shift in stride(from: 20, through: 0, by: -4) { s.append(hex[Int((c >> UInt32(shift)) & 15)]) }
+        s += [27, 92]
+        s.withUnsafeBufferPointer { writeAll($0.baseAddress!, $0.count) }
+        tinted = true
+    }
+
     func leave() {
+        if tinted { say("\u{1b}]111\u{1b}\\") }    // the terminal's own background back
         say("\u{1b}[?1003l\u{1b}[?1006l\u{1b}[0m\u{1b}[2J\u{1b}[?7h\u{1b}[?25h\u{1b}[?1049l")
         if raw { tcsetattr(0, TCSANOW, &saved); raw = false }
     }
@@ -276,7 +319,13 @@ final class Term {
             let intro = got[i + 1]
             if intro == 91 || intro == 79 {               // CSI "Esc [" or SS3 "Esc O"
                 if intro == 91, i + 2 < got.count, got[i + 2] == 77 {
-                    out.append(.mouse)                    // X10 mouse report: Esc [ M b x y
+                    // X10 mouse report: Esc [ M b x y, each plus 32
+                    if i + 5 < got.count {
+                        let b = Int(got[i + 3]) - 32
+                        out.append(.mouse(Mouse(motion: b & 32 != 0, x: Int(got[i + 4]) - 32, y: Int(got[i + 5]) - 32)))
+                    } else {
+                        out.append(.other)
+                    }
                     i += 6
                     continue
                 }
@@ -284,7 +333,13 @@ final class Term {
                 var j = i + 2
                 while j < got.count, !(got[j] >= 64 && got[j] <= 126) { j += 1 }
                 let final = j < got.count ? got[j] : 0
-                if sgrMouse { out.append(.mouse) } else {
+                if sgrMouse {
+                    // Esc [ < b ; x ; y, then M for a press or a movement, m for a release
+                    let f = got[(i + 3)..<j].split(separator: 59).map { Int(String(decoding: $0, as: UTF8.self)) ?? 0 }
+                    let b = f.count > 0 ? f[0] : 0
+                    out.append(.mouse(Mouse(motion: final == 77 && b & 32 != 0,
+                                            x: f.count > 1 ? f[1] : 0, y: f.count > 2 ? f[2] : 0)))
+                } else {
                     switch final {
                     case 65: out.append(.up)                // A
                     case 66: out.append(.down)              // B
@@ -371,6 +426,19 @@ final class Painter {
 
     /// Next frame draws every cell, whatever was there.
     func invalidate() { fresh = true }
+
+    /// The average background of the cells along the edges, as on screen: the colour for the terminal's own
+    /// background, which shows in its padding and in the pixels left over around the grid.
+    func edge() -> UInt32 {
+        var r = 0, g = 0, b = 0, n = 0
+        @inline(__always) func add(_ i: Int) {
+            let c = onB[i]; r += Int(c >> 16); g += Int((c >> 8) & 255); b += Int(c & 255); n += 1
+        }
+        for c in 0..<cols { add(c); if rows > 1 { add((rows - 1) * cols + c) } }
+        if rows > 2 { for row in 1..<(rows - 1) { add(row * cols); if cols > 1 { add(row * cols + cols - 1) } } }
+        if n == 0 { return 0 }
+        return UInt32((r + n / 2) / n) << 16 | UInt32((g + n / 2) / n) << 8 | UInt32((b + n / 2) / n)
+    }
 
     @inline(__always) private func put(_ b: UInt8) { out[n] = b; n += 1 }
     @inline(__always) private func put(_ bytes: [UInt8]) { for b in bytes { out[n] = b; n += 1 } }
@@ -570,6 +638,8 @@ func runLive(_ o: Opts) -> Int32 {
     var last = 0.0
     var shownFps: Float = 0, counted = 0, countFrom = now()
     var due = now()
+    var pointer = PointerWatch(quietUntil: now() + 1)
+    var edgeAt = 0.0, edgeSent = UInt32.max
     let frame = 1 / Double(o.fps)
 
     func step(_ by: Int) {
@@ -579,7 +649,9 @@ func runLive(_ o: Opts) -> Int32 {
     }
 
     while gotQuit == 0 {
-        for k in term.keys() {
+        let keys = term.keys()
+        if gotResize != 0 { pointer.resized(at: now()) }   // reports that came with a resize belong to it
+        for k in keys {
             // the D-pad: left/right the scene before/after, up/down the same scene laid out anew
             if k.isArrow {
                 switch k {
@@ -590,8 +662,13 @@ func runLive(_ o: Opts) -> Int32 {
                 if o.saver { noteDpad(o.dpadNote) }
                 continue
             }
-            // as a screen saver, anything else ends it
-            if o.saver { gotQuit = 1; break }
+            // as a screen saver, anything else ends it: a key, a click, the mouse moving, but not the movement a
+            // terminal reports by itself as its window appears, changes size or comes out from under another window
+            if o.saver {
+                if case .mouse(let m) = k, m.motion, !pointer.moved(m, at: now()) { continue }
+                gotQuit = 1
+                break
+            }
             switch k {
             case .esc, .char(UInt8(ascii: "q")), .char(UInt8(ascii: "Q")), .char(3): gotQuit = 1
             case .char(UInt8(ascii: " ")), .char(UInt8(ascii: "n")): step(1)
@@ -608,6 +685,7 @@ func runLive(_ o: Opts) -> Int32 {
         if gotResize != 0 {
             gotResize = 0
             rebuild = true
+            pointer.resized(at: now())
         }
         if rebuild || (scene?.time ?? 0) > 6 * 3600 {
             guard let sz = term.size() else { usleep(100_000); continue }
@@ -636,6 +714,14 @@ func runLive(_ o: Opts) -> Int32 {
         s.render()
         p.paint(s, hud: hud ? hudOverlay(s, density: density) : nil)
         writeAll(p.out, p.n)
+        if t - edgeAt >= 0.5 {
+            edgeAt = t
+            let e = p.edge()
+            @inline(__always) func d(_ s: UInt32) -> UInt32 {
+                let x = (e >> s) & 255, y = (edgeSent >> s) & 255; return x > y ? x - y : y - x
+            }
+            if edgeSent == .max || d(16) > 2 || d(8) > 2 || d(0) > 2 { term.tint(e); edgeSent = e }
+        }
 
         counted += 1
         if t - countFrom >= 1 {

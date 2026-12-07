@@ -37,9 +37,14 @@ screen saver's slider does.
 | `q`, Esc | quit |
 
 With `--saver` the arrow keys still change the scene, and any other key, a
-click or a mouse movement ends it, for running it as a screen saver from an
-idle watcher. `--dpad-note FILE` writes the time of each arrow-key press to
-FILE, so such a watcher can tell a scene change from someone waking the screen.
+click or the mouse moving ends it, for running it as a screen saver from an
+idle watcher. A terminal also reports the mouse as moving by itself when its
+window opens, changes size or comes out from under another window around a
+pointer at rest (alacritty does), so those reports only say where the pointer
+is: the ones in the first second and in the half second after a resize, or else
+the first one. The mouse counts once it takes the pointer two cells from there.
+`--dpad-note FILE` writes the time of each arrow-key press to FILE, so such a
+watcher can tell a scene change from someone waking the screen.
 
 ## Options
 
@@ -63,6 +68,12 @@ terminal; `--bench SECONDS` times the scene and the drawing.
   water's gradient and vignette plus the cell's backdrop and 0.34 × its glow,
   and the glyph comes on top in its colour. The glow is flat across a cell
   here, where the shader samples it smoothly between cells.
+- The terminal's own background, which shows in its padding and in the pixels
+  left over around the grid, takes the colour of the scene's edges (OSC 11, put
+  back with OSC 111 on leaving), so the scene reaches the edge of the window
+  with no frame round it. In alacritty,
+  `-o window.padding.x=0 -o window.padding.y=0 -o window.dynamic_padding=true`
+  also centres the grid.
 - Only cells that changed are sent, in one synchronized update where the
   terminal has it. A cell is sent again only when a channel of its colour moved
   by more than 3 of 255 from what is on screen (`--tolerance`): that cuts the
