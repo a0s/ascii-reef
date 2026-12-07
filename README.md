@@ -260,9 +260,10 @@ until they are restarted. `make install` and the Homebrew cask restart them.
 
 ## In a terminal
 
-`terminal/` builds the same three scenes for a Linux terminal with 24-bit
-colour, from the sources above as they are; the arrow keys move between them.
-It has run on x86-64 and on a Raspberry Pi CM4. See
+`terminal/` builds the same three scenes for a terminal with 24-bit colour,
+from `common/` as it is; the arrow keys move between them. It has run on
+x86-64 Linux, on a Raspberry Pi CM4 and on a Mac, and reads its options from
+`~/.config/ascii-reef/settings.toml`. See
 [terminal/README.md](terminal/README.md).
 
 ```sh

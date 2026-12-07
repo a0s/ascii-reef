@@ -1,9 +1,9 @@
 # ASCII Reef in a terminal
 
-The reef, the aquarium and the kelp forest in a Linux terminal with 24-bit colour.
-It is the screen saver's own engine, compiled from `../Sources/AsciiReef` as it
-is: this folder only takes the place of the Metal view, with a stand-in for
-Apple's `simd` module, which Linux does not have.
+The reef, the aquarium and the kelp forest in a terminal with 24-bit colour, on
+Linux (a Raspberry Pi too) or a Mac. It is the screen saver's own engine and kit,
+compiled from `../common` as they are: this folder only takes the place of the
+Metal view.
 
 ```sh
 cd terminal
@@ -11,10 +11,10 @@ make
 build/asciireef
 ```
 
-It needs a Swift toolchain for Linux (https://www.swift.org/install/; built and
-tested with 6.4.3). `make install` copies the program to `/usr/local/bin`. It
-carries the Swift runtime and Foundation (`-static-stdlib`, about 58 MB
-stripped), so it runs where Swift is not installed; `make LINK=` links them
+It needs a Swift toolchain: on Linux one from https://www.swift.org/install/
+(built and tested with 6.4.3), on a Mac Xcode's. `make install` copies the program to `/usr/local/bin`. It
+carries the Swift runtime and Foundation on Linux (`-static-stdlib`, about
+58 MB stripped), so it runs where Swift is not installed; `make LINK=` links them
 dynamically instead (about 600 kB, needs the toolchain's libraries).
 `make check` draws a frame of each scene without a terminal.
 
@@ -46,6 +46,16 @@ the first one. The mouse counts once it takes the pointer two cells from there.
 `--dpad-note FILE` writes the time of each arrow-key press to FILE, so such a
 watcher can tell a scene change from someone waking the screen.
 
+## Settings
+
+The options are the screen saver's, kept in
+`~/.config/ascii-reef/settings.toml` (or under `$XDG_CONFIG_HOME`): a text file
+with a comment above every setting saying what it does and what it can be.
+`asciireef --check-settings` says what in it cannot be read; when nothing is
+wrong it writes the file out whole, so a missing one gets every setting with
+its default. `--settings FILE` reads another file. What the command line says
+goes over the file.
+
 ## Options
 
 `asciireef --help` lists them: `--scene reef|aquarium|forest|random` (random is
@@ -58,15 +68,15 @@ terminal; `--bench SECONDS` times the scene and the drawing.
 
 ## How it works
 
-- The grid is the terminal's size. `density` is what Renderer.swift would give
-  a screen with cells of that shape, min(columns / 110, rows × aspect / 120),
+- The grid is the terminal's size. `density` is what `Layout` in common/Kit
+  gives a screen with cells of that shape, min(columns / 110, rows × aspect / 120),
   so a coarse grid draws the scene as a large character size does.
-- Each frame does what AsciiReefView does: `advance` by the time since the last
-  frame, then `render`, with the scene's options set as `SceneOptions.apply`
-  sets them, from the defaults in Settings.swift.
-- Every cell is drawn the way the shader composes it: the background is the
-  water's gradient and vignette plus the cell's backdrop and 0.34 × its glow,
-  and the glyph comes on top in its colour. The glow is flat across a cell
+- Each frame does what the screen saver does: `advance` by the time since the
+  last frame, then `render`, with the scene's options applied by
+  `SceneOptions.apply`.
+- Every cell is drawn as `Compose` in common/Kit says, the way the shader
+  composes it: the background is the water's gradient and vignette plus the
+  cell's backdrop and glow, and the glyph comes on top in its colour. The glow is flat across a cell
   here, where the shader samples it smoothly between cells.
 - The terminal's own background, which shows in its padding and in the pixels
   left over around the grid, takes the colour of the scene's edges (OSC 11, put
@@ -111,5 +121,5 @@ default CPU has every feature and hides the problem.
 ## Credits
 
 The reef and everything in it is a0s's ASCII Reef: this folder adds only the
-terminal front-end and the `simd` stand-in. The terminal version was written
+terminal front-end. The terminal version was written
 with Claude (Anthropic), as ASCII Reef itself was built with Claude Code.
