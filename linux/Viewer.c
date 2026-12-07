@@ -15,6 +15,8 @@ static mpv_handle *player;
 
 static bool dismiss_on_input;
 static bool dismiss_on_mouse;
+// as a desktop screen saver: any key ends it, as the mouse does
+static bool dismiss_on_any_key;
 static Uint64 opened;
 static volatile sig_atomic_t stopped;
 enum { CELLS, HALO, BACKDROP, ATLAS, HUD_ATLAS, HUD_LINE, TEXTURES };
@@ -89,7 +91,7 @@ static bool compile(GLenum type, const char *source) {
 
 static void stop(int sig) { (void)sig; stopped = 1; }
 
-bool viewer_init(bool saver, bool mouse_dismiss) {
+bool viewer_init(bool saver, bool mouse_dismiss, bool any_key) {
     SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
     SDL_SetHint(SDL_HINT_APP_NAME, "ASCII Reef");
@@ -104,6 +106,7 @@ bool viewer_init(bool saver, bool mouse_dismiss) {
     }
     dismiss_on_input = saver;
     dismiss_on_mouse = saver && mouse_dismiss;
+    dismiss_on_any_key = saver && any_key;
     SDL_EnableScreenSaver();
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -178,6 +181,7 @@ int viewer_events(void) {
              (dismiss_on_input && (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER)) ||
              (!dismiss_on_input && e.key.keysym.sym == SDLK_q)))
             return REEF_QUIT;
+        if (dismiss_on_any_key && e.type == SDL_KEYDOWN && SDL_GetTicks64() - opened > 1000) return REEF_QUIT;
         if (dismiss_on_mouse && SDL_GetTicks64() - opened > 1000 &&
             (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEWHEEL || e.type == SDL_FINGERDOWN ||
              (e.type == SDL_MOUSEMOTION && (e.motion.xrel || e.motion.yrel)))) return REEF_QUIT;

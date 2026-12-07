@@ -1,0 +1,41 @@
+#!/bin/bash
+# Starts the ASCII Reef screen saver when a GNOME session has been idle for a
+# while: GNOME has no place for a screen saver of someone else's, so this asks
+# it how long nobody has touched anything and starts the reef full screen on
+# every display. Any key, a click or the mouse ends it. GNOME still blanks and
+# locks the screen on its own timer (Settings > Power, Privacy > Screen Lock).
+#
+#   ascii-reef-idle [SECONDS]   start after this many idle seconds (default 120,
+#                               or ASCII_REEF_IDLE)
+set -u
+
+after=${1:-${ASCII_REEF_IDLE:-120}}
+saver=${ASCII_REEF:-$(dirname "$(readlink -f "$0")")/ascii-reef}
+
+idle_ms() {
+    gdbus call --session --dest org.gnome.Mutter.IdleMonitor \
+        --object-path /org/gnome/Mutter/IdleMonitor/Core \
+        --method org.gnome.Mutter.IdleMonitor.GetIdletime 2>/dev/null | tr -dc '0-9'
+}
+
+# the screen is locked or blanked: nothing to show it on
+locked() {
+    gdbus call --session --dest org.gnome.ScreenSaver --object-path /org/gnome/ScreenSaver \
+        --method org.gnome.ScreenSaver.GetActive 2>/dev/null | grep -q true
+}
+
+# something asked for the screen to stay as it is, a video playing for one (8: idle)
+inhibited() {
+    gdbus call --session --dest org.gnome.SessionManager --object-path /org/gnome/SessionManager \
+        --method org.gnome.SessionManager.IsInhibited 8 2>/dev/null | grep -q true
+}
+
+while sleep 5; do
+    idle=$(idle_ms)
+    [ -n "$idle" ] || continue
+    if [ "$idle" -ge $((after * 1000)) ] && ! locked && ! inhibited; then
+        "$saver" --screensaver --wake-on-input
+        # whatever ended it was someone coming back: wait for the next time
+        sleep 5
+    fi
+done

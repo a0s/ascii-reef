@@ -4,7 +4,7 @@
 #include <stdbool.h>
 
 typedef struct Viewer Viewer;
-bool viewer_init(bool screensaver, bool mouse_dismiss);
+bool viewer_init(bool screensaver, bool mouse_dismiss, bool any_key);
 int viewer_displays(void);
 const char *viewer_display_name(int index);
 Viewer *viewer_open(int width, int height, bool fullscreen, int display);

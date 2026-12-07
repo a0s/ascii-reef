@@ -15,6 +15,8 @@ struct Options {
     var width = 1280, height = 720
     var fullscreen = false, saver = false, mute: Bool?, hud: Bool?
     var mouseDismiss = false
+    /// a desktop screen saver: any key, a click or the mouse moving ends it
+    var anyKey = false
     var fish: Bool?, crab: Bool?, outlined = false, count: Int?
     var charSize: Float?, lowest: Float?, fishScale: Float?, crabScale: Float?, spread: Float?
     var volume: Int?, frames: Int?, snapshot: String?, text = false, fixedStart = false
@@ -28,6 +30,7 @@ struct Options {
       --mute              Silence the ambient loop. --volume 0...100.
       --no-hud            Hide status line. --char-size 0.05...2 scales cells.
       --dismiss-on-mouse  Exit the screensaver on mouse movement or click.
+      --wake-on-input     Exit it on any key as well as the mouse (how ascii-reef-idle starts it).
       --fish | --no-fish  Override the scene's setting. --fish-count 1...5
       --no-crab           Hide crab. --outlined uses outlined legs.
       --lowest 0...1      Fish depth. --fish-scale and --crab-scale 0.05...3
@@ -71,6 +74,7 @@ struct Options {
                 width = w; height = h
             case "--screensaver": saver = true
             case "--dismiss-on-mouse": mouseDismiss = true
+            case "--wake-on-input": mouseDismiss = true; anyKey = true
             case "--fullscreen": fullscreen = true
             case "--mute": mute = true
             case "--volume": volume = try integer(0...100)
@@ -199,7 +203,7 @@ func run(_ options: Options) throws {
         return
     }
 
-    guard viewer_init(options.saver, options.mouseDismiss) else { throw Failure("could not initialize SDL video") }
+    guard viewer_init(options.saver, options.mouseDismiss, options.anyKey) else { throw Failure("could not initialize SDL video") }
     defer { viewer_close() }
     var displays: [Display] = []
     defer { displays.removeAll() } // destroy GL contexts before SDL_Quit

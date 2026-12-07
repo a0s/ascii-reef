@@ -36,6 +36,22 @@ at the top of it. Every change is written at once, and when the window closes
 the whole file is written anew, comments and all, so a broken file comes out
 whole.
 
+## Installing it
+
+```sh
+make install          # for this user, under ~/.local: the settings window in the menu as "ASCII Reef"
+make install-gnome    # also starts the reef when a GNOME session is idle
+make uninstall
+```
+
+GNOME has no place for a screen saver of someone else's. `install-gnome` adds a
+user service, `ascii-reef-idle`, which asks GNOME how long the session has been
+idle and, after two minutes (`ascii-reef-idle SECONDS` for another time),
+starts the reef on every display; any key, a click or the mouse ends it. It
+waits while the screen is locked or something keeps it awake, a video playing
+for one. GNOME still blanks and locks the screen on its own timer (Settings ›
+Power and Privacy › Screen Lock): set that later than the reef to see it longer.
+
 ## As a screen saver
 
 ```sh
