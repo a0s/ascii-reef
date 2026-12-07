@@ -112,11 +112,10 @@ for ARMv8.1
 ([swiftlang/swift#93987](https://github.com/swiftlang/swift/issues/93987),
 fixed for later SDKs by
 [swiftlang/swift-docker#611](https://github.com/swiftlang/swift-docker/pull/611)).
-With an affected SDK, rebuilding mimalloc 2.2.4's `src/static.c` with
-`-march=armv8-a` (and the SDK's other flags) and putting it into the SDK's
-aarch64 `libc.a` in place of `mimalloc.o` works around it; that is how it was
-tested on the CM4. Check with `qemu-aarch64-static -cpu cortex-a72`: qemu's
-default CPU has every feature and hides the problem.
+With an affected SDK, build on aarch64 Linux with `make` instead, against a
+glibc as old as the Pi's (Ubuntu 22.04's 2.35 does for Raspberry Pi OS
+bookworm). Check a build with `qemu-aarch64 -cpu cortex-a72`: qemu's default
+CPU has every feature and hides the problem.
 
 ## Credits
 

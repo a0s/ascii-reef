@@ -219,10 +219,16 @@ struct PointerWatch {
 /// Note the moment of a D-pad press (CLOCK_MONOTONIC seconds, as Python's time.monotonic()), so the idle
 /// watcher can tell a press that changed the scene from one that should wake the screen.
 func noteDpad(_ path: String?) {
-    guard let path = path, let f = fopen(path + ".tmp", "w") else { return }
-    fputs(String(format: "%.3f\n", now()), f)
-    fclose(f)
-    rename(path + ".tmp", path)
+    guard let path = path else { return }
+    let tmp = path + ".tmp"
+    // a new file of our own, never one a link points to: the note may be in a folder others can write to
+    unlink(tmp)
+    let fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+    guard fd >= 0 else { return }
+    var line = String(format: "%.3f\n", now())
+    line.withUTF8 { _ = write(fd, $0.baseAddress, $0.count) }
+    close(fd)
+    rename(tmp, path)
 }
 
 final class Term {
@@ -589,6 +595,9 @@ func runLive(_ o: Opts) -> Int32 {
     signal(SIGINT) { _ in gotQuit = 1 }
     signal(SIGTERM) { _ in gotQuit = 1 }
     signal(SIGHUP) { _ in gotQuit = 1 }
+    signal(SIGQUIT) { _ in gotQuit = 1 }
+    // stopped, it would leave the terminal as it set it up for itself: it is not stopped
+    signal(SIGTSTP, SIG_IGN)
     let term = Term()
     term.enter(mouse: o.saver)
     defer { term.leave() }
