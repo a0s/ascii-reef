@@ -18,9 +18,9 @@ final class Knob {
         gtk_widget_set_hexpand(scale, 1)
         shown = label("", small: true)
         gtk_label_set_xalign(cast(shown), 1)
-        gtk_widget_set_size_request(shown, 62, -1)
+        gtk_widget_set_size_request(shown, 54, -1)
         let lead = under ? label("   ↳ " + title, small: true, dim: true) : label(title)
-        gtk_widget_set_size_request(lead, 110, -1)
+        gtk_widget_set_size_request(lead, 96, -1)
         row = box(false, spacing: 8, [lead, scale, shown])
         on(scale, "value-changed") { [unowned self] in
             gtk_label_set_text(cast(self.shown), self.format(self.value))
@@ -116,7 +116,7 @@ final class Controls {
 
         func row(_ title: String, _ control: Widget) -> Widget {
             let l = label(title)
-            gtk_widget_set_size_request(l, 110, -1)
+            gtk_widget_set_size_request(l, 96, -1)
             gtk_widget_set_hexpand(control, 1)
             return box(false, spacing: 8, [l, control])
         }
@@ -170,7 +170,7 @@ final class Controls {
         column += [musicBox, volume.row, hudBox, charSize.row, row("Frame rate", rateMenu), row("Screen saver", sceneMenu),
                    separator(), row("Shown here", tabRow), card, buttons]
         view = box(true, spacing: 10, column)
-        gtk_widget_set_size_request(view, 380, -1)
+        gtk_widget_set_size_request(view, 300, -1)
         for m in [(gtk_widget_set_margin_start, 16), (gtk_widget_set_margin_end, 16), (gtk_widget_set_margin_top, 14),
                   (gtk_widget_set_margin_bottom, 14)] as [((Widget?, Int32) -> Void, Int32)] {
             m.0(view, m.1)

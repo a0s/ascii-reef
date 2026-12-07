@@ -48,8 +48,18 @@ on(app, "activate") {
     let c = Controls(preview: p, prefs: prefs, problems: problems) { write($0) }
     controls = c
     c.onDone = { gtk_window_close(cast(w)) }
-    on(w, "close-request") { write(c.current) }
-    gtk_window_set_child(cast(w), box(false, spacing: 0, [p.area, c.view]))
+    onClose(w) { write(c.current) }
+    // the line between the scene and the options can be dragged: the scene takes what the options leave
+    let split = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL)!
+    gtk_paned_set_start_child(cast(split), p.area)
+    gtk_paned_set_end_child(cast(split), c.view)
+    gtk_paned_set_resize_start_child(cast(split), 1)
+    gtk_paned_set_resize_end_child(cast(split), 0)
+    gtk_paned_set_shrink_start_child(cast(split), 0)
+    gtk_paned_set_shrink_end_child(cast(split), 0)
+    gtk_paned_set_wide_handle(cast(split), 1)
+    gtk_paned_set_position(cast(split), 1180 - 340)
+    gtk_window_set_child(cast(w), split)
     gtk_window_present(cast(w))
 }
 // GTK is not given our arguments: they are ours
