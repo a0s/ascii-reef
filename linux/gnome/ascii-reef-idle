@@ -43,13 +43,25 @@ inhibited() {
         --method org.gnome.SessionManager.IsInhibited 8 2>/dev/null | grep -q true
 }
 
+shown=
+# stopped itself: the saver it started goes too
+trap '[ -n "$shown" ] && kill $shown 2>/dev/null; exit 0' TERM INT HUP
+
 while sleep 5; do
     idle=$(idle_ms)
     [ -n "$idle" ] || continue
     after=$(wait_for "${1:-}") || exit 2
     if [ "$idle" -ge $((after * 1000)) ] && ! locked && ! inhibited; then
-        "$saver" --screensaver --wake-on-input
-        # whatever ended it was someone coming back: wait for the next time
+        "$saver" --screensaver --wake-on-input &
+        shown=$!
+        # GNOME blanks and locks on its own timer: then nobody sees it, so the music and the drawing stop too
+        while kill -0 $shown 2>/dev/null; do
+            sleep 2
+            locked && kill $shown 2>/dev/null
+        done
+        wait $shown
+        shown=
+        # whatever ended it was someone coming back or the screen going dark: wait for the next time
         sleep 5
     fi
 done

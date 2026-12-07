@@ -53,7 +53,7 @@ waits while the screen is locked or something keeps it awake, a video playing
 for one. GNOME still blanks and locks the screen on its own timer (Settings ›
 Power and Privacy › Screen Lock): set that later than the reef to see it longer.
 The settings window says when GNOME blanks the screen, and warns when that comes
-before the reef.
+before the reef. When the screen goes dark or locks, the reef ends, music and all.
 
 ## As a screen saver
 
