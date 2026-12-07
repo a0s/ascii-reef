@@ -204,7 +204,7 @@ final class StageControls: NSObject {
                                 step: 0.05) { String(format: "%.0f%%", $0 * 100) }
     private let rateMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let sceneMenu = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let shownTabs = NSSegmentedControl(labels: ["Reef", "Aquarium", "Kelp"], trackingMode: .selectOne, target: nil, action: nil)
+    private let shownTabs = NSSegmentedControl(labels: SceneKind.shown.map(\.tab), trackingMode: .selectOne, target: nil, action: nil)
     private let fishBox = NSButton(checkboxWithTitle: "Fish", target: nil, action: nil)
     private let countMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     /// how far those of a kind are from one another in what the knob above it sets
@@ -245,7 +245,7 @@ final class StageControls: NSObject {
         rateMenu.addItems(withTitles: Settings.rates.map { "\($0) fps" })
         rateMenu.toolTip = "How many times a second the picture is drawn. At 60 everything moves more smoothly, "
             + "for twice the work."
-        sceneMenu.addItems(withTitles: ["Reef", "Aquarium", "Kelp forest", "Random"])
+        sceneMenu.addItems(withTitles: SceneChoice.allCases.map(\.title))
         sceneMenu.toolTip = "What the screen saver shows: the reef with the anemone, the aquarium, "
             + "the kelp forest with its jellyfish, or one of the three picked each time it starts."
         shownTabs.toolTip = "The scene shown here, and the one the options below belong to."
@@ -401,7 +401,9 @@ final class StageControls: NSObject {
             r.widthAnchor.constraint(equalTo: inner.widthAnchor).isActive = true
         }
         // as tall as the scene with the most of them needs
-        for (thing, box) in scenery { box.isHidden = thing.scene != .aquarium }
+        let crowded = SceneKind.shown.max { a, b in
+            Scenery.allCases.filter { $0.scene == a }.count < Scenery.allCases.filter { $0.scene == b }.count } ?? .reef
+        for (thing, box) in scenery { box.isHidden = thing.scene != crowded }
         let held = scroll.heightAnchor.constraint(equalToConstant: least)
         held.isActive = true
         minHeight = stack.fittingSize.height
@@ -409,7 +411,7 @@ final class StageControls: NSObject {
         fullHeight = minHeight - least + inner.fittingSize.height
     }
 
-    private var kind: SceneKind { [.reef, .aquarium, .forest][min(max(shownTabs.selectedSegment, 0), 2)] }
+    private var kind: SceneKind { SceneKind.shown[min(max(shownTabs.selectedSegment, 0), SceneKind.shown.count - 1)] }
 
     /// What the controls show, from what is saved. The scene on show is the
     /// one the saver is set to, and stays as it is when that is "Random".
@@ -422,7 +424,7 @@ final class StageControls: NSObject {
         let choice = Settings.scene
         sceneMenu.selectItem(at: SceneChoice.allCases.firstIndex(of: choice) ?? 3)
         if choice != .random || shownTabs.selectedSegment < 0 {
-            shownTabs.selectedSegment = choice == .aquarium ? 1 : (choice == .forest ? 2 : 0)
+            shownTabs.selectedSegment = choice.kind.flatMap(SceneKind.shown.firstIndex) ?? 0
         }
         loadScene()
     }
@@ -465,8 +467,8 @@ final class StageControls: NSObject {
         countMenu.isEnabled = o.fish
         for k in [lowestSpread, spread] { k.isEnabled = o.fish && o.fishCount > 1 }
         // no floor in the kelp forest, so no crab
-        let crab = o.crab && kind != .forest
-        crabBox.isEnabled = kind != .forest
+        let crab = o.crab && kind.hasFloor
+        crabBox.isEnabled = kind.hasFloor
         crabSize.isEnabled = crab
         crabMenu.isEnabled = crab
         legsMenu.isEnabled = crab

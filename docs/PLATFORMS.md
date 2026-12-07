@@ -38,18 +38,16 @@ front-ends would have to write the same thing, it belongs in `common/`.
 
 1. `common/Engine`: a `SceneKind` case and its habitat (as `Reef.swift`,
    `Aquarium.swift`, `Forest.swift`), its scenery in `Scenery` with `scene` and `title`.
-2. `common/Kit/Options.swift`: a case in `SceneChoice`, a `SceneOptions` of its
-   own in `Preferences` with its defaults, its entry in `Preferences.scenes`,
-   and in `options(for:)` and `set(_:for:)`.
-3. `macos/Sources/Settings.swift`: the prefix its keys get in the property list.
-4. Every list of scenes written out by hand:
-   - `macos/Sources/AsciiReefView.swift` (`anyScene`, the choice of scene);
-   - `macos/Sources/Stage.swift` (the scene menu, the tabs);
-   - `macos/Tools/reefctl`, the `Makefile`'s scene targets, `make check`;
-   - `linux/settings/Controls.swift` (the scene menu, the tabs);
-   - `terminal/main.swift` (the scenes the arrow keys go through).
-5. What a scene does not have (no floor, so no crab, in the kelp forest) is
-   switched off in both options windows.
+2. `common/Kit/Scenes.swift`: the scene in `SceneKind.shown`, with its title,
+   tab, property list prefix, whether it has a floor, and who is there by
+   default; and a case in `SceneChoice` (`common/Kit/Options.swift`). The menus
+   and tabs of both options windows, the choice of a random scene, the
+   settings file and the macOS property list are built from that list.
+3. What is still written by hand: the `Makefile`'s scene targets and
+   `make check`'s runs of the host, and `macos/Tools/reefctl`.
+4. `make -C common check` says what does not agree with the list: a
+   `SceneChoice` without its scene, scenery of a scene that is not shown, a
+   scene that draws nothing.
 
 ### An option for the saver as a whole
 
@@ -77,6 +75,8 @@ a channel.
 
 ## Before a pull request
 
+- Everywhere: `make -C common check` (the Mac's `make check` runs it too): the
+  scenes, their options and the settings file agree, and every scene draws.
 - macOS: `make check`, and a frame from `make frame` against one from `main`
   when nothing was meant to change the picture.
 - Linux, on a Linux machine with Swift: `make -C terminal check`, `make -C linux`,

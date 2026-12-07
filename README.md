@@ -260,6 +260,18 @@ get a different piece.
 After a new copy is installed, the hosts and WallpaperAgent keep the old code
 until they are restarted. `make install` and the Homebrew cask restart them.
 
+## In a terminal
+
+`terminal/` builds the same three scenes for a terminal with 24-bit colour,
+from `common/` as it is; the arrow keys move between them. It has run on
+x86-64 Linux, on a Raspberry Pi CM4 and on a Mac, and reads its options from
+`~/.config/ascii-reef/settings.toml`. See
+[terminal/README.md](terminal/README.md).
+
+```sh
+cd terminal && make && build/asciireef
+```
+
 ## Credits
 
 The look follows the ASCII aquarium clips posted by @ascii.lab. The code and the

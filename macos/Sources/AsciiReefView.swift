@@ -126,7 +126,7 @@ public final class AsciiReefView: ScreenSaverView {
         return NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.loginwindow"
     }
 
-    private static func anyScene() -> SceneKind { [.reef, .aquarium, .forest].randomElement() ?? .reef }
+    private static func anyScene() -> SceneKind { SceneKind.shown.randomElement() ?? .reef }
 
     private func readOptions() {
         // a view that is running takes the new pace as it is set
@@ -136,12 +136,7 @@ public final class AsciiReefView: ScreenSaverView {
         choice = Settings.scene
         // `make reef` and `make aquarium` ask for a scene by name
         if let asked = ProcessInfo.processInfo.environment["ASCII_REEF_SCENE"].flatMap(SceneChoice.init) { choice = asked }
-        switch choice {
-        case .reef: kind = .reef
-        case .aquarium: kind = .aquarium
-        case .forest: kind = .forest
-        case .random: kind = drawn
-        }
+        kind = choice.kind ?? drawn
         options = Settings.options(for: kind)
     }
 

@@ -30,7 +30,8 @@ enum SettingsFile {
     /// Writes the file anew, all at once: whoever reads it sees the old one or the new one.
     static func save(_ values: Preferences, to path: String) throws {
         let dir = (path as NSString).deletingLastPathComponent
-        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        // a bare file name is in the current folder, which is there
+        if !dir.isEmpty { try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true) }
         try Data(render(values).utf8).write(to: URL(fileURLWithPath: path), options: .atomic)
     }
 
@@ -39,6 +40,7 @@ enum SettingsFile {
         var problems: [Problem] = []
         var section: String?
         var seen: [String: [String: Stored]] = [:]
+        let known = SceneKind.shown.map(\.rawValue)
         for (i, raw) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             let n = i + 1
             let line = strip(String(raw))
@@ -46,7 +48,6 @@ enum SettingsFile {
             if line.hasPrefix("[") {
                 guard line.hasSuffix("]") else { problems.append(Problem(line: n, text: "a section needs a closing ]")); continue }
                 let name = line.dropFirst().dropLast().trimmingCharacters(in: .whitespaces)
-                let known = Preferences.scenes.map(\.name)
                 section = known.contains(name) ? name : (name == "tank" ? "aquarium" : nil)
                 if section == nil {
                     problems.append(Problem(line: n, text: "no scene is called \(name): \(known.joined(separator: ", "))"))
@@ -81,7 +82,7 @@ enum SettingsFile {
             if !ok { problems.append(Problem(line: n, text: "\(key) takes \(what), not \(rest)")) }
             seen[section ?? "", default: [:]][key] = value
         }
-        values.take { scene, key in seen[scene ?? ""]?[key]?.any }
+        values.take { scene, key in seen[scene?.rawValue ?? ""]?[key]?.any }
         return (values, problems)
     }
 
@@ -90,17 +91,17 @@ enum SettingsFile {
         # ASCII Reef settings.
         #
         # Each setting has a comment above it: what it does and what it can be.
-        # A line that is missing, or that cannot be read, takes the default, and
-        # `ascii-reef --check-settings` says which lines those are.
+        # A line that is missing, or that cannot be read, takes the default; the
+        # settings window lists such lines, and so does `asciireef --check-settings`.
         # The settings window writes this file anew when it closes, comments and all.
 
 
         """
         let defaults = Preferences()
         for f in Preferences.fields { out += entry(f, f.get(p), f.get(defaults)) }
-        for (name, kind) in Preferences.scenes {
-            out += "\n# ---- the \(name == "forest" ? "kelp forest" : name) " + String(repeating: "-", count: 50) + "\n"
-            out += "[\(name)]\n\n"
+        for kind in SceneKind.shown {
+            out += "\n# ---- the \(kind.title.lowercased()) " + String(repeating: "-", count: 50) + "\n"
+            out += "[\(kind.rawValue)]\n\n"
             let o = p.options(for: kind), d = defaults.options(for: kind)
             for f in SceneOptions.fields { out += entry(f, f.get(o), f.get(d)) }
         }
