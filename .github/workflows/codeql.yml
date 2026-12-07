@@ -29,7 +29,7 @@ jobs:
       matrix:
         include:
           - language: swift
-            os: macos-15
+            os: macos-26
             build-mode: manual
           - language: actions
             os: ubuntu-24.04
@@ -44,7 +44,7 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
           queries: security-extended
       - if: matrix.build-mode == 'manual'
-        run: make saver ARCHS=arm64
+        run: swift --version && make saver ARCHS=arm64
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}

@@ -153,7 +153,7 @@ enum Settings {
 
     /// The other scenes' options are saved under the reef's names with "tank" or "forest" in front.
     fileprivate static func key(_ key: String, in scene: String) -> String {
-        scene + key.prefix(1).uppercased() + key.dropFirst()
+        scene + key.prefix(1).uppercased() + String(key.dropFirst())
     }
 
     /// `~/Library/Application Support/com.a0s.AsciiReef/settings.plist`.
