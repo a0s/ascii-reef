@@ -84,6 +84,7 @@ reef aquarium forest: $(SAVER) build/reef-host
 
 # load the bundle and draw a second's worth of frames without showing anything
 check: $(SAVER) build/reef-host
+	$(MAKE) -C common check
 	build/reef-host $(SAVER) --preview --frames 30
 	build/reef-host $(SAVER) --mute --frames 30 --scene reef
 	build/reef-host $(SAVER) --mute --frames 30 --scene aquarium

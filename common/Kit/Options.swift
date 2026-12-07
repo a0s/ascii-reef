@@ -226,9 +226,8 @@ struct Preferences: Equatable {
     /// characters make a finer grid, with more columns and rows.
     var charSize: Float = 1
     var fps = 30
-    var reef = SceneOptions(fish: true, crab: true, jelly: true)
-    var tank = SceneOptions(fish: false, crab: true)
-    var forest = SceneOptions(fish: false, crab: false, jelly: true, jellyCount: 3, jellySpread: 0.25)
+    /// each scene's own options, from `SceneKind.defaults`
+    private var perScene = Dictionary(uniqueKeysWithValues: SceneKind.shown.map { ($0, $0.defaults) })
 
     /// Wide on purpose, to play with: the renderer stops at characters 2 pixels
     /// wide, and a scene needs a few dozen columns to be one.
@@ -237,7 +236,8 @@ struct Preferences: Equatable {
     static let rates = [30, 60]
 
     static let fields: [Field<Preferences>] = [
-        Field(key: "scene", doc: "Which scene: reef, aquarium, forest, or random for any of them each time.",
+        Field(key: "scene", doc: "Which scene: " + SceneChoice.allCases.map(\.rawValue).joined(separator: ", ")
+                + "; random is any of them each time.",
               kind: .word(SceneChoice.allCases.map(\.rawValue)), get: { .word($0.scene.rawValue) }) { p, v in
             if case .word(let w) = v, let c = SceneChoice(rawValue: w) { p.scene = c }
         },
@@ -251,24 +251,17 @@ struct Preferences: Equatable {
         },
     ]
 
-    /// The scenes' own options, in the order the settings file has them, with their names there.
-    static let scenes: [(name: String, kind: SceneKind)] = [("reef", .reef), ("aquarium", .aquarium), ("forest", .forest)]
+    func options(for kind: SceneKind) -> SceneOptions { perScene[kind] ?? kind.defaults }
 
-    func options(for kind: SceneKind) -> SceneOptions {
-        kind == .aquarium ? tank : (kind == .forest ? forest : reef)
-    }
-
-    mutating func set(_ options: SceneOptions, for kind: SceneKind) {
-        if kind == .aquarium { tank = options } else if kind == .forest { forest = options } else { reef = options }
-    }
+    mutating func set(_ options: SceneOptions, for kind: SceneKind) { perScene[kind] = options }
 
     /// Whatever `source` has a value for replaces what is here; `source` takes
-    /// a scene's name (nil for the settings of all of them) and a key.
-    mutating func take(_ source: (String?, String) -> Any?) {
+    /// a scene (nil for the settings of all of them) and a key.
+    mutating func take(_ source: (SceneKind?, String) -> Any?) {
         for f in Preferences.fields { if let v = Stored(source(nil, f.key)) { f.put(&self, v) } }
-        for (name, kind) in Preferences.scenes {
+        for kind in SceneKind.shown {
             var o = options(for: kind)
-            o.take { source(name, $0) }
+            o.take { source(kind, $0) }
             set(o, for: kind)
         }
     }

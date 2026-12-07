@@ -59,8 +59,8 @@ final class Controls {
     private let charSize = Knob("Character size", Double(Preferences.charSizes.lowerBound)...Double(Preferences.charSizes.upperBound),
                                 step: 0.05) { String(format: "%.0f%%", $0 * 100) }
     private let rateMenu = dropDown(Preferences.rates.map { "\($0) fps" })
-    private let sceneMenu = dropDown(["Reef", "Aquarium", "Kelp forest", "Random"])
-    private let tabs: [Widget] = (["Reef", "Aquarium", "Kelp"] as [String]).map { gtk_toggle_button_new_with_label($0)! }
+    private let sceneMenu = dropDown(SceneChoice.allCases.map(\.title))
+    private let tabs: [Widget] = SceneKind.shown.map { gtk_toggle_button_new_with_label($0.tab)! }
     private let fishBox = check("Fish")
     private let countMenu = dropDown((1...5).map(String.init))
     private static func spreadKnob(_ format: String = "±%.1f%%", times: Float = 100) -> Knob {
@@ -89,7 +89,7 @@ final class Controls {
     private var crabRows: [Widget] = []
 
     private var kind: SceneKind {
-        [.reef, .aquarium, .forest][tabs.firstIndex { gtk_toggle_button_get_active(cast($0)) != 0 } ?? 0]
+        SceneKind.shown[tabs.firstIndex { gtk_toggle_button_get_active(cast($0)) != 0 } ?? 0]
     }
 
     init(preview: Preview, prefs: Preferences, problems: [String], save: @escaping (Preferences) -> Void) {
@@ -184,7 +184,7 @@ final class Controls {
         }
         on(sceneMenu, "notify::selected", notify: true) { [unowned self] in
             guard !self.loading else { return }
-            self.prefs.scene = SceneChoice.allCases[min(max(selected(self.sceneMenu), 0), 3)]
+            self.prefs.scene = SceneChoice.allCases[min(max(selected(self.sceneMenu), 0), SceneChoice.allCases.count - 1)]
             self.save(self.prefs)
             self.load()
         }
@@ -213,8 +213,7 @@ final class Controls {
         select(rateMenu, Preferences.rates.firstIndex(of: prefs.fps) ?? 0)
         select(sceneMenu, SceneChoice.allCases.firstIndex(of: prefs.scene) ?? 3)
         if prefs.scene != .random {
-            let i = prefs.scene == .aquarium ? 1 : (prefs.scene == .forest ? 2 : 0)
-            gtk_toggle_button_set_active(cast(tabs[i]), 1)
+            gtk_toggle_button_set_active(cast(tabs[prefs.scene.kind.flatMap(SceneKind.shown.firstIndex) ?? 0]), 1)
         }
         loadScene()
     }
@@ -260,8 +259,8 @@ final class Controls {
         enable(countMenu, o.fish)
         for k in [lowestSpread, fishSpread] { k.isEnabled = o.fish && o.fishCount > 1 }
         // no floor in the kelp forest, so no crab
-        for r in crabRows { show(r, kind != .forest) }
-        let crab = o.crab && kind != .forest
+        for r in crabRows { show(r, kind.hasFloor) }
+        let crab = o.crab && kind.hasFloor
         crabSize.isEnabled = crab
         enable(crabMenu, crab)
         enable(legsMenu, crab)

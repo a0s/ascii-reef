@@ -16,28 +16,27 @@ enum Settings {
     /// Whatever `source` has a value for replaces what is in `values`.
     private static func take(_ values: inout Values, _ source: (String) -> Any?) {
         // one choice of legs used to hold for both scenes
-        if let v = Stored(source("outline")), case .flag(let b) = v { values.tank.outline = b }
-        values.take { scene, key in
-            switch scene {
-            case "aquarium": return source(Settings.key(key, in: "tank"))
-            case "forest": return source(Settings.key(key, in: "forest"))
-            default: return source(key)
-            }
+        if let v = Stored(source("outline")), case .flag(let b) = v {
+            var tank = values.options(for: .aquarium)
+            tank.outline = b
+            values.set(tank, for: .aquarium)
         }
+        values.take { scene, key in source(scene.map { Settings.key(key, in: $0) } ?? key) }
     }
 
     private static func saved(_ values: Values) -> [String: Any] {
         var all: [String: Any] = [:]
         for f in Preferences.fields { all[f.key] = f.get(values).any }
-        for (key, value) in values.reef.saved { all[key] = value }
-        for (key, value) in values.tank.saved { all[Settings.key(key, in: "tank")] = value }
-        for (key, value) in values.forest.saved { all[Settings.key(key, in: "forest")] = value }
+        for kind in SceneKind.shown {
+            for (key, value) in values.options(for: kind).saved { all[Settings.key(key, in: kind)] = value }
+        }
         return all
     }
 
-    /// The other scenes' options are saved under the reef's names with "tank" or "forest" in front.
-    fileprivate static func key(_ key: String, in scene: String) -> String {
-        scene + key.prefix(1).uppercased() + String(key.dropFirst())
+    /// The other scenes' options are saved under the reef's names with the scene's prefix in front.
+    fileprivate static func key(_ key: String, in scene: SceneKind) -> String {
+        let prefix = scene.plistPrefix
+        return prefix.isEmpty ? key : prefix + key.prefix(1).uppercased() + String(key.dropFirst())
     }
 
     /// `~/Library/Application Support/com.a0s.AsciiReef/settings.plist`.
