@@ -600,7 +600,8 @@ final class ReefScene {
             for c in -rad...rad { sum += src[o + min(max(c, 0), cols - 1)] }
             for c in 0..<cols {
                 dst[o + c] = sum * k
-                sum += src[o + min(c + rad + 1, cols - 1)] - src[o + max(c - rad, 0)]
+                let step: V3 = src[o + min(c + rad + 1, cols - 1)] - src[o + max(c - rad, 0)]
+                sum += step
             }
         }
     }
@@ -612,7 +613,8 @@ final class ReefScene {
             for r in -rad...rad { sum += src[min(max(r, 0), rows - 1) * cols + c] }
             for r in 0..<rows {
                 dst[r * cols + c] = sum * k
-                sum += src[min(r + rad + 1, rows - 1) * cols + c] - src[max(r - rad, 0) * cols + c]
+                let step: V3 = src[min(r + rad + 1, rows - 1) * cols + c] - src[max(r - rad, 0) * cols + c]
+                sum += step
             }
         }
     }
