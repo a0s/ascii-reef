@@ -10,12 +10,15 @@ import CGtk
 import Foundation
 
 var path = SettingsFile.defaultPath()
+var mute = false
 var args = CommandLine.arguments.dropFirst()
 while let a = args.popFirst() {
     switch a {
     case "--settings": if let p = args.popFirst() { path = p }
+    case "--mute": mute = true
     case "-h", "--help":
-        print("ascii-reef-settings [--settings FILE]\n\nThe settings window. The file is \(SettingsFile.defaultPath()) unless given.")
+        print("ascii-reef-settings [--settings FILE] [--mute]\n\nThe settings window. The file is \(SettingsFile.defaultPath()) unless given.\n"
+              + "While it is open it plays the ambient music, as set in it; --mute keeps it quiet.")
         exit(0)
     default:
         fputs("ascii-reef-settings: unknown option \(a)\n", stderr)
@@ -27,8 +30,11 @@ let read = SettingsFile.load(path)
 var prefs = read?.values ?? Preferences()
 let problems = (read?.problems ?? []).map(\.description)
 
+let ambient = mute ? nil : Ambient()
+
 func write(_ p: Preferences) {
     prefs = p
+    ambient?.set(on: p.music, volume: p.volume)
     do { try SettingsFile.save(p, to: path) } catch { fputs("ascii-reef-settings: cannot write \(path): \(error)\n", stderr) }
 }
 
@@ -46,9 +52,14 @@ on(app, "activate") {
     let p = Preview { prefs }
     preview = p
     let c = Controls(preview: p, prefs: prefs, problems: problems) { write($0) }
+    ambient?.set(on: prefs.music, volume: prefs.volume)
     controls = c
+    c.music = { ambient?.set(on: $0, volume: $1) }
     c.onDone = { gtk_window_close(cast(w)) }
-    onClose(w) { write(c.current) }
+    onClose(w) {
+        write(c.current)
+        ambient?.set(on: false, volume: 0)
+    }
     // the line between the scene and the options can be dragged: the scene takes what the options leave
     let split = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL)!
     gtk_paned_set_start_child(cast(split), p.area)

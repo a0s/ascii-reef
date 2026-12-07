@@ -34,7 +34,8 @@ scene they belong to running beside them, drawn on the processor by `Raster`
 from common/Kit. Lines it cannot make out are left at their defaults and listed
 at the top of it. Every change is written at once, and when the window closes
 the whole file is written anew, comments and all, so a broken file comes out
-whole.
+whole. While it is open it plays the ambient music, so the volume can be set by
+ear (`--mute` keeps it quiet), and "Show it now" starts the screen saver itself.
 
 ## Installing it
 
@@ -46,11 +47,13 @@ make uninstall
 
 GNOME has no place for a screen saver of someone else's. `install-gnome` adds a
 user service, `ascii-reef-idle`, which asks GNOME how long the session has been
-idle and, after two minutes (`ascii-reef-idle SECONDS` for another time),
-starts the reef on every display; any key, a click or the mouse ends it. It
+idle and, after the time set as "Start after" in the settings window (two
+minutes unless set; `ascii-reef-idle SECONDS` for another), starts the reef on every display; any key, a click or the mouse ends it. It
 waits while the screen is locked or something keeps it awake, a video playing
 for one. GNOME still blanks and locks the screen on its own timer (Settings ›
 Power and Privacy › Screen Lock): set that later than the reef to see it longer.
+The settings window says when GNOME blanks the screen, and warns when that comes
+before the reef.
 
 ## As a screen saver
 

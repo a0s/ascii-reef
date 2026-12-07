@@ -43,7 +43,7 @@ echo "== the settings window"
 file=$tmp/settings.toml
 printf 'fps = 45\nnonsense\n' > "$file"
 dbus-run-session -- bash -c "
-    '$settings' --settings '$file' >'$tmp/settings.log' 2>&1 &
+    '$settings' --settings '$file' --mute >'$tmp/settings.log' 2>&1 &
     timeout 180 python3 -u '$here/settings.py' '$file' '$shots'
     echo \$? > '$tmp/settings.status'
     swaymsg '[app_id=\"com.a0s.AsciiReef.Settings\"] kill' >/dev/null

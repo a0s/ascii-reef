@@ -35,4 +35,16 @@ grep -q -- '--screensaver --wake-on-input' "$tmp/started" 2>/dev/null \
     && echo "ok: it starts full screen, to end on any input" || { echo "FAIL: started without --screensaver --wake-on-input"; failures=$((failures + 1)); }
 check 70000 true false no "the screen locked: nothing starts"
 check 70000 false true no "something keeps the screen awake: nothing starts"
+kill $watcher
+
+# without a number it takes the minutes the settings window wrote, read anew every round
+mkdir -p "$tmp/config/ascii-reef"
+printf 'idleMinutes = 3\n' > "$tmp/config/ascii-reef/settings.toml"
+XDG_CONFIG_HOME=$tmp/config bash "$idle_script" &
+watcher=$!
+check 150000 false false no "idle 2.5 minutes, 3 set in the settings: nothing starts"
+check 190000 false false yes "idle over 3 minutes, 3 set in the settings: the saver starts"
+printf 'idleMinutes = 1\n' > "$tmp/config/ascii-reef/settings.toml"
+check 1000 false false no "someone came back: nothing starts"
+check 70000 false false yes "the settings changed to 1 minute: it holds at once"
 exit $failures

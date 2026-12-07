@@ -5,12 +5,24 @@
 # every display. Any key, a click or the mouse ends it. GNOME still blanks and
 # locks the screen on its own timer (Settings > Power, Privacy > Screen Lock).
 #
-#   ascii-reef-idle [SECONDS]   start after this many idle seconds (default 120,
-#                               or ASCII_REEF_IDLE)
+#   ascii-reef-idle [SECONDS]   start after this many idle seconds; without it, after
+#                               ASCII_REEF_IDLE seconds, or the minutes the settings
+#                               window sets (idleMinutes in settings.toml), or 2 minutes
 set -u
 
-after=${1:-${ASCII_REEF_IDLE:-120}}
-case $after in ''|*[!0-9]*) echo "ascii-reef-idle: the idle time is a number of seconds, not $after" >&2; exit 2;; esac
+settings=${XDG_CONFIG_HOME:-$HOME/.config}/ascii-reef/settings.toml
+# read again on every round, so a change in the settings window holds at once
+wait_for() {
+    local s=${1:-${ASCII_REEF_IDLE:-}}
+    if [ -z "$s" ]; then
+        local m
+        m=$(sed -n 's/^idleMinutes = \([0-9][0-9]*\)$/\1/p' "$settings" 2>/dev/null | head -1)
+        s=$(( ${m:-2} * 60 ))
+    fi
+    case $s in ''|*[!0-9]*) echo "ascii-reef-idle: the idle time is a number of seconds, not $s" >&2; exit 2;; esac
+    echo "$s"
+}
+wait_for "${1:-}" >/dev/null || exit 2
 saver=${ASCII_REEF:-$(dirname "$(readlink -f "$0")")/ascii-reef}
 
 idle_ms() {
@@ -34,6 +46,7 @@ inhibited() {
 while sleep 5; do
     idle=$(idle_ms)
     [ -n "$idle" ] || continue
+    after=$(wait_for "${1:-}") || exit 2
     if [ "$idle" -ge $((after * 1000)) ] && ! locked && ! inhibited; then
         "$saver" --screensaver --wake-on-input
         # whatever ended it was someone coming back: wait for the next time

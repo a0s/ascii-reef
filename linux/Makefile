@@ -25,6 +25,10 @@ PACKAGES   += mpv
 AUDIO      := -DREEF_MPV
 endif
 GTK_CFLAGS := $(foreach f,$(shell $(PKG_CONFIG) --cflags gtk4),-Xcc $(f))
+# the settings window plays the ambient loop too, where libmpv is
+ifneq ($(AUDIO),)
+GTK_CFLAGS += -I CMpv
+endif
 GTK_LIBS   := $(shell $(PKG_CONFIG) --libs gtk4)
 
 PREFIX     ?= $(HOME)/.local
@@ -47,7 +51,7 @@ build/ascii-reef: main.swift $(COMMON) build/Viewer.o Viewer.h
 	$(SWIFTC) $(OPT) -swift-version 5 -parse-as-library -import-objc-header Viewer.h main.swift $(COMMON) \
 		build/Viewer.o $(shell $(PKG_CONFIG) --libs $(PACKAGES)) -static-stdlib -o $@
 
-build/ascii-reef-settings: $(wildcard settings/*.swift) $(COMMON) CGtk/module.modulemap CGtk/shim.h
+build/ascii-reef-settings: $(wildcard settings/*.swift) $(COMMON) CGtk/module.modulemap CGtk/shim.h CMpv/module.modulemap
 	@mkdir -p build
 	$(SWIFTC) $(OPT) -swift-version 5 -module-name AsciiReefSettings -I CGtk $(GTK_CFLAGS) \
 		$(wildcard settings/*.swift) $(COMMON) $(GTK_LIBS) -static-stdlib -o $@
