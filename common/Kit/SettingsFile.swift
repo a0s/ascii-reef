@@ -30,7 +30,8 @@ enum SettingsFile {
     /// Writes the file anew, all at once: whoever reads it sees the old one or the new one.
     static func save(_ values: Preferences, to path: String) throws {
         let dir = (path as NSString).deletingLastPathComponent
-        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        // a bare file name is in the current folder, which is there
+        if !dir.isEmpty { try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true) }
         try Data(render(values).utf8).write(to: URL(fileURLWithPath: path), options: .atomic)
     }
 
@@ -90,8 +91,8 @@ enum SettingsFile {
         # ASCII Reef settings.
         #
         # Each setting has a comment above it: what it does and what it can be.
-        # A line that is missing, or that cannot be read, takes the default, and
-        # `ascii-reef --check-settings` says which lines those are.
+        # A line that is missing, or that cannot be read, takes the default; the
+        # settings window lists such lines, and so does `asciireef --check-settings`.
         # The settings window writes this file anew when it closes, comments and all.
 
 
