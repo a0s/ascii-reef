@@ -1,4 +1,4 @@
-# ASCII Reef in a Linux terminal: the engine from ../Sources/AsciiReef, as it is, and main.swift.
+# ASCII Reef in a terminal: the engine and the kit from ../common, as they are, and main.swift.
 #
 #   make            build/asciireef
 #   make run        run it in this terminal
@@ -6,35 +6,30 @@
 #   make install    copy it to $(PREFIX)/bin
 #   make clean
 #
-# Needs a Swift toolchain for Linux (built and tested with 6.4.3).
+# Needs a Swift toolchain: on Linux one from swift.org (built and tested with 6.4.3), on a Mac Xcode's.
 
 SWIFTC ?= swiftc
 PREFIX ?= /usr/local
-# The Swift runtime and Foundation go into the program, so it runs where Swift is not installed.
-# LINK= links them dynamically instead: a much smaller file that needs the toolchain's libraries.
-LINK   ?= -static-stdlib
 # As in the screen saver's Makefile: the scene has one owner, and the checks of exclusive access cost a quarter of a frame.
 OPT    := -O -wmo -enforce-exclusivity=unchecked
-ENGINE := $(addprefix ../Sources/AsciiReef/,$(addsuffix .swift,Core CellBuffer Seabed Fish Crab Jellyfish \
-          Anemone Habitat Reef Weed Kelp Clam Aquarium Forest Scene))
+COMMON := $(wildcard ../common/Engine/*.swift ../common/Kit/*.swift)
 
+# The Swift runtime and Foundation go into the program, so it runs where Swift is not installed.
+# LINK= links them dynamically instead: a much smaller file that needs the toolchain's libraries.
+# On a Mac they are the system's: there is nothing to link in.
 ifeq ($(shell uname -s),Darwin)
-$(error terminal/ builds on Linux. On a Mac, the screen saver itself is the way to see the reef)
+LINK   ?=
+else
+LINK   ?= -static-stdlib
 endif
 
 .PHONY: all run check install clean
 
 all: build/asciireef
 
-# Apple's simd module does not exist on Linux: simd.swift stands in for it, as a module of that name.
-build/simd.o: simd.swift
+build/asciireef: main.swift $(COMMON)
 	@mkdir -p build
-	$(SWIFTC) -O -parse-as-library -module-name simd -emit-module -emit-module-path build/simd.swiftmodule \
-		-c simd.swift -o build/simd.o
-
-build/asciireef: main.swift $(ENGINE) build/simd.o
-	$(SWIFTC) $(OPT) -swift-version 5 -module-name AsciiReefTerminal -I build \
-		main.swift $(ENGINE) build/simd.o $(LINK) -o $@
+	$(SWIFTC) $(OPT) -swift-version 5 -module-name AsciiReefTerminal main.swift $(COMMON) $(LINK) -o $@
 
 run: build/asciireef
 	build/asciireef

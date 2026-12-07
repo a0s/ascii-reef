@@ -1,12 +1,13 @@
 // ASCII Reef in a terminal.
 //
-// The scene is the screen saver's own engine, compiled from ../Sources/AsciiReef as it is. This file
-// stands where the Metal view stands: it sizes the grid to the terminal, steps and renders the scene the
-// way AsciiReefView does, and draws every cell the way Renderer.swift's shader composes it:
+// The scene is the screen saver's own engine, compiled from ../common as it is. This file stands where
+// the Metal view stands: it sizes the grid to the terminal, steps and renders the scene the way
+// AsciiReefView does, and draws every cell as common/Kit/Compose.swift says a frame is composed:
 //
-//   background = the water (top to deep, with its vignette) + backdrop + 0.34 * glow
+//   background = the water (top to deep, with its vignette) + backdrop + glow
 //   cell       = the glyph, in its own colour, over that background
 //
+// The options are the screen saver's, read from the settings file; the command line goes over them.
 // A terminal with 24-bit colour draws a glyph in a foreground colour over a background colour: the same
 // blend the shader makes with its glyph atlas. Only the cells that changed are sent.
 
@@ -15,14 +16,16 @@ import Foundation
 // MARK: - options
 
 struct Opts {
-    var scene = "random"          // reef | aquarium | forest | random
-    var fps = 30
-    var hud = true
+    var scene: String?            // reef | aquarium | forest | random
+    var fps: Int?
+    var hud: Bool?
+    var settings = SettingsFile.defaultPath()
+    var checkSettings = false
     var seed: UInt64?
     var fish: Int?                // 0 leaves it out
     var crabs: Int?
     var jellies: Int?
-    var lowest: Float = 0
+    var lowest: Float?
     var outlined = false
     var hide: Set<Scenery> = []
     var aspect: Float?
@@ -46,7 +49,7 @@ struct Opts {
 let usage = """
 asciireef - the ASCII Reef screen saver, in a terminal
 
-  asciireef [--scene reef|aquarium|forest|random] [--fps 30|60] [--no-hud] [--seed N]
+  asciireef [--settings FILE] [--scene reef|aquarium|forest|random] [--fps 30|60] [--no-hud] [--seed N]
             [--fish 0-5] [--crabs 0-5] [--jellies 0-5] [--lowest 0..1] [--outlined]
             [--hide anemone,fans,stones,grass,clam,kelp] [--aspect H/W] [--256] [--tolerance 0-32]
             [--saver [--dpad-note FILE]]
@@ -59,8 +62,13 @@ asciireef - the ASCII Reef screen saver, in a terminal
   headless:
   asciireef --dump [--ansi] [--scene S] [--cols C --rows R] [--at SECONDS] [--frames N] [--seed N]
   asciireef --bench SECONDS [--scene S] [--cols C --rows R]
+  asciireef --check-settings [--settings FILE]
 
-The scene is ASCII Reef's own engine (Sources/AsciiReef); this program only puts it on a terminal.
+The options not given here come from the settings file, the screen saver's own:
+  \(SettingsFile.defaultPath())
+--check-settings says what in it cannot be read, and writes it out whole when there is none.
+
+The scene is ASCII Reef's own engine (common/); this program only puts it on a terminal.
 Needs a terminal with 24-bit colour (or --256).
 """
 
@@ -85,10 +93,13 @@ func parseOpts() -> Opts {
         switch a {
         case "-h", "--help": print(usage); exit(0)
         case "--scene":
-            o.scene = value()
-            guard ["reef", "aquarium", "forest", "random", "kelp"].contains(o.scene) else { fail("unknown scene \(o.scene)") }
-            if o.scene == "kelp" { o.scene = "forest" }
+            var name = value()
+            if name == "kelp" { name = "forest" }
+            guard SceneChoice(rawValue: name) != nil else { fail("unknown scene \(name)") }
+            o.scene = name
         case "--fps": o.fps = int(5, 60)
+        case "--settings": o.settings = value()
+        case "--check-settings": o.checkSettings = true
         case "--no-hud": o.hud = false
         case "--hud": o.hud = true
         case "--seed": guard let s = UInt64(value()) else { fail("--seed takes a number") }; o.seed = s
@@ -120,43 +131,18 @@ func parseOpts() -> Opts {
     return o
 }
 
-// MARK: - who is in each scene (the defaults of Settings.swift)
+// MARK: - who is in each scene
 
-struct Cast {
-    var fish: Bool, fishCount: Int
-    var crab: Bool, crabCount: Int
-    var jelly: Bool, jellyCount: Int, jellySpread: Float
-    var outlined: Bool
-
-    init(_ kind: SceneKind, _ o: Opts) {
-        switch kind {
-        case .aquarium:
-            (fish, crab, jelly) = (false, true, false); (jellyCount, jellySpread) = (1, 0)
-        case .forest:
-            (fish, crab, jelly) = (false, false, true); (jellyCount, jellySpread) = (3, 0.25)
-        default:
-            (fish, crab, jelly) = (true, true, true); (jellyCount, jellySpread) = (1, 0)
-        }
-        fishCount = 1
-        crabCount = 1
-        outlined = o.outlined
-        if let n = o.fish { fish = n > 0; fishCount = max(n, 1) }
-        if let n = o.crabs { crab = n > 0; crabCount = max(n, 1) }
-        if let n = o.jellies { jelly = n > 0; jellyCount = max(n, 1) }
-    }
-
-    /// As SceneOptions.apply, every frame.
-    func apply(to s: ReefScene, lowest: Float) {
-        s.lowest = lowest
-        s.showFish = fish
-        s.showCrab = crab
-        for c in s.crabs where c.outlinedLegs != outlined { c.outlinedLegs = outlined }
-        s.fishCount = fishCount
-        s.crabCount = crabCount
-        s.showJelly = jelly
-        s.jellyCount = jellyCount
-        if s.jellySpread != jellySpread { s.jellySpread = jellySpread }
-    }
+/// The scene's options from the settings, with what the command line says over them.
+func sceneOptions(_ kind: SceneKind, _ o: Opts, _ prefs: Preferences) -> SceneOptions {
+    var c = prefs.options(for: kind)
+    if o.outlined { c.outline = true }
+    if let n = o.fish { c.fish = n > 0; c.fishCount = max(n, 1) }
+    if let n = o.crabs { c.crab = n > 0; c.crabCount = max(n, 1) }
+    if let n = o.jellies { c.jelly = n > 0; c.jellyCount = max(n, 1) }
+    if let l = o.lowest { c.lowest = l }
+    c.hidden.formUnion(o.hide)
+    return c
 }
 
 func sceneKind(_ name: String) -> SceneKind {
@@ -166,12 +152,6 @@ func sceneKind(_ name: String) -> SceneKind {
     case "forest": return .forest
     default: return [SceneKind.reef, .aquarium, .forest].randomElement() ?? .reef
     }
-}
-
-/// As Renderer.swift: `density` is the cells along a line for each one at the default character size,
-/// and the default size gives at least 110 columns and 60 rows of cells twice as tall as wide.
-func densityFor(cols: Int, rows: Int, aspect: Float) -> Float {
-    min(Float(cols) / 110, Float(rows) * aspect / 120)
 }
 
 // MARK: - the terminal
@@ -402,16 +382,11 @@ final class Painter {
         self.rows = rows
         self.use256 = use256
         tol = UInt32(tolerance)
-        // the water behind everything, as the shader has it: a little lighter where the light comes in
         var w = [V3](repeating: .zero, count: cols * rows)
         for r in 0..<rows {
-            let vy = (Float(r) + 0.5) / Float(rows)
             for c in 0..<cols {
-                let vx = (Float(c) + 0.5) / Float(cols)
-                var col = lerp(water.top, water.deep, smooth(0, 0.9, vy))
-                let dx = vx - 0.5, dy = vy - 0.42
-                col *= 1 - 0.55 * (dx * dx + dy * dy)
-                w[r * cols + c] = col
+                w[r * cols + c] = Compose.water(top: water.top, deep: water.deep,
+                                                u: (Float(c) + 0.5) / Float(cols), v: (Float(r) + 0.5) / Float(rows))
             }
         }
         self.water = w
@@ -485,7 +460,6 @@ final class Painter {
         if !rowBreaks { put("\u{1b}[?2026h") }  // one update, where the terminal can hold it
         var penF = UInt32.max, penB = UInt32.max
         var curR = -1, curC = -1
-        let k: Float = 1 / 255, halo: Float = 0.34 / 255
         s.cells.withUnsafeBufferPointer { cells in
         s.glow.withUnsafeBufferPointer { glow in
         s.backdrop.withUnsafeBufferPointer { back in
@@ -504,10 +478,9 @@ final class Painter {
                         g = h.text[c - h.col]
                         f = hudInk
                     }
-                    let w = water[i]
-                    let b = (to8(w.x + Float(back[j]) * k + Float(glow[j]) * halo) << 16)
-                        | (to8(w.y + Float(back[j + 1]) * k + Float(glow[j + 1]) * halo) << 8)
-                        | to8(w.z + Float(back[j + 2]) * k + Float(glow[j + 2]) * halo)
+                    let bg = Compose.background(water: water[i], back: (back[j], back[j + 1], back[j + 2]),
+                                                halo: (glow[j], glow[j + 1], glow[j + 2]))
+                    let b = (to8(bg.x) << 16) | (to8(bg.y) << 8) | to8(bg.z)
                     if g == 32 { f = 0 }
                     // what is on screen is near enough: leave it (the error stays within the tolerance)
                     if !fresh && !rowBreaks && onG[i] == g && (g == 32 || near(onF[i], f)) && near(onB[i], b) { continue }
@@ -537,8 +510,7 @@ final class Painter {
 
 func hudOverlay(_ s: ReefScene, density: Float) -> (row: Int, col: Int, text: [UInt8])? {
     guard let line = s.hudLine else { return nil }
-    let row = Int((Float(ReefScene.hudAt.row) * density).rounded())
-    let col = Int((Float(ReefScene.hudAt.col) * density).rounded())
+    let (row, col) = Layout.hudCell(density: density)
     // a blank cell either side, so the line does not run into whatever swims behind it
     return (min(row, s.rows - 1), max(col - 1, 0), Array((" " + line + " ").utf8))
 }
@@ -548,24 +520,24 @@ func hudOverlay(_ s: ReefScene, density: Float) -> (row: Int, col: Int, text: [U
 func runDump(_ o: Opts) -> Int32 {
     let cols = o.cols > 0 ? o.cols : 120, rows = o.rows > 0 ? o.rows : 40
     let aspect = o.aspect ?? 2
-    let density = densityFor(cols: cols, rows: rows, aspect: aspect)
-    let kind = o.scene == "random" ? SceneKind.reef : sceneKind(o.scene)
+    let density = Layout.density(cols: cols, rows: rows, cellAspect: aspect)
+    let kind = (o.scene ?? "random") == "random" ? SceneKind.reef : sceneKind(o.scene ?? "reef")
+    let cast = sceneOptions(kind, o, prefs)
     let s = ReefScene(cols: cols, rows: rows, cellAspect: aspect, seed: o.seed ?? 7, kind: kind, density: density,
-                      scattered: false, hidden: o.hide)
-    let cast = Cast(kind, o)
-    s.showHUD = o.hud
+                      scattered: false, hidden: cast.hidden)
+    s.showHUD = o.hud ?? prefs.hud
     var t: Float = 0
     while t < o.at {
-        cast.apply(to: s, lowest: o.lowest)
+        cast.apply(to: s)
         s.advance(1 / 30)
         t += 1 / 30
     }
     let painter = Painter(cols: cols, rows: rows, water: s.water, use256: o.colors256)
     for f in 0..<o.frames {
         if f > 0 {
-            for _ in 0..<15 { cast.apply(to: s, lowest: o.lowest); s.advance(1 / 30) }
+            for _ in 0..<15 { cast.apply(to: s); s.advance(1 / 30) }
         }
-        cast.apply(to: s, lowest: o.lowest)
+        cast.apply(to: s)
         s.render()
         print("--- \(kind.rawValue) \(cols)x\(rows) t=\(s.time) density=\(density) chars=\(s.charCount) ---")
         if o.ansi {
@@ -581,22 +553,22 @@ func runDump(_ o: Opts) -> Int32 {
 
 func runBench(_ o: Opts) -> Int32 {
     let sizes: [(Int, Int)] = o.cols > 0 && o.rows > 0 ? [(o.cols, o.rows)] : [(110, 30), (160, 45), (213, 60)]
-    let kinds: [SceneKind] = o.scene == "random" ? [.reef, .aquarium, .forest] : [sceneKind(o.scene)]
+    let kinds: [SceneKind] = (o.scene ?? "random") == "random" ? [.reef, .aquarium, .forest] : [sceneKind(o.scene ?? "reef")]
     let aspect = o.aspect ?? 2.1
     for kind in kinds {
         for (cols, rows) in sizes {
-            let density = densityFor(cols: cols, rows: rows, aspect: aspect)
+            let density = Layout.density(cols: cols, rows: rows, cellAspect: aspect)
+            let cast = sceneOptions(kind, o, prefs)
             let s = ReefScene(cols: cols, rows: rows, cellAspect: aspect, seed: o.seed ?? 7, kind: kind, density: density,
-                              scattered: true, hidden: o.hide)
-            let cast = Cast(kind, o)
-            s.showHUD = o.hud
+                              scattered: true, hidden: cast.hidden)
+            s.showHUD = o.hud ?? prefs.hud
             let painter = Painter(cols: cols, rows: rows, water: s.water, use256: o.colors256, tolerance: o.tolerance)
-            for _ in 0..<30 { cast.apply(to: s, lowest: o.lowest); s.advance(1 / 30); s.render(); painter.paint(s, hud: nil) }
+            for _ in 0..<30 { cast.apply(to: s); s.advance(1 / 30); s.render(); painter.paint(s, hud: nil) }
             var engine = 0.0, paint = 0.0, bytes = 0, frames = 0
             let end = now() + Double(o.bench)
             while now() < end {
                 let t0 = now()
-                cast.apply(to: s, lowest: o.lowest)
+                cast.apply(to: s)
                 s.advance(1 / 30)
                 s.render()
                 let t1 = now()
@@ -627,9 +599,9 @@ func runLive(_ o: Opts) -> Int32 {
     defer { term.leave() }
 
     let kinds: [SceneKind] = [.reef, .aquarium, .forest]
-    var kind = sceneKind(o.scene)
-    var cast = Cast(kind, o)
-    var hud = o.hud
+    var kind = sceneKind(o.scene ?? prefs.scene.rawValue)
+    var cast = sceneOptions(kind, o, prefs)
+    var hud = o.hud ?? prefs.hud
     var scene: ReefScene?
     var painter: Painter?
     var density: Float = 1
@@ -640,11 +612,11 @@ func runLive(_ o: Opts) -> Int32 {
     var due = now()
     var pointer = PointerWatch(quietUntil: now() + 1)
     var edgeAt = 0.0, edgeSent = UInt32.max
-    let frame = 1 / Double(o.fps)
+    let frame = 1 / Double(o.fps ?? prefs.fps)
 
     func step(_ by: Int) {
         kind = kinds[((kinds.firstIndex(of: kind) ?? 0) + by + kinds.count) % kinds.count]
-        cast = Cast(kind, o)
+        cast = sceneOptions(kind, o, prefs)
         rebuild = true
     }
 
@@ -677,7 +649,7 @@ func runLive(_ o: Opts) -> Int32 {
             case .char(UInt8(ascii: "f")): cast.fish.toggle()
             case .char(UInt8(ascii: "c")): cast.crab.toggle()
             case .char(UInt8(ascii: "j")): cast.jelly.toggle()
-            case .char(UInt8(ascii: "o")): cast.outlined.toggle()
+            case .char(UInt8(ascii: "o")): cast.outline.toggle()
             default: break
             }
         }
@@ -691,10 +663,10 @@ func runLive(_ o: Opts) -> Int32 {
             guard let sz = term.size() else { usleep(100_000); continue }
             let aspect = o.aspect ?? (sz.xpix > 0 && sz.ypix > 0
                 ? Float(sz.ypix) / Float(sz.rows) / (Float(sz.xpix) / Float(sz.cols)) : 2)
-            density = densityFor(cols: sz.cols, rows: sz.rows, aspect: aspect)
+            density = Layout.density(cols: sz.cols, rows: sz.rows, cellAspect: aspect)
             let s = ReefScene(cols: sz.cols, rows: sz.rows, cellAspect: aspect,
                               seed: seed ?? UInt64.random(in: 1...(UInt64.max >> 1)), kind: kind, density: density,
-                              scattered: true, hidden: o.hide)
+                              scattered: true, hidden: cast.hidden)
             seed = nil  // a given seed is for the first scene; starting over is a new one
             scene = s
             painter = Painter(cols: s.cols, rows: s.rows, water: s.water, use256: o.colors256, tolerance: o.tolerance)
@@ -709,7 +681,7 @@ func runLive(_ o: Opts) -> Int32 {
         last = t
         s.showHUD = hud
         s.fps = shownFps
-        cast.apply(to: s, lowest: o.lowest)
+        cast.apply(to: s)
         s.advance(Float(dt))
         s.render()
         p.paint(s, hud: hud ? hudOverlay(s, density: density) : nil)
@@ -741,7 +713,36 @@ func runLive(_ o: Opts) -> Int32 {
 }
 
 let opts = parseOpts()
-if opts.bench > 0 {
+
+/// The settings file, read once: what it cannot make out is said on stderr, and the defaults hold for it.
+let prefs: Preferences = {
+    guard let read = SettingsFile.load(opts.settings) else { return Preferences() }
+    if !opts.checkSettings {
+        for p in read.problems { fputs("asciireef: \(opts.settings), \(p)\n", stderr) }
+    }
+    return read.values
+}()
+
+/// What in the settings file cannot be read; with nothing wrong, the file is written out whole, every
+/// setting under its comment, so a missing file or one with settings left out gets them all.
+func runCheckSettings(_ o: Opts) -> Int32 {
+    let read = SettingsFile.load(o.settings)
+    let problems = read?.problems ?? []
+    for p in problems { print("\(o.settings), \(p)") }
+    guard problems.isEmpty else { return 1 }
+    do {
+        try SettingsFile.save(read?.values ?? Preferences(), to: o.settings)
+        print("\(o.settings): fine, written out in full")
+        return 0
+    } catch {
+        fputs("asciireef: cannot write \(o.settings): \(error)\n", stderr)
+        return 1
+    }
+}
+
+if opts.checkSettings {
+    exit(runCheckSettings(opts))
+} else if opts.bench > 0 {
     exit(runBench(opts))
 } else if opts.dump {
     exit(runDump(opts))
