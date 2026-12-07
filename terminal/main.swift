@@ -16,7 +16,7 @@ import Foundation
 // MARK: - options
 
 struct Opts {
-    var scene: String?            // reef | aquarium | forest | random
+    var scene: String?            // a SceneChoice: one of SceneKind.shown, or random
     var fps: Int?
     var hud: Bool?
     var settings = SettingsFile.defaultPath()
@@ -49,7 +49,7 @@ struct Opts {
 let usage = """
 asciireef - the ASCII Reef screen saver, in a terminal
 
-  asciireef [--settings FILE] [--scene reef|aquarium|forest|random] [--fps 30|60] [--no-hud] [--seed N]
+  asciireef [--settings FILE] [--scene \(SceneChoice.allCases.map(\.rawValue).joined(separator: "|"))] [--fps 30|60] [--no-hud] [--seed N]
             [--fish 0-5] [--crabs 0-5] [--jellies 0-5] [--lowest 0..1] [--outlined]
             [--hide anemone,fans,stones,grass,clam,kelp] [--aspect H/W] [--256] [--tolerance 0-32]
             [--saver [--dpad-note FILE]]
@@ -146,12 +146,7 @@ func sceneOptions(_ kind: SceneKind, _ o: Opts, _ prefs: Preferences) -> SceneOp
 }
 
 func sceneKind(_ name: String) -> SceneKind {
-    switch name {
-    case "reef": return .reef
-    case "aquarium": return .aquarium
-    case "forest": return .forest
-    default: return [SceneKind.reef, .aquarium, .forest].randomElement() ?? .reef
-    }
+    SceneChoice(rawValue: name)?.kind ?? SceneKind.shown.randomElement() ?? .reef
 }
 
 // MARK: - the terminal
@@ -553,7 +548,7 @@ func runDump(_ o: Opts) -> Int32 {
 
 func runBench(_ o: Opts) -> Int32 {
     let sizes: [(Int, Int)] = o.cols > 0 && o.rows > 0 ? [(o.cols, o.rows)] : [(110, 30), (160, 45), (213, 60)]
-    let kinds: [SceneKind] = (o.scene ?? "random") == "random" ? [.reef, .aquarium, .forest] : [sceneKind(o.scene ?? "reef")]
+    let kinds: [SceneKind] = (o.scene ?? "random") == "random" ? SceneKind.shown : [sceneKind(o.scene ?? "reef")]
     let aspect = o.aspect ?? 2.1
     for kind in kinds {
         for (cols, rows) in sizes {
@@ -598,7 +593,7 @@ func runLive(_ o: Opts) -> Int32 {
     term.enter(mouse: o.saver)
     defer { term.leave() }
 
-    let kinds: [SceneKind] = [.reef, .aquarium, .forest]
+    let kinds = SceneKind.shown
     var kind = sceneKind(o.scene ?? prefs.scene.rawValue)
     var cast = sceneOptions(kind, o, prefs)
     var hud = o.hud ?? prefs.hud

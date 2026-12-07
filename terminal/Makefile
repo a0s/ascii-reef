@@ -54,6 +54,7 @@ run: build/asciireef
 	build/asciireef
 
 check: build/asciireef
+	$(MAKE) -C ../common check
 	@set -e; for s in reef aquarium forest; do \
 		out=$$(build/asciireef --dump --scene $$s --cols 100 --rows 30 --no-hud); \
 		echo "$$out" | sed -n 1p; \
