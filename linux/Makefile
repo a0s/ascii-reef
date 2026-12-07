@@ -1,39 +1,57 @@
-BUILD := ../build/linux
-LOCAL_SWIFTC := $(BUILD)/toolchain/usr/bin/swiftc
-SWIFTC ?= $(if $(wildcard $(LOCAL_SWIFTC)),$(LOCAL_SWIFTC),swiftc)
+# ASCII Reef on a Linux desktop.
+#
+#   make            build/ascii-reef, the screen saver in a window or on every display,
+#                   and build/ascii-reef-settings, its settings window
+#   make check      the shared check, then every scene drawn, captured and timed
+#   make clean
+#
+# Needs a Swift toolchain from swift.org (built and tested with 6.4.3), pkg-config, and the
+# development files of SDL2, Cairo, OpenGL ES 3 and GTK 4 (Ubuntu and Debian: libsdl2-dev
+# libcairo2-dev libgles-dev libgtk-4-dev; Arch: sdl2 cairo libglvnd gtk4). With libmpv's
+# (libmpv-dev, mpv) the ambient music plays as well.
+
+SWIFTC     ?= swiftc
 PKG_CONFIG ?= pkg-config
-PACKAGES := sdl2 cairo glesv2
+OPT        := -O -wmo -enforce-exclusivity=unchecked
+COMMON     := $(wildcard ../common/Engine/*.swift ../common/Kit/*.swift)
+PACKAGES   := sdl2 cairo glesv2
 ifneq ($(shell $(PKG_CONFIG) --exists mpv && echo yes),)
-PACKAGES += mpv
-AUDIO := -DREEF_MPV
+PACKAGES   += mpv
+AUDIO      := -DREEF_MPV
 endif
-SWIFT_LINK ?= -static-stdlib
-SWIFTFLAGS := -O -whole-module-optimization -swift-version 5
-ENGINE := Core CellBuffer Seabed Fish Crab Anemone Habitat Reef Weed Clam Aquarium Scene
-SOURCES := $(addprefix ../Sources/AsciiReef/,$(addsuffix .swift,$(ENGINE)))
-BIN := $(BUILD)/ascii-reef
+GTK_CFLAGS := $(foreach f,$(shell $(PKG_CONFIG) --cflags gtk4),-Xcc $(f))
+GTK_LIBS   := $(shell $(PKG_CONFIG) --libs gtk4)
 
-.PHONY: all check
-all: $(BIN) $(BUILD)/ambient.m4a
+.PHONY: all check clean
 
-$(BUILD)/ambient.m4a: ../Resources/ambient.m4a | $(BUILD)
+all: build/ascii-reef build/ambient.m4a build/ascii-reef-settings
+
+build/ambient.m4a: ../macos/Resources/ambient.m4a
+	@mkdir -p build
 	cp $< $@
 
-$(BUILD):
-	mkdir -p $@
-
-$(BUILD)/simd.o $(BUILD)/simd.swiftmodule &: SIMD.swift | $(BUILD)
-	$(SWIFTC) $(SWIFTFLAGS) -parse-as-library -module-name simd -emit-module -emit-module-path $(BUILD)/simd.swiftmodule -emit-object $< -o $(BUILD)/simd.o
-
-$(BUILD)/Viewer.o: Viewer.c Viewer.h | $(BUILD)
+build/Viewer.o: Viewer.c Viewer.h
+	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -O2 -std=c11 -Wall -Wextra $(AUDIO) $(shell $(PKG_CONFIG) --cflags $(PACKAGES)) -c $< -o $@
 
-$(BIN): main.swift $(SOURCES) $(BUILD)/simd.o $(BUILD)/Viewer.o $(BUILD)/simd.swiftmodule Viewer.h
-	$(SWIFTC) $(SWIFTFLAGS) $(SWIFT_LINK) -parse-as-library -I $(BUILD) -import-objc-header Viewer.h main.swift $(SOURCES) $(BUILD)/simd.o $(BUILD)/Viewer.o $(shell $(PKG_CONFIG) --libs $(PACKAGES)) -o $@
+build/ascii-reef: main.swift $(COMMON) build/Viewer.o Viewer.h
+	$(SWIFTC) $(OPT) -swift-version 5 -parse-as-library -import-objc-header Viewer.h main.swift $(COMMON) \
+		build/Viewer.o $(shell $(PKG_CONFIG) --libs $(PACKAGES)) -static-stdlib -o $@
 
-$(BUILD)/input-test: input-test.c Viewer.c Viewer.h | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -O2 -std=c11 -Wall -Wextra $(shell $(PKG_CONFIG) --cflags sdl2 cairo glesv2) $< $(shell $(PKG_CONFIG) --libs sdl2 cairo glesv2) -lm -o $@
+build/ascii-reef-settings: $(wildcard settings/*.swift) $(COMMON) CGtk/module.modulemap CGtk/shim.h
+	@mkdir -p build
+	$(SWIFTC) $(OPT) -swift-version 5 -module-name AsciiReefSettings -I CGtk $(GTK_CFLAGS) \
+		$(wildcard settings/*.swift) $(COMMON) $(GTK_LIBS) -static-stdlib -o $@
 
-check: $(BIN) $(BUILD)/input-test
-	$(BUILD)/input-test
-	sh check.sh $(BIN)
+build/input-test: input-test.c Viewer.c Viewer.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -O2 -std=c11 -Wall -Wextra $(shell $(PKG_CONFIG) --cflags sdl2 cairo glesv2) $< \
+		$(shell $(PKG_CONFIG) --libs sdl2 cairo glesv2) -lm -o $@
+
+check: build/ascii-reef build/input-test
+	$(MAKE) -C ../common check
+	build/input-test
+	sh check.sh build/ascii-reef
+
+clean:
+	rm -rf build

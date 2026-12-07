@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'Usage: %s [/caminho/absoluto/para/ascii-reef] [reef|aquarium|random]\n' "${0##*/}"
+  printf 'Usage: %s [/caminho/absoluto/para/ascii-reef] [reef|aquarium|forest|random]\n' "${0##*/}"
 }
 
 if [[ ${1:-} == --help ]]; then
@@ -12,10 +12,10 @@ fi
 
 directory=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 repository=$(cd -- "$directory/../.." && pwd -P)
-binary=${1:-"$repository/build/linux/ascii-reef"}
+binary=${1:-"$repository/linux/build/ascii-reef"}
 scene=${2:-random}
 
-if [[ $# -gt 2 || $binary != /* || ! $scene =~ ^(reef|aquarium|random)$ ]]; then
+if [[ $# -gt 2 || $binary != /* || ! $scene =~ ^(reef|aquarium|forest|random)$ ]]; then
   usage >&2
   exit 2
 fi

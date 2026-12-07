@@ -13,10 +13,10 @@ trap 'exit 1' HUP INT TERM
 export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-offscreen}
 
 capture() {
-    "$bin" --scene "$scene" --size 640x360 --fixed-start --seed 7 --no-hud --mute "$@"
+    "$bin" --settings "$tmp/defaults.toml" --scene "$scene" --size 640x360 --fixed-start --seed 7 --no-hud --mute "$@"
 }
 
-for scene in reef aquarium; do
+for scene in reef aquarium forest; do
     capture --time 5 --text > "$tmp/$scene.txt"
     awk 'length != 160 {exit 1} END {if (NR != 45) exit 1}' "$tmp/$scene.txt"
     capture --time 5 --snapshot "$tmp/$scene.png"
@@ -30,12 +30,16 @@ for scene in reef aquarium; do
     capture --frames 30
 done
 
-if cmp -s "$tmp/reef.txt" "$tmp/aquarium.txt"; then
-    echo 'reef and aquarium produced identical grids' >&2
-    exit 1
-fi
+for a in reef aquarium forest; do
+    for b in reef aquarium forest; do
+        if [ "$a" != "$b" ] && cmp -s "$tmp/$a.txt" "$tmp/$b.txt"; then
+            echo "$a and $b produced identical grids" >&2
+            exit 1
+        fi
+    done
+done
 
-"$bin" --scene reef --screensaver --mute 2>"$tmp/saver.log" &
+"$bin" --settings "$tmp/defaults.toml" --scene reef --screensaver --mute 2>"$tmp/saver.log" &
 pid=$!
 # Wait until a real scene exists before delivering the signal.
 for i in $(seq 1 100); do
@@ -46,4 +50,4 @@ grep -q ' cells$' "$tmp/saver.log"
 kill -TERM "$pid"
 wait "$pid"
 pid=
-echo 'OK: two animated scenes, repeatable PNG captures, 30-frame playback and SIGTERM'
+echo 'OK: three animated scenes, repeatable PNG captures, 30-frame playback and SIGTERM'

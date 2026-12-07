@@ -1,5 +1,91 @@
 # Changelog
 
+## 1.5.0
+
+- Jellyfish. A moon jellyfish, Aurelia aurita, drifts over the anemone: a
+  clear bell with the four pink rings of its gonads showing through, canals
+  running out to a notched edge, short tentacles round it and four frilled
+  arms round the mouth. It swims the way they do: the ring muscle folds the
+  outer part of the bell down and in under its stiff middle, from a flat lens
+  to a deep bowl two thirds as wide, holds it a moment, and the jelly springs
+  back, quickly at first and then for as long as it is left alone, the thin
+  edge following late. No two beats are alike: eight organs round the edge
+  each count to the next beat on their own and the first one there starts it,
+  so they come about three seconds apart but never evenly; a rested muscle
+  pulls weakly and the beats after it build up; and now and then, as high as
+  it wants to be, it stops and lets itself sink. A smaller one beats faster.
+  The beat is worked out, not played back. The walls of the bell push on the
+  water they swing through and that is what moves it, about half a bell a
+  beat, as moon jellyfish have been measured to go; one side pulling in less
+  than the other turns it; a very little heavier than the water, it sinks
+  slowly when it eases off. The tentacles and the arms are chains the water takes along:
+  drawn in under the bell as it refills, trailing behind when it swims, pushed
+  aside by a fish. No two tentacles are of one length or one weight, so they
+  do not move as a comb. The arms of the anemone and the sea grass make way for it,
+  bells make way for each other, and a fish and a bell for one another.
+- A third scene, the kelp forest: open water with no floor in sight and
+  kelp, in several greens, rising through it from far below and on up out
+  of the picture: long thin stems held taut from above, small plump leaves
+  all round them, tips up, and an amber float swelling a stem here and
+  there. They cannot lean; a slow bend runs up each as along a string, a
+  swing every eight seconds or so, one wave crossing the forest, and a stem
+  gives a little to whoever pushes through. It is the
+  jellyfish's own: three of them by default, and no crab, there being nothing
+  to walk on. "Screen saver" now offers Reef, Aquarium, Kelp forest or Random.
+  `make forest` opens it; `reefctl set scene=forest`.
+- New options, for each scene on its own: **Jellyfish** (on for the reef and
+  the kelp forest, off for the aquarium), how many of them (one to five, each
+  in a colour of its own), their size, how far they are from one size, how
+  long their tentacles are, how large the arms round their mouths and how
+  much heavier than the water they are.
+  `reefctl set` takes `jelly=`, `jellycount=`, `jellysize=`, `jellyspread=`,
+  `tentacles=`, `arms=` and `weight=`, with `tank` or `forest` in front for
+  the other scenes.
+- More than one crab: **how many**, one to five, beside the crab's box, and
+  `reefctl set crabcount=`. Each walks its own rounds, goes round the others
+  and gives up a place another has taken; two shells are never in one place.
+  With one crab the reef and the aquarium are what they were.
+- A spread for everything: under every knob of a creature (the fish's lowest
+  level and size, the crab's size, the jellyfish's size, tentacles, mouth
+  arms and weight) there is now a **Spread**, set in behind a turned arrow:
+  how far those of a kind are from one another in that, up to ±50%. The
+  first stays as set, and no two things are spread the same way round.
+  `reefctl set` takes `lowestspread=`, `crabspread=`, `tentaclesspread=`,
+  `armsspread=` and `weightspread=` beside `fishspread=` and `jellyspread=`;
+  `reef-render` takes `--crabs`, `--crab-spread` and `--spread`.
+- The options of the scene scroll when the window is not tall enough for
+  all of them.
+- `make jelly` opens a jellyfish alone in open water, to look at: `1` to `5`
+  for how many, `[` and `]` for the tentacles, `,` and `.` for the mouth arms,
+  `;` and `'` for the weight, `-` and `=` for the size. `reef-render` takes
+  `--no-jelly`, `--jellies`, `--jelly-size`, `--jelly-spread`, `--tentacles`,
+  `--arms`, `--weight`, `--jelly-only`
+  and `--scene forest`.
+- Scenery can be left out, one thing at a time and for each scene on its
+  own: on the reef the anemone together with its mound and the red sea fans,
+  in the aquarium the stones, the sea grass and the clam, in the kelp forest
+  the kelp. Without the anemone the dunes run on where its mound was, and
+  the fish and the crab have the open sand to themselves. `reefctl set
+  hidden=anemone,fans tankhidden=stones,grass,clam foresthidden=kelp`
+  (empty: all of it shown); `reef-render --hide`.
+- With the jellyfish turned off the reef and the aquarium are what they were, character for
+  character.
+
+## 1.4.0
+
+- New option, "Frame rate": 30 frames a second, as it was, or 60, where
+  everything moves more smoothly for twice the work. `reefctl set fps=30|60`.
+- The displays no longer take turns on the main thread. They draw on a
+  thread of their own, one after another, and when that does not keep up,
+  each on its own thread. With three displays and characters a third of the
+  default size every one of them now gets its 30 frames a second, where the
+  last of them got 15.
+- Working a frame out takes about half the time: 1.7 ms for the reef on a
+  14-inch MacBook's grid on an M2, where it was 3.1 ms, and the saver as a
+  whole takes about a fifth less of the processor. The picture is the same,
+  character for character. Small characters keep up further down: to about a
+  quarter of the default size at 30 frames a second.
+
 ## 1.3.0
 
 - New option, "Character size", for both scenes: from characters 2 by 4

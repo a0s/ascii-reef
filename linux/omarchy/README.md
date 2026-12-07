@@ -7,7 +7,7 @@ This optional integration replaces Omarchy's idle screensaver with ASCII Reef. I
 Build the Linux executable first, then run these commands from the repository root in an Omarchy session:
 
 ```bash
-binary="$PWD/build/linux/ascii-reef"
+binary="$PWD/linux/build/ascii-reef"
 scene=random
 plugin=$(linux/omarchy/build-plugin "$binary" "$scene")
 printf '%s\n' "$plugin"
@@ -66,7 +66,7 @@ Confirm that `ascii-reef.idle` is enabled, `omarchy.idle` is disabled, `omarchy.
 
 ## Verify the session
 
-1. Wait for the configured screensaver timeout. With the default `mouse_dismiss: false` setting, move the mouse and check that the animation continues. Press Enter or Escape before the lock deadline and confirm that the desktop returns.
+1. Wait for the configured screensaver timeout. Move the mouse and check that the animation continues. Press Enter or Escape before the lock deadline and confirm that the desktop returns.
 2. Wait through another cycle until the lock deadline, then confirm that Omarchy requests your usual authentication. `omarchy-shell lock status` reports `secure: true` while the compositor holds the session lock.
 3. Test a manual lock while the screensaver is running and confirm that it has closed after unlocking. Also test suspend and resume according to your authentication settings.
 
@@ -89,7 +89,7 @@ omarchy-shell shell rescanPlugins
 ## Behavior and limits
 
 - The clone honors the original idle and lock times, application inhibitors and Stay Awake setting. It stops the screensaver when the session locks or the idle cycle is cancelled by an inhibitor or configuration change.
-- Enter and Escape close the screensaver. Set `mouse_dismiss` in `~/.config/ascii-reef/config.json` to `true` to allow mouse input to close it. When it is `false`, mouse activity does not cancel the pending lock deadline.
+- Enter and Escape close the screensaver. Mouse input does not close it, and mouse activity does not cancel the pending lock deadline. The other options come from `~/.config/ascii-reef/settings.toml`, which the settings window writes.
 - Manual `omarchy launch screensaver force` still launches the native saver. The Omarchy screensaver toggle remains in effect. If the executable cannot start, the idle service continues to the lock deadline and reports the launch error in the shell log.
 - Disable the clone before updating Omarchy, then review it for compatibility with the updated service. Existing D-Bus inhibitors may need to be requested again when switching services.
 

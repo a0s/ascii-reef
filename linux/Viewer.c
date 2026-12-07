@@ -42,6 +42,7 @@ static const char fragment[] =
     "uniform vec2 canvas, origin, hudOrigin;\n"
     "uniform ivec2 tile, hudTile;\n"
     "uniform vec3 top, deep, hudTint;\n"
+    "uniform float glow;\n"
     "uniform int hudCount;\n"
     "out vec4 color;\n"
     "float glyph(highp sampler2D sheet, int i, ivec2 size, ivec2 pos) {\n"
@@ -53,7 +54,7 @@ static const char fragment[] =
     "    vec3 col = mix(top, deep, smoothstep(0.0, 0.9, uv.y)) * (1.0 - 0.55 * dot(v,v));\n"
     "    vec2 px = frag - origin, cf = px / vec2(tile);\n"
     "    vec2 guv = cf / vec2(textureSize(cells, 0));\n"
-    "    col += texture(backdrop, guv).rgb + 0.34 * texture(halo, guv).rgb;\n"
+    "    col += texture(backdrop, guv).rgb + glow * texture(halo, guv).rgb;\n"
     "    ivec2 ci = ivec2(floor(cf));\n"
     "    vec4 c = texelFetch(cells, ci, 0);\n"
     "    int i = int(c.a * 255.0 + 0.5);\n"
@@ -190,7 +191,7 @@ static bool atlas(int texture, int cw) {
     const int ch = 2 * cw;
     cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_A8, 16 * cw, 6 * ch);
     cairo_t *cr = cairo_create(surface);
-    cairo_select_font_face(cr, "Liberation Mono", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+    cairo_select_font_face(cr, "monospace", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_font_options_t *options = cairo_font_options_create();
     cairo_font_options_set_antialias(options, CAIRO_ANTIALIAS_GRAY);
     cairo_font_options_set_hint_metrics(options, CAIRO_HINT_METRICS_OFF);
@@ -226,15 +227,15 @@ static bool atlas(int texture, int cw) {
     return ok;
 }
 
-bool viewer_layout(int w, int h, int c, int r, int cw, int bw) {
+bool viewer_layout(int w, int h, int c, int r, int cw, int bw, int ox, int oy, int hx, int hy, float glow) {
     active->width = w; active->height = h; active->cols = c; active->rows = r;
     glViewport(0, 0, w, h);
     glUniform2f(uniform("canvas"), w, h);
-    glUniform2f(uniform("origin"), roundf((w - c * cw) / 2.f), roundf((h - r * 2 * cw) / 2.f));
+    glUniform2f(uniform("origin"), ox, oy);
     glUniform2i(uniform("tile"), cw, 2 * cw);
     glUniform2i(uniform("hudTile"), bw, 2 * bw);
-    glUniform2f(uniform("hudOrigin"), roundf((w - ceilf((float)w / bw) * bw) / 2) + 4 * bw,
-                roundf((h - ceilf((float)h / (2 * bw)) * 2 * bw) / 2) + 4 * bw);
+    glUniform2f(uniform("hudOrigin"), hx, hy);
+    glUniform1f(uniform("glow"), glow);
     for (int i = CELLS; i <= BACKDROP; i++) {
         glActiveTexture(GL_TEXTURE0 + i);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, c, r, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);

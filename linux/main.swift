@@ -6,30 +6,29 @@ struct Failure: Error, CustomStringConvertible {
     init(_ message: String) { description = message }
 }
 
-private struct UserSettings: Decodable {
-    var mouse_dismiss: Bool?
-    var show_hud: Bool?
-}
-
+/// What the command line says. Whatever it leaves out comes from the settings
+/// file, the one the settings window and the terminal version read.
 struct Options {
-    var scene = "random"
+    var settings = SettingsFile.defaultPath()
+    var scene: SceneChoice?
     var seed: UInt64?
     var width = 1280, height = 720
-    var fullscreen = false, saver = false, mute = false, hud = true
+    var fullscreen = false, saver = false, mute: Bool?, hud: Bool?
     var mouseDismiss = false
-    var fish: Bool?, crab = true, outlined = false, count = 1
-    var charSize: Float = 1, lowest: Float = 0, fishScale: Float = 1, crabScale: Float = 1, spread: Float = 0
-    var volume = 60, frames: Int?, snapshot: String?, text = false, fixedStart = false
+    var fish: Bool?, crab: Bool?, outlined = false, count: Int?
+    var charSize: Float?, lowest: Float?, fishScale: Float?, crabScale: Float?, spread: Float?
+    var volume: Int?, frames: Int?, snapshot: String?, text = false, fixedStart = false
     var time: Float = 0
 
     static let help = """
-    ascii-reef [--scene reef|aquarium|random] [--fullscreen | --screensaver]
+    ascii-reef [--scene \(SceneChoice.allCases.map(\.rawValue).joined(separator: "|"))] [--fullscreen | --screensaver]
+      --settings FILE     Read the options from FILE instead of \(SettingsFile.defaultPath()).
       --screensaver       Fullscreen on every display. Enter, Escape or SIGTERM exits.
       --size WxH          Window size, or image dimensions for --text (1280x720).
-      --mute              Silence the ambient loop. --volume 0...100 (60).
+      --mute              Silence the ambient loop. --volume 0...100.
       --no-hud            Hide status line. --char-size 0.05...2 scales cells.
       --dismiss-on-mouse  Exit the screensaver on mouse movement or click.
-      --fish | --no-fish  Override scene default. --fish-count 1...5
+      --fish | --no-fish  Override the scene's setting. --fish-count 1...5
       --no-crab           Hide crab. --outlined uses outlined legs.
       --lowest 0...1      Fish depth. --fish-scale and --crab-scale 0.05...3
       --spread 0...0.5    Vary school sizes.
@@ -41,19 +40,6 @@ struct Options {
     """
 
     init(_ arguments: [String]) throws {
-        let environment = ProcessInfo.processInfo.environment
-        let configRoot = environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : $0 }
-            ?? (NSHomeDirectory() + "/.config")
-        let configPath = configRoot + "/ascii-reef/config.json"
-        if FileManager.default.fileExists(atPath: configPath) {
-            do {
-                let settings = try JSONDecoder().decode(UserSettings.self, from: Data(contentsOf: URL(fileURLWithPath: configPath)))
-                mouseDismiss = settings.mouse_dismiss ?? false
-                hud = settings.show_hud ?? true
-            } catch {
-                fputs("ascii-reef: ignoring invalid config at \(configPath): \(error)\n", stderr)
-            }
-        }
         var args = arguments.dropFirst().makeIterator()
         while let arg = args.next() {
             func value() throws -> String {
@@ -70,9 +56,11 @@ struct Options {
             }
             switch arg {
             case "-h", "--help": print(Self.help); exit(0)
+            case "--settings": settings = try value()
             case "--scene":
-                scene = try value()
-                guard ["random", "reef", "aquarium"].contains(scene) else { throw Failure("unknown scene: \(scene)") }
+                let name = try value()
+                guard let choice = SceneChoice(rawValue: name == "kelp" ? "forest" : name) else { throw Failure("unknown scene: \(name)") }
+                scene = choice
             case "--seed":
                 guard let v = UInt64(try value()) else { throw Failure("invalid seed") }
                 seed = v
@@ -87,7 +75,7 @@ struct Options {
             case "--mute": mute = true
             case "--volume": volume = try integer(0...100)
             case "--no-hud": hud = false
-            case "--char-size": charSize = try number(0.05...2)
+            case "--char-size": charSize = try number(Preferences.charSizes)
             case "--fish": fish = true
             case "--no-fish": fish = false
             case "--no-crab": crab = false
@@ -107,46 +95,41 @@ struct Options {
         }
         if snapshot != nil && (text || saver) { throw Failure("--snapshot needs one graphical view") }
     }
-}
 
-struct Layout {
-    let width: Int, height: Int, base: Int, cell: Int, cols: Int, rows: Int
-
-    init(_ width: Int, _ height: Int, scale: Float) {
-        self.width = width
-        self.height = height
-        base = max(Int(min(Float(width) / 110, Float(height) / 120).rounded()), 4)
-        cell = max(Int((Float(base) * scale).rounded()), 2)
-        cols = max((width + cell - 1) / cell, 8)
-        rows = max((height + 2 * cell - 1) / (2 * cell), 4)
-    }
-
-    func makeScene(_ options: Options, kind: SceneKind, seed: UInt64) -> ReefScene {
-        let scene = ReefScene(cols: cols, rows: rows, cellAspect: 2, seed: seed, kind: kind,
-                              density: Float(base) / Float(cell), scattered: !options.fixedStart)
-        scene.showFish = options.fish ?? (kind == .reef)
-        scene.showCrab = options.crab
-        scene.showHUD = options.hud
-        scene.crab.outlinedLegs = options.outlined
-        scene.fishCount = options.count
-        scene.lowest = options.lowest
-        if options.fishScale != 1 { scene.fishScale = options.fishScale }
-        if options.crabScale != 1 { scene.crabScale = options.crabScale }
-        if options.spread != 0 { scene.fishSpread = options.spread }
-        // Same 30 Hz stepping as Tools/render for repeatable comparisons.
-        var elapsed: Float = 0
-        while elapsed < options.time {
-            scene.advance(1 / 30)
-            elapsed += 1 / 30
-        }
-        return scene
+    /// A scene's options from the settings, with what the command line says over them.
+    func scene(_ kind: SceneKind, _ prefs: Preferences) -> SceneOptions {
+        var o = prefs.options(for: kind)
+        if let v = fish { o.fish = v }
+        if let v = crab { o.crab = v }
+        if outlined { o.outline = true }
+        if let v = count { o.fishCount = v }
+        if let v = lowest { o.lowest = v }
+        if let v = fishScale { o.fishSize = v - 1 }
+        if let v = crabScale { o.crabSize = v - 1 }
+        if let v = spread { o.fishSpread = v }
+        return o
     }
 }
 
-func sceneKind(_ option: String, seed: UInt64) -> SceneKind {
-    if let kind = SceneKind(rawValue: option) { return kind }
+func makeScene(_ layout: Layout, _ options: Options, _ prefs: Preferences, kind: SceneKind, seed: UInt64) -> ReefScene {
+    let o = options.scene(kind, prefs)
+    let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: seed, kind: kind,
+                          density: layout.density, scattered: !options.fixedStart, hidden: o.hidden)
+    o.apply(to: scene)
+    scene.showHUD = options.hud ?? prefs.hud
+    // Same 30 Hz stepping as macOS's reef-render for repeatable comparisons.
+    var elapsed: Float = 0
+    while elapsed < options.time {
+        scene.advance(1 / 30)
+        elapsed += 1 / 30
+    }
+    return scene
+}
+
+func sceneKind(_ choice: SceneChoice, seed: UInt64) -> SceneKind {
+    if let kind = choice.kind { return kind }
     var dice = RNG(seed)
-    return dice.int(2) == 0 ? .reef : .aquarium
+    return SceneKind.shown[dice.int(SceneKind.shown.count)]
 }
 
 final class Display {
@@ -157,10 +140,10 @@ final class Display {
     var scene: ReefScene?
     var lastWidth: Int32 = 0, lastHeight: Int32 = 0
 
-    init(_ index: Int32, name: String, options: Options, seed: UInt64) throws {
+    init(_ index: Int32, name: String, options: Options, choice: SceneChoice, seed: UInt64) throws {
         self.name = name
         self.seed = seed
-        kind = sceneKind(options.scene, seed: seed)
+        kind = sceneKind(choice, seed: seed)
         guard let view = viewer_open(Int32(options.width), Int32(options.height), options.fullscreen, index) else {
             throw Failure("could not open OpenGL ES 3 window for display \(index)")
         }
@@ -169,17 +152,19 @@ final class Display {
 
     deinit { viewer_destroy(handle) }
 
-    func draw(options: Options, dt: Float, fps: Float) throws -> Bool {
+    func draw(options: Options, prefs: Preferences, dt: Float, fps: Float) throws -> Bool {
         guard viewer_select(handle) else { throw Failure("could not activate display") }
         var w: Int32 = 0, h: Int32 = 0
         viewer_size(&w, &h)
         guard w >= 16 && h >= 16 else { return false }
         if scene == nil || w != lastWidth || h != lastHeight || (scene?.time ?? 0) > 21600 {
-            let layout = Layout(Int(w), Int(h), scale: options.charSize)
-            guard viewer_layout(w, h, Int32(layout.cols), Int32(layout.rows), Int32(layout.cell), Int32(layout.base)) else {
+            guard let layout = Layout(width: Int(w), height: Int(h), charSize: Double(options.charSize ?? prefs.charSize)),
+                  viewer_layout(w, h, Int32(layout.cols), Int32(layout.rows), Int32(layout.cellW), Int32(layout.base),
+                                Int32(layout.originX), Int32(layout.originY), Int32(layout.hudX), Int32(layout.hudY),
+                                Compose.glow) else {
                 throw Failure("could not allocate glyph atlas or scene textures")
             }
-            scene = layout.makeScene(options, kind: kind, seed: seed)
+            scene = makeScene(layout, options, prefs, kind: kind, seed: seed)
             lastWidth = w; lastHeight = h
             fputs("ascii-reef: \(name), \(kind.rawValue), \(w)x\(h), \(layout.cols)x\(layout.rows) cells\n", stderr)
         }
@@ -198,10 +183,17 @@ final class Display {
 }
 
 func run(_ options: Options) throws {
+    var prefs = Preferences()
+    if let read = SettingsFile.load(options.settings) {
+        prefs = read.values
+        for p in read.problems { fputs("ascii-reef: \(options.settings), \(p)\n", stderr) }
+    }
+    let choice = options.scene ?? prefs.scene
     let seed = options.seed ?? UInt64.random(in: 1...UInt64.max >> 1)
     if options.text {
-        let layout = Layout(options.width, options.height, scale: options.charSize)
-        let scene = layout.makeScene(options, kind: sceneKind(options.scene, seed: seed), seed: seed)
+        guard let layout = Layout(width: options.width, height: options.height, charSize: Double(options.charSize ?? prefs.charSize))
+        else { throw Failure("invalid --size") }
+        let scene = makeScene(layout, options, prefs, kind: sceneKind(choice, seed: seed), seed: seed)
         scene.render()
         print(scene.text(), terminator: "")
         return
@@ -226,19 +218,21 @@ func run(_ options: Options) throws {
             }
             let displaySeed = seed &+ (nextScene &* 0x9e37_79b9_7f4a_7c15)
             nextScene &+= 1
-            return try Display(Int32(index), name: name, options: options, seed: displaySeed)
+            return try Display(Int32(index), name: name, options: options, choice: choice, seed: displaySeed)
         }
     }
     try syncDisplays()
-    if !options.mute && options.snapshot == nil {
+    if !(options.mute ?? !prefs.music) && options.snapshot == nil {
         let binary = URL(fileURLWithPath: "/proc/self/exe").resolvingSymlinksInPath()
         let path = binary.deletingLastPathComponent().appendingPathComponent("ambient.m4a").path
-        if FileManager.default.isReadableFile(atPath: path) { viewer_music(path, Int32(options.volume)) }
+        let volume = options.volume ?? Int((prefs.volume * 100).rounded())
+        if FileManager.default.isReadableFile(atPath: path) { viewer_music(path, Int32(volume)) }
         else { fputs("ascii-reef: missing ambient.m4a next to the executable\n", stderr) }
     }
 
+    let frame = 1 / Double(prefs.fps)
     func now() -> Double { ProcessInfo.processInfo.systemUptime }
-    var last = now() - 1 / 30, sampleStart = now(), fps: Float = 0
+    var last = now() - frame, sampleStart = now(), fps: Float = 0
     var total = 0, sampled = 0
     while true {
         let event = viewer_events()
@@ -247,7 +241,7 @@ func run(_ options: Options) throws {
         let start = now()
         var shown = false
         for view in displays {
-            if try view.draw(options: options, dt: Float(start - last), fps: fps) { shown = true }
+            if try view.draw(options: options, prefs: prefs, dt: Float(start - last), fps: fps) { shown = true }
         }
         last = start
         if shown {
@@ -258,7 +252,7 @@ func run(_ options: Options) throws {
             fps = Float(Double(sampled) / (start - sampleStart))
             sampleStart = start; sampled = 0
         }
-        let remaining = start + 1 / 30 - now()
+        let remaining = start + frame - now()
         if remaining > 0 { Thread.sleep(forTimeInterval: remaining) }
     }
 }

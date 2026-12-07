@@ -3,10 +3,14 @@ SAVER     := build/$(NAME).saver
 MIN_OS    := 13.0
 ARCHS     := arm64 x86_64
 SWIFTC    := xcrun swiftc
-SWIFTFLAGS := -O -wmo -swift-version 5 -parse-as-library -module-name $(NAME)
+# the checks of exclusive access the runtime makes cost a quarter of the frame, and the scene has one owner
+OPT       := -O -wmo -enforce-exclusivity=unchecked
+SWIFTFLAGS := $(OPT) -swift-version 5 -parse-as-library -module-name $(NAME)
 
-CORE      := $(addprefix Sources/AsciiReef/,Core.swift CellBuffer.swift Seabed.swift Fish.swift Crab.swift Anemone.swift Habitat.swift Reef.swift Weed.swift Clam.swift Aquarium.swift Scene.swift Renderer.swift)
-SOURCES   := $(wildcard Sources/AsciiReef/*.swift)
+# the scenes and what every platform shares, then what is the Mac's own
+COMMON    := $(wildcard common/Engine/*.swift common/Kit/*.swift)
+CORE      := $(COMMON) macos/Sources/Renderer.swift
+SOURCES   := $(COMMON) $(wildcard macos/Sources/*.swift)
 INSTALL_DIR := $(HOME)/Library/Screen Savers
 
 # Signing. The default is an ad-hoc signature, which is enough for a copy you
@@ -33,7 +37,7 @@ else
 NOTARY_AUTH := --keychain-profile "$(NOTARY_PROFILE)"
 endif
 
-.PHONY: all saver install uninstall run reef aquarium check crab stage music thumbnail frame promo zip notarize dmg clean
+.PHONY: all saver install uninstall run reef aquarium forest check crab jelly stage music thumbnail frame promo zip notarize dmg clean
 
 all: saver
 
@@ -44,13 +48,13 @@ build/%/$(NAME): $(SOURCES)
 	$(SWIFTC) $(SWIFTFLAGS) -target $*-apple-macos$(MIN_OS) \
 		-emit-library -Xlinker -bundle -o $@ $(SOURCES)
 
-$(SAVER): $(foreach a,$(ARCHS),build/$(a)/$(NAME)) Resources/Info.plist Resources/ambient.m4a
+$(SAVER): $(foreach a,$(ARCHS),build/$(a)/$(NAME)) macos/Resources/Info.plist macos/Resources/ambient.m4a
 	rm -rf $@
 	mkdir -p $@/Contents/MacOS $@/Contents/Resources
 	lipo -create $(foreach a,$(ARCHS),build/$(a)/$(NAME)) -output $@/Contents/MacOS/$(NAME)
-	cp Resources/Info.plist $@/Contents/Info.plist
-	cp Resources/ambient.m4a $@/Contents/Resources/
-	@if [ -f Resources/thumbnail.png ]; then cp Resources/thumbnail*.png $@/Contents/Resources/; fi
+	cp macos/Resources/Info.plist $@/Contents/Info.plist
+	cp macos/Resources/ambient.m4a $@/Contents/Resources/
+	@if [ -f macos/Resources/thumbnail.png ]; then cp macos/Resources/thumbnail*.png $@/Contents/Resources/; fi
 	codesign $(SIGN_FLAGS) $@
 	@echo "built $@"
 
@@ -67,35 +71,45 @@ uninstall:
 	rm -rf "$(INSTALL_DIR)/$(NAME).saver"
 
 # a small host that loads the bundle like the system does
-build/reef-host: Tools/host/main.swift
+build/reef-host: macos/Tools/host/main.swift
 	@mkdir -p build
-	$(SWIFTC) -O -swift-version 5 Tools/host/main.swift -o $@
+	$(SWIFTC) -O -swift-version 5 macos/Tools/host/main.swift -o $@
 
 # look at it in a window, with sound: the scene the options choose, or one by name
 run: $(SAVER) build/reef-host
 	build/reef-host $(SAVER)
 
-reef aquarium: $(SAVER) build/reef-host
+reef aquarium forest: $(SAVER) build/reef-host
 	build/reef-host $(SAVER) --scene $@
 
 # load the bundle and draw a second's worth of frames without showing anything
 check: $(SAVER) build/reef-host
+	$(MAKE) -C common check
 	build/reef-host $(SAVER) --preview --frames 30
 	build/reef-host $(SAVER) --mute --frames 30 --scene reef
 	build/reef-host $(SAVER) --mute --frames 30 --scene aquarium
+	build/reef-host $(SAVER) --mute --frames 30 --scene forest
 
 # the off-screen renderer: `make frame` writes build/frame.png
-build/reef-render: $(CORE) Tools/render/main.swift
+build/reef-render: $(CORE) macos/Tools/render/main.swift
 	@mkdir -p build
-	$(SWIFTC) -O -wmo -swift-version 5 -module-name ReefRender $(CORE) Tools/render/main.swift -o $@
+	$(SWIFTC) $(OPT) -swift-version 5 -module-name ReefRender $(CORE) macos/Tools/render/main.swift -o $@
 
 # the crab alone, close up, in a window: 1 switches how its legs are drawn, 2 its restless fits
-build/reef-crab: $(CORE) Tools/crab/main.swift
+build/reef-crab: $(CORE) macos/Tools/crab/main.swift
 	@mkdir -p build
-	$(SWIFTC) -O -wmo -swift-version 5 -module-name ReefCrab $(CORE) Tools/crab/main.swift -o $@
+	$(SWIFTC) $(OPT) -swift-version 5 -module-name ReefCrab $(CORE) macos/Tools/crab/main.swift -o $@
 
 crab: build/reef-crab
 	build/reef-crab
+
+# a jellyfish in open water: 1-5 how many, [ and ] its tentacles, , and . its mouth arms, ; and ' its weight, - and = its size
+build/reef-jelly: $(CORE) macos/Tools/jelly/main.swift
+	@mkdir -p build
+	$(SWIFTC) $(OPT) -swift-version 5 -module-name ReefJelly $(CORE) macos/Tools/jelly/main.swift -o $@
+
+jelly: build/reef-jelly
+	build/reef-jelly
 
 # what "Options…" opens: a scene in a window with its options beside it, changed while it runs
 stage: $(SAVER) build/reef-host
@@ -106,22 +120,22 @@ frame: build/reef-render
 
 thumbnail: build/reef-render
 	build/reef-render --size 720x450 --scale 1 --times 96 --still --no-hud --out build/thumb.png
-	sips -z 180 288 build/thumb.png --out Resources/thumbnail.png >/dev/null
-	sips -z 360 576 build/thumb.png --out Resources/thumbnail@2x.png >/dev/null
+	sips -z 180 288 build/thumb.png --out macos/Resources/thumbnail.png >/dev/null
+	sips -z 360 576 build/thumb.png --out macos/Resources/thumbnail@2x.png >/dev/null
 
 # the music is generated, not recorded: `make music` writes it again
-build/reef-music: Tools/music/main.swift
+build/reef-music: macos/Tools/music/main.swift
 	@mkdir -p build
-	$(SWIFTC) -O -wmo -swift-version 5 Tools/music/main.swift -o $@
+	$(SWIFTC) -O -wmo -swift-version 5 macos/Tools/music/main.swift -o $@
 
 music: build/reef-music
 	build/reef-music build/ambient.wav
-	afconvert -f m4af -d aac -b 160000 -q 127 build/ambient.wav Resources/ambient.m4a
+	afconvert -f m4af -d aac -b 160000 -q 127 build/ambient.wav macos/Resources/ambient.m4a
 
 # preview clips with sound, 16:9 and 9:16 (needs ffmpeg)
 promo: build/reef-render
 	@mkdir -p promo
-	ffmpeg -v error -y -ss 26 -t 34 -i Resources/ambient.m4a \
+	ffmpeg -v error -y -ss 26 -t 34 -i macos/Resources/ambient.m4a \
 		-af "afade=t=in:d=1.5,afade=t=out:st=31:d=3,volume=4dB" build/bed.wav
 	for spec in horizontal:1920x1080 vertical:1080x1920; do \
 		build/reef-render --size $${spec#*:} --scale 1 --video 1.5,34,30 2>/dev/null | \
@@ -148,9 +162,9 @@ notarize: zip
 # set the image itself is signed, notarized and stapled too.
 DMG := build/$(NAME).dmg
 
-build/dmg-background: Tools/dmg/main.swift
+build/dmg-background: macos/Tools/dmg/main.swift
 	@mkdir -p build
-	$(SWIFTC) -O -swift-version 5 Tools/dmg/main.swift -o $@
+	$(SWIFTC) -O -swift-version 5 macos/Tools/dmg/main.swift -o $@
 
 build/dmg-bg.tiff: build/reef-render build/dmg-background
 	build/reef-render --size 660x420 --scale 2 --times 14.5 --no-hud --out build/dmg-frame.png
@@ -167,7 +181,7 @@ dmg: build/dmg-bg.tiff
 	cp build/dmg-bg.tiff build/dmg/.background/background.tiff
 	hdiutil create -quiet -srcfolder build/dmg -volname "$(NAME)" -fs HFS+ -format UDRW build/rw.dmg
 	hdiutil attach -quiet -nobrowse -noautoopen -mountpoint build/mnt build/rw.dmg
-	osascript Tools/dmg/layout.applescript "$(CURDIR)/build/mnt" "$(NAME).saver"
+	osascript macos/Tools/dmg/layout.applescript "$(CURDIR)/build/mnt" "$(NAME).saver"
 	sync; hdiutil detach -quiet build/mnt
 	hdiutil convert -quiet build/rw.dmg -format UDZO -imagekey zlib-level=9 -o $(DMG)
 	rm -f build/rw.dmg
