@@ -1,0 +1,237 @@
+# Working on ASCII Reef
+
+How a frame is made, where things are, and the tools for building, looking at
+and checking a scene. [PLATFORMS.md](PLATFORMS.md) is the companion to this
+page: which layer owns what, and every place a new creature, scene or option
+has to reach.
+
+## How it works
+
+Everything is drawn into a small depth-buffered rasterizer whose pixels are text
+cells. A 14-inch MacBook gets a grid of about 190 by 62 characters.
+
+Characters are chosen the way you would choose them by hand. A filled surface
+takes a glyph from a ramp that goes from light to heavy: `-=+#@&%8BQ$` on the
+fish, `.:;io08` on the anemone. Anything thin, such as a fin ray or the outline
+of an arm, takes the stroke that runs in its direction: `|`, `/`, `\` or `-`.
+
+Working a frame out takes about 2 ms on an M2 on that grid, for each of the
+three scenes; `build/reef-render` says how long it took when it is done. The
+saver draws 30 or 60 frames a second. Several displays take turns on one thread
+while that keeps up, and each goes to a thread of its own when it does not.
+
+## Where things are
+
+The scenes in `common/Engine` are plain Swift and Foundation, the same on every
+platform. `common/Kit` holds what each front-end needs around them: the options
+and their defaults, the settings file, how a picture is cut into cells and how
+a frame is composed. What is only the Mac's is in `macos/`; the terminal
+version is in `terminal/` and the Linux desktop in `linux/`.
+
+| File | What is in it |
+| --- | --- |
+| `common/Engine/CellBuffer.swift` | The rasterizer: triangles, strokes, and the pass that finds the rim of each shape. |
+| `common/Engine/Scene.swift` | Whoever is in the water and the place they are in: it steps them, keeps them out of one another, raises the silt the crab stirs up, and runs the pass that turns shaded cells into characters. |
+| `common/Engine/Habitat.swift` | What a place has to give the fish, the crab and the jellyfish to be a scene, and the lists of scenes and of scenery. |
+| `common/Engine/Reef.swift` | The open reef: light shafts, the sand with its lit crests and ripple marks, drifting specks, bubbles and sea fans. |
+| `common/Engine/Aquarium.swift` | The aquarium: a small sea-water tank seen through its front glass, with sand banked up to the back, a few stones and a lamp over the water. |
+| `common/Engine/Forest.swift` | The kelp forest: open water, and stands of kelp rising through it from below the picture. |
+| `common/Engine/Seabed.swift` | The floor: low dunes and the rise the anemone sits on, as a height map that everything stands on. A claw leaves a hollow in it that slowly fills in again. |
+| `common/Engine/Fish.swift` | The clownfish: where it wants to go, how the tail beat pushes it, the bending body, the face, and fins made of single rays. |
+| `common/Engine/Crab.swift` | The crab, a Sally Lightfoot that keeps to the background: it runs sideways in short bursts behind and beside the anemone on eight legs that each find their own footing, stops dead, picks at the sand with its claws, wipes an eye, climbs in among the arms, and puts its claws up and darts away when the fish comes close. Its eyes look about on their own, on stalks that bend. |
+| `common/Engine/Jellyfish.swift` | The moon jellyfish: a bell whose wall is pulled in by its ring muscle and springs back, the push of that wall on the water, which is all that moves and turns it, and the tentacles and mouth arms, chains that the water around the bell takes along. |
+| `common/Engine/Anemone.swift` | The anemone: a low body and the arms that grow from it. Each arm is a chain of points that sways in the surge, springs back and moves out of the way of the fish and the crab. |
+| `common/Engine/Kelp.swift` | The kelp: a long thin stem from the floor to the surface, held taut between the two, small plump leaves all round it with their tips up, and an amber float swelling it here and there. It cannot lean: a slow bend runs up it as along a string, and it gives a little to whoever pushes through. |
+| `common/Engine/Weed.swift` | The sea grass of the aquarium: flat blades that sway with the water, give way to whoever pushes through them and ease back. |
+| `common/Engine/Clam.swift` | The giant clam: two fluted valves and the bright mantle between them. It shuts when something comes close, and opens again slowly. |
+| `common/Engine/Core.swift` | Small things everything uses: vectors, the random number generator, the camera. |
+| `common/Kit/Options.swift` | The options and their defaults, each with its key, a sentence saying what it does, and its range. |
+| `common/Kit/Scenes.swift` | The list of scenes every menu, tab, settings file and property list is built from. |
+| `common/Kit/SettingsFile.swift` | The settings as a text file, `settings.toml`: read without ever failing, written out whole. |
+| `common/Kit/Layout.swift` | How a picture of a given size is cut into cells. |
+| `common/Kit/Compose.swift` | How a frame is put together from what the scene gives: the water, the backdrop and the glow behind, the glyph on top. |
+| `common/Kit/Raster.swift` | A frame drawn on the processor, pixel by pixel, the way the Metal shader draws it. |
+| `macos/Sources/Renderer.swift` | One full-screen Metal pass that looks each pixel up in a glyph atlas and adds a soft glow. |
+| `macos/Sources/Canvas.swift` | The view the frame is shown in: drawn off screen with Metal and handed to a plain layer. |
+| `macos/Sources/AsciiReefView.swift` | The `ScreenSaverView`. |
+| `macos/Sources/Stage.swift` | What **Options…** opens: the window with a scene and its options. |
+| `macos/Sources/Settings.swift` | Where the Mac keeps the options: a property list of the saver's own. |
+| `macos/Sources/Music.swift` | The player of the ambient loop. |
+| `terminal/main.swift` | The terminal version: the same scenes as coloured text. |
+| `linux/settings/` | The settings window of the Linux desktop, in GTK 4. |
+
+## Building
+
+On a Mac you need the Xcode Command Line Tools (`xcode-select --install`); full
+Xcode is not required. On Linux you need a Swift toolchain from
+https://www.swift.org/install/ (built and tested with 6.4.3), and GTK 4's
+development files for the settings window.
+
+### macOS: make targets
+
+Run in the root of the repository.
+
+| Target | Result |
+| --- | --- |
+| `make` | `build/AsciiReef.saver`, universal (arm64 and x86_64) |
+| `make install` | builds it, copies it to `~/Library/Screen Savers` and restarts the processes that host it |
+| `make uninstall` | deletes `~/Library/Screen Savers/AsciiReef.saver` |
+| `make run` | opens the saver in a window, with sound |
+| `make reef`, `make aquarium`, `make forest` | the same, with that scene whatever the options say |
+| `make stage` | opens what **Options…** opens: a scene with its options beside it |
+| `make crab` | opens the crab alone, close up: `1` switches how its legs are drawn, `2` its restless fits |
+| `make jelly` | opens a jellyfish alone in open water: `1` to `5` how many, `[` `]` its tentacles, `,` `.` its mouth arms, `;` `'` its weight, `-` `=` its size |
+| `make check` | runs the checks of `common/`, then loads the bundle and draws 30 frames of the preview and of each scene without showing anything |
+| `make frame` | renders one frame to `build/frame.png` |
+| `make promo` | renders 16:9 and 9:16 preview clips with sound into `promo/` (needs ffmpeg) |
+| `make music` | regenerates the ambient loop |
+| `make thumbnail` | regenerates the thumbnail shown in System Settings |
+| `make zip` | `build/AsciiReef.saver.zip` |
+| `make notarize SIGN_ID=…` | signs with a Developer ID, notarizes and staples |
+| `make dmg` | `build/AsciiReef.dmg`, signed and notarized as well when `SIGN_ID` is set |
+| `make clean` | deletes `build/` |
+
+### The terminal version: make targets
+
+Run in `terminal/`, on Linux or on a Mac. [terminal/README.md](../terminal/README.md)
+has the keys, the command line and the build for a Raspberry Pi.
+
+| Target | Result |
+| --- | --- |
+| `make` | `build/asciireef` |
+| `make run` | runs it in this terminal |
+| `make check` | runs the checks of `common/`, then draws a frame of each scene without a terminal |
+| `make install` | copies it to `$(PREFIX)/bin`; `PREFIX` is `/usr/local` unless given |
+| `make static` | `build/asciireef-<arch>-static`, with no dependencies at all; needs Swift's Static Linux SDK |
+| `make clean` | deletes `build/` |
+
+`build/asciireef --dump` prints frames as text, or in colour with `--ansi`,
+without a terminal, and `--bench SECONDS` times the scene and the drawing.
+
+### The Linux desktop: make targets
+
+Run in `linux/`. See [linux/README.md](../linux/README.md).
+
+| Target | Result |
+| --- | --- |
+| `make` | `build/ascii-reef-settings`, the settings window |
+| `make clean` | deletes `build/` |
+
+### The checks every platform shares
+
+`make -C common check` builds and runs `common/Check`: that the scenes, their
+options and the settings file agree with one another, and that every scene
+draws. The Mac's `make check` and the terminal's run it too.
+[PLATFORMS.md](PLATFORMS.md#before-a-pull-request) says what to run before a
+pull request.
+
+## Looking at a scene on a Mac
+
+`build/reef-render` (built by `make frame`, or `make build/reef-render`) draws
+frames off screen. It keeps a fixed start, so a picture can be made again.
+
+```sh
+build/reef-render --scene forest --times 5,12,30 --out build/forest.png
+build/reef-render --scene aquarium --times 20 --text
+```
+
+| Option | What it does |
+| --- | --- |
+| `--scene reef\|aquarium\|forest` | which scene; `--crab-only` is the crab close up on bare sand, `--jelly-only` a jellyfish in open water |
+| `--size 1512x982`, `--scale 2` | the size of the picture in points, and pixels to a point |
+| `--times 5,12,30` | the moments to draw, in seconds; with more than one the files are numbered |
+| `--seed 7` | another seed, another run of the scene |
+| `--out frame.png` | where the PNG goes |
+| `--text` | prints the frame as plain text instead |
+| `--cpu` | draws the frame with `Raster` from `common/Kit` instead of Metal |
+| `--no-hud` | without the status line |
+| `--char-size 1` | the size of the characters, as the option sets it |
+| `--no-fish`, `--no-crab`, `--no-jelly` | without them |
+| `--lowest 0` | the fish's lowest level |
+| `--crabs 1..5`, `--crab-spread 0` | how many crabs, and how far they are from one size |
+| `--jellies 1..5`, `--jelly-size 0`, `--jelly-spread 0`, `--tentacles 0`, `--arms 0`, `--weight 0` | the jellyfish, as the options set them |
+| `--spread 0` | every other spread at once |
+| `--outlined`, `--strokes` | how the crab's legs are drawn |
+| `--still` | the crab without its restless fits |
+| `--scatter` | the fish and the crab begin anywhere, as they do in the saver |
+| `--hide anemone,fans,stones,grass,clam,kelp` | leaves these out of the scene |
+| `--video start,length,fps` | raw BGRA frames on standard output, for ffmpeg |
+| `--cues FILE` | with `--video`: when a claw snapped, a foot came down or the sand was dug, for putting sound to a recording |
+
+`build/reef-host` (built by `make run`) runs the built saver the way the system
+does, but in a window. `make run`, `make stage` and `make check` use it.
+
+| Option | What it does |
+| --- | --- |
+| `--frames 60` | no window: draws 60 frames, reports and exits |
+| `--preview` | as the small preview in System Settings |
+| `--mute` | a wide, low window: the full grid, no music |
+| `--options` | what **Options…** in System Settings opens |
+| `--scene reef\|aquarium\|forest\|random` | that scene, whatever the options say |
+
+## reefctl: the macOS screen saver from the command line
+
+`macos/Tools/reefctl` does what System Settings does, without the clicking:
+
+| Command | Result |
+| --- | --- |
+| `reefctl status` | what is chosen, the idle time, the options, the host processes |
+| `reefctl use [path.saver]` | makes ASCII Reef the screen saver on every display |
+| `reefctl idle 60` | starts the saver after 60 idle seconds (`0`: never) |
+| `reefctl get` | the options, as the saver reads them |
+| `reefctl set music=off volume=0.4 hud=on lowest=0.5 outline=off charsize=0.6 fps=60` | changes them; a running saver picks them up on the next frame |
+| `reefctl start` / `reefctl stop` | starts the saver now / dismisses it with a press of shift (the lock screen comes up if a password is required) |
+| `reefctl hosts` | the `legacyScreenSaver` processes, how long they have run, their CPU, what they loaded |
+| `reefctl reset` | ends the hosts and restarts WallpaperAgent: the next run loads the bundle fresh |
+| `reefctl settings` | opens System Settings at the screen saver |
+| `reefctl log [minutes]` | what the saver logged (it notes each start, stop and dismissal); without a number it follows the log live |
+| `reefctl help` | all of this, with every option `set` takes |
+
+`reefctl set` takes every option of the options window. Those of the reef have
+plain names (`fish=`, `crabcount=`, `jellysize=`, `hidden=anemone,fans`); those
+of the aquarium have `tank` in front and those of the kelp forest `forest`
+(`tankfish=on`, `foresthidden=kelp`). `scene=reef|aquarium|forest|random`
+chooses what the screen saver shows.
+
+After a new copy is installed, the hosts and WallpaperAgent keep the old code
+until they are restarted. `make install` and the Homebrew cask restart them.
+
+## Where the options are kept
+
+On the Mac the saver runs sandboxed inside `legacyScreenSaver` and keeps its
+options in a property list in that container:
+`~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/Library/Application Support/com.a0s.AsciiReef/settings.plist`.
+The options window and the saver both read it, and a running saver takes a
+change on its next frame. The saver logs under the subsystem
+`com.a0s.AsciiReef`.
+
+The terminal version and the Linux settings window keep the same options in
+`~/.config/ascii-reef/settings.toml` (or under `$XDG_CONFIG_HOME`).
+
+Both are built from one table of options in `common/Kit/Options.swift`.
+
+## The music
+
+`macos/Resources/ambient.m4a` is not a recording. `macos/Tools/music/main.swift` generates
+it: slow pads in D minor over a low drone, filtered noise for the water, a few
+glassy notes, bubbles, and a distant call now and then, all in a large reverb.
+The loop is 192 seconds long and periodic, so it repeats without a seam.
+
+`make music` renders it again. Change the seed or the chords in the source to
+get a different piece.
+
+## Signing a build for other people
+
+`make` signs the bundle ad hoc, which is enough for a copy you build yourself.
+For a copy other people download, pass a Developer ID:
+
+```sh
+make notarize SIGN_ID="Developer ID Application: Your Name (TEAMID)"
+make dmg SIGN_ID="Developer ID Application: Your Name (TEAMID)"
+```
+
+Notarization uses an App Store Connect API key when `NOTARY_KEY` is set (with
+`NOTARY_KEY_ID` and `NOTARY_ISSUER`), otherwise a profile saved with
+`xcrun notarytool store-credentials ascii-reef`. `SIGN_KEYCHAIN` picks the
+keychain that holds the identity. Run `make dmg` after `make notarize`, so the
+saver inside the image already carries its ticket.
