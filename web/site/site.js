@@ -21,12 +21,18 @@ const words = {
         live: 'na żywo · ', chars: 'znaki', paused: 'pauza',
         anemone: 'Ukwiał i jego kopiec', fans: 'Czerwone gorgonie', stones: 'Kamienie', grass: 'Trawa morska', clam: 'Przydacznia', kelp: 'Kelp',
     },
-}[root.lang] ?? {};
+    zh: {
+        copy: '复制', copied: '已复制', selected: '已选中', copyLabel: '复制命令',
+        soundOn: '声音开', soundOff: '声音关', listen: '听一听', stop: '停止', play: '继续', pause: '暂停',
+        live: '实时 · ', chars: '字符', paused: '已暂停',
+        anemone: '海葵和它的礁石', fans: '红色海扇', stones: '石头', grass: '海草', clam: '砗磲', kelp: '海藻',
+    },
+}[root.lang.slice(0, 2)] ?? {};
 
 // a language picked by hand is kept, and the English page sends the reader on to it next time
 for (const link of $$('.lang a[hreflang]')) {
     link.addEventListener('click', (e) => {
-        try { localStorage.setItem('lang', link.hreflang); } catch {}
+        try { localStorage.setItem('lang', link.hreflang.slice(0, 2)); } catch {}
         if (link.hasAttribute('aria-current')) return e.preventDefault();
         link.href = new URL(link.getAttribute('href') + location.hash, location.href).href;
     });

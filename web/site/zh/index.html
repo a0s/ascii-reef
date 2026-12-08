@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Reef：用文本字符画出的 macOS 与 Linux 屏幕保护程序</title>
+<meta name="description" content="ASCII Reef 是一款免费、开源的 macOS 与 Linux 屏幕保护程序，全部用文本字符画成：小丑鱼、螃蟹和海月水母，每一帧都是实时模拟。在这里就能看到它。">
+<meta name="author" content="a0s">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#04101b">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://ascii-reef.github.io/zh/">
+<link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/">
+<link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/">
+<link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ASCII Reef">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:title" content="ASCII Reef：用文本字符画出的屏幕保护程序">
+<meta property="og:description" content="一款免费的 macOS 与 Linux 屏幕保护程序，用文本字符画成，每一帧都在实时模拟。这个页面直接运行它。">
+<meta property="og:url" content="https://ascii-reef.github.io/zh/">
+<meta property="og:image" content="https://ascii-reef.github.io/img/card.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ASCII Reef：深色海水中，用彩色文本字符画出的小丑鱼、它的海葵和一只螃蟹">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ASCII Reef：用文本字符画出的屏幕保护程序">
+<meta name="twitter:description" content="一款免费的 macOS 与 Linux 屏幕保护程序，用文本字符画成，每一帧都在实时模拟。这个页面直接运行它。">
+<meta name="twitter:image" content="https://ascii-reef.github.io/img/card.jpg">
+<meta name="twitter:image:alt" content="ASCII Reef：深色海水中，用彩色文本字符画出的小丑鱼、它的海葵和一只螃蟹">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://ascii-reef.github.io/zh/#page",
+      "url": "https://ascii-reef.github.io/zh/",
+      "name": "ASCII Reef：用文本字符画出的 macOS 与 Linux 屏幕保护程序",
+      "inLanguage": "zh-Hans",
+      "isPartOf": { "@id": "https://ascii-reef.github.io/#site" },
+      "about": { "@id": "https://ascii-reef.github.io/zh/#app" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://ascii-reef.github.io/zh/#app",
+      "name": "ASCII Reef",
+      "description": "ASCII Reef 是一款免费、开源的 macOS 与 Linux 屏幕保护程序，全部用文本字符画成：小丑鱼、螃蟹和海月水母，每一帧都是实时模拟。",
+      "inLanguage": "zh-Hans",
+      "url": "https://ascii-reef.github.io/zh/",
+      "image": "https://ascii-reef.github.io/img/card.jpg",
+      "applicationCategory": "MultimediaApplication",
+      "applicationSubCategory": "屏幕保护程序",
+      "operatingSystem": "macOS 13 或更高版本，Linux",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "license": "https://opensource.org/license/mit",
+      "downloadUrl": "https://github.com/a0s/ascii-reef/releases/latest",
+      "sameAs": ["https://github.com/a0s/ascii-reef"],
+      "author": { "@type": "Person", "name": "a0s", "url": "https://github.com/a0s" }
+    }
+  ]
+}
+</script>
+<link rel="preload" href="../reef.wasm" as="fetch" type="application/wasm" crossorigin>
+<link rel="preload" href="../fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../site.css">
+<script type="module" src="../site.js"></script>
+</head>
+<body>
+
+<div class="bubbles" aria-hidden="true"></div>
+
+<header class="hero" id="top">
+  <canvas class="sea" id="sea" aria-hidden="true"></canvas>
+  <img class="still" src="../img/still.webp" alt="用文本字符画出的珊瑚礁：一条小丑鱼贴近屏幕，下方是一只举起双螯的螃蟹" hidden>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <nav class="bar veil">
+    <a class="mark" href="#top">ASCII&nbsp;Reef</a>
+    <div class="links">
+      <a class="coffee" href="https://buymeacoffee.com/_a0s" rel="noopener" aria-label="请我喝杯咖啡">
+        <span class="say" data-short="咖啡">请我喝杯咖啡</span>
+      </a>
+      <a class="nav" href="#alive">这是什么</a>
+      <a class="nav" href="#options">选项</a>
+      <a class="nav" href="#install">安装</a>
+      <a class="nav" href="https://github.com/a0s/ascii-reef" rel="noopener">GitHub<span aria-hidden="true">&nbsp;↗</span></a>
+      <div class="lang" role="group" aria-label="语言">
+        <a href="../" hreflang="en" lang="en" title="In English">EN</a>
+        <a href="../pl/" hreflang="pl" lang="pl" title="Po polsku">PL</a>
+        <a href="./" hreflang="zh-Hans" lang="zh-Hans" aria-current="page">中文</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="copy veil">
+    <p class="eyebrow">屏幕保护程序 · macOS · Linux · 终端</p>
+    <h1>ASCII Reef</h1>
+    <p class="lead">一条小丑鱼、一只螃蟹和一只海月水母，全用文本字符画成。<span class="live-only">这些文字背后游动的不是视频，而是屏幕保护程序本身，正在你的浏览器里运行。</span></p>
+    <div class="cta">
+      <a class="button" href="#install">安装</a>
+      <button class="button ghost live-only" id="watch" type="button">只看画面</button>
+    </div>
+  </div>
+
+  <div class="deck veil live-only">
+    <div class="segments" role="group" aria-label="场景" id="scenes">
+      <button type="button" data-scene="reef" aria-pressed="true">珊瑚礁</button>
+      <button type="button" data-scene="aquarium" aria-pressed="false">水族箱</button>
+      <button type="button" data-scene="forest" aria-pressed="false">海藻林</button>
+    </div>
+    <button class="chip" type="button" id="anew" title="同一个场景，重新布置">重新布置</button>
+    <button class="chip" type="button" id="pause" aria-pressed="false">暂停</button>
+    <button class="chip" type="button" id="sound" aria-pressed="false" title="随屏幕保护程序一起播放的环境音乐">声音关</button>
+    <output class="status" id="status" aria-label="状态栏">字符 ····   ·· fps</output>
+  </div>
+  <audio id="ambient" src="../ambient.m4a" loop preload="none"></audio>
+</header>
+
+<main>
+
+<section class="band" id="alive">
+  <p class="label" data-decode>01 / 实时模拟，不是回放</p>
+  <h2 class="statement reveal">里面没有任何视频。鱼、螃蟹和海葵都是逐帧模拟出来的，再画进由字符格组成的网格里，所以这条鱼<em>每次游动都不一样。</em></h2>
+
+  <div class="portrait reveal">
+    <figure class="glass">
+      <canvas data-tank="crab" aria-label="用文本字符画出的螃蟹特写，在沙地上走动"></canvas>
+      <figcaption>实时 · 螃蟹特写</figcaption>
+    </figure>
+    <div class="about">
+      <h3>螃蟹</h3>
+      <p>它待在原地翻拣沙子，横着跑到另一个地方，鱼靠得太近时就举起双螯。不止一只时，它们会互相绕开，把别的螃蟹已经占下的位置让出来。</p>
+    </div>
+  </div>
+
+  <div class="portrait flip reveal">
+    <figure class="glass">
+      <canvas data-tank="jellyfish" aria-label="用文本字符画出的海月水母特写，在开阔的水中游动"></canvas>
+      <figcaption>实时 · 海月水母特写</figcaption>
+    </figure>
+    <div class="about">
+      <h3>海月水母</h3>
+      <p>它的伞盖收缩，又弹回原状，触手和口腕在身后飘动。轻一些的水母在两次搏动之间悬停在水中，游得悠闲；重一些的下沉得更快，得更用力地搏动。</p>
+    </div>
+  </div>
+
+  <ul class="facts">
+    <li class="reveal">
+      <h3>三个场景</h3>
+      <p>珊瑚礁：小丑鱼住在自己的海葵里。水族箱归螃蟹独享：有海草、一只巨大的砗磲，还有一块可以攀爬的石头。海藻林里，水母在高高的藻茎之间漂浮。也可以随机挑一个。</p>
+    </li>
+    <li class="reveal">
+      <h3>贴到玻璃上</h3>
+      <p>有时鱼会一直游到屏幕跟前，盯着你看上几秒，再游回去。</p>
+    </li>
+    <li class="reveal">
+      <h3>每块屏幕各一个</h3>
+      <p>有多块显示器时，每一块都有自己的场景，有自己的鱼和螃蟹。</p>
+    </li>
+    <li class="reveal">
+      <h3>音乐也是算出来的</h3>
+      <p>环境音乐不是录音，里面也没有采样，而是由程序计算出来的：低沉的持续音上铺着缓慢的 D 小调和声，还有水声和几个玻璃般清脆的音符。全长 192 秒，无缝循环。
+        <button class="inline live-sound" type="button" id="listen" aria-pressed="false">听一听</button></p>
+    </li>
+    <li class="reveal">
+      <h3>很省资源</h3>
+      <p>在 M2 上算出一帧大约需要 2&nbsp;ms。它每秒画 30 帧，需要的话也可以 60 帧，退出后即停止运算。</p>
+    </li>
+    <li class="reveal">
+      <h3>一次编写，处处运行</h3>
+      <p>场景是纯 Swift 代码，在所有平台上都一样：在 Mac 上由 Metal 显示，在 Linux 上用 OpenGL，在终端里是彩色文本，在这里则是 WebAssembly。MIT 许可。</p>
+    </li>
+  </ul>
+</section>
+
+<section class="band live-only" id="options">
+  <p class="label" data-decode>02 / 选项</p>
+  <div class="split reveal">
+    <h2>任你调整</h2>
+    <p>屏幕保护程序的选项窗口会一边运行场景、一边列出选项，改了什么立刻就能看到。这里也一样，只是选项少一些。</p>
+  </div>
+
+  <div class="stage reveal">
+    <figure class="glass">
+      <canvas id="stage" aria-label="屏幕保护程序的一个场景，随旁边的选项变化"></canvas>
+    </figure>
+    <form class="panel" id="panel" autocomplete="off">
+      <div class="row">
+        <span class="name">场景</span>
+        <div class="segments small" role="group" aria-label="显示的场景" id="stage-scenes">
+          <button type="button" data-scene="reef" aria-pressed="true">珊瑚礁</button>
+          <button type="button" data-scene="aquarium" aria-pressed="false">水族箱</button>
+          <button type="button" data-scene="forest" aria-pressed="false">海藻林</button>
+        </div>
+      </div>
+      <label class="row">
+        <span class="name">字符大小</span>
+        <input type="range" id="char-size" min="40" max="200" step="5" value="100">
+        <output for="char-size">100%</output>
+      </label>
+
+      <fieldset data-group="fish">
+        <legend><label><input type="checkbox" data-flag="fish"> 鱼</label></legend>
+        <label class="row"><span class="name">数量</span>
+          <input type="range" data-option="fishCount" min="1" max="5" step="1"><output></output></label>
+        <label class="row"><span class="name">大小</span>
+          <input type="range" data-option="fishSize" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset data-group="crab">
+        <legend><label><input type="checkbox" data-flag="crab"> 螃蟹</label></legend>
+        <label class="row"><span class="name">数量</span>
+          <input type="range" data-option="crabCount" min="1" max="5" step="1"><output></output></label>
+        <label class="row"><span class="name">蟹腿</span>
+          <select data-option="outline"><option value="0">线条</option><option value="1">描边</option></select></label>
+        <p class="note" hidden>海藻林没有海底，所以没有螃蟹。</p>
+      </fieldset>
+
+      <fieldset data-group="jelly">
+        <legend><label><input type="checkbox" data-flag="jelly"> 水母</label></legend>
+        <label class="row"><span class="name">数量</span>
+          <input type="range" data-option="jellyCount" min="1" max="5" step="1"><output></output></label>
+        <label class="row"><span class="name">触手</span>
+          <input type="range" data-option="tentacles" data-percent min="-0.9" max="3" step="0.05"><output></output></label>
+        <label class="row"><span class="name">口腕</span>
+          <input type="range" data-option="arms" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
+        <label class="row"><span class="name">重量</span>
+          <input type="range" data-option="weight" data-percent min="-0.8" max="1" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>布景</legend>
+        <div class="checks" id="scenery"></div>
+      </fieldset>
+
+      <div class="row end">
+        <button class="chip" type="button" id="start-over">重新开始</button>
+      </div>
+    </form>
+  </div>
+  <p class="aside reveal">真正的选项窗口里还有更多：每种生物的大小、鱼游得多低、每个旋钮下的差异幅度（这样五只水母就不会是同一只的五个翻版）、帧率、音乐及其音量。</p>
+</section>
+
+<section class="band" id="install">
+  <p class="label" data-decode>03 / 安装与卸载</p>
+  <div class="split reveal">
+    <h2>在哪里运行</h2>
+    <p>选好你想在哪里用它。每个平台都有各自的安装方法和卸载方法。</p>
+  </div>
+
+  <div class="tabs reveal" role="tablist" aria-label="平台">
+    <button role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true">
+      <span class="os">macOS</span><span class="what">屏幕保护程序。macOS 13 或更高版本，Apple 芯片与 Intel 均可。</span>
+    </button>
+    <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">
+      <span class="os">Linux 桌面</span><span class="what">在每块显示器上全屏运行。在 GNOME 上会自动启动。</span>
+    </button>
+    <button role="tab" id="tab-omarchy" aria-controls="panel-omarchy" aria-selected="false" tabindex="-1">
+      <span class="os">Omarchy</span><span class="what">替换 Omarchy 自带的屏幕保护程序。</span>
+    </button>
+    <button role="tab" id="tab-terminal" aria-controls="panel-terminal" aria-selected="false" tabindex="-1">
+      <span class="os">终端</span><span class="what">24 位真彩色文本，可在 Linux、树莓派或 Mac 上运行。</span>
+    </button>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos" tabindex="0">
+    <div class="step">
+      <h3>安装</h3>
+      <div>
+        <p>使用 Homebrew：</p>
+        <div class="code"><pre><code>brew install --cask a0s/ascii-reef/ascii-reef</code></pre></div>
+        <p class="fine">以后用 <code>brew upgrade --cask ascii-reef</code> 升级到新版本。</p>
+        <details>
+          <summary>或者用磁盘映像安装</summary>
+          <p>下载 <a href="https://github.com/a0s/ascii-reef/releases/latest/download/AsciiReef.dmg">AsciiReef.dmg</a>
+            并打开。在弹出的窗口里双击 <b>AsciiReef</b>：macOS 会安装它，并打开屏幕保护程序设置，且已选中它。把它拖到旁边的
+            <b>Screen Savers</b> 文件夹上，则会为这台 Mac 的所有用户安装，需要输入密码。</p>
+          <p class="fine">屏幕保护程序和磁盘映像都使用 Developer ID 签名并经过 Apple 公证，macOS 打开时不会弹出警告。</p>
+        </details>
+        <details>
+          <summary>或者从源码构建</summary>
+          <p>需要 Xcode 命令行工具（<code>xcode-select --install</code>），不需要完整的 Xcode。</p>
+          <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef
+make install</code></pre></div>
+          <p class="fine">想在安装前先看看，<code>make run</code> 会在窗口中打开它。</p>
+        </details>
+      </div>
+    </div>
+    <div class="step">
+      <h3>启用</h3>
+      <div>
+        <ol>
+          <li>打开<b>系统设置 → 墙纸</b>，点按墙纸预览下方的<b>屏幕保护程序…</b>。</li>
+          <li>在屏幕保护程序的菜单中选择<b>自定</b>（<i>Custom</i>）。</li>
+          <li>将列表一直滚动到底部的<b>其他</b>部分。<b>ASCII Reef</b> 通常是那里的最后一个。点按它，然后点按<b>完成</b>。</li>
+        </ol>
+        <p class="fine">在 macOS 13 上是<b>系统设置 → 屏幕保护程序</b>，然后是列表底部的<b>其他</b>。想马上看到它：
+          <code>open -a ScreenSaverEngine</code>。<b>选项…</b>按钮会打开它的选项。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>卸载</h3>
+      <div>
+        <p>用 Homebrew 安装的：</p>
+        <div class="code"><pre><code>brew uninstall --cask ascii-reef</code></pre></div>
+        <p class="fine">加上 <code>--zap</code> 会同时删除保存的选项。</p>
+        <details>
+          <summary>用其他方式安装的</summary>
+          <p>删除 <code>~/Library/Screen Savers/AsciiReef.saver</code>；如果你当初把它拖到了磁盘映像里的文件夹上，则删除
+            <code>/Library/Screen Savers/AsciiReef.saver</code>。在源码目录中，<code>make uninstall</code> 会删除前者。</p>
+          <p>选项与屏幕保护程序分开存放。删除这个文件夹即可清除它们：</p>
+          <div class="code"><pre><code>~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/Library/Application Support/com.a0s.AsciiReef</code></pre></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" tabindex="0" hidden>
+    <div class="step">
+      <h3>安装</h3>
+      <div>
+        <p>一条命令，为当前用户安装，适用于 glibc 2.38 或更高版本的 x86-64 系统（Ubuntu 24.04、Debian 13、Fedora 39、Arch 等）：</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh</code></pre></div>
+        <p class="fine">它会下载最新版本，核对校验和，然后把屏幕保护程序、设置窗口和音乐放进 <code>~/.local</code>。缺少的依赖库（SDL2、Cairo、OpenGL ES、GTK 4、libmpv）会通过 apt、pacman 或 dnf 安装，届时会要求输入密码。以后再运行同一条命令即可升级。</p>
+        <details>
+          <summary>或者在其他机器上从源码构建</summary>
+          <p>需要 <a href="https://www.swift.org/install/">swift.org</a> 的 Swift 工具链（使用 6.4.3 构建和测试），以及 SDL2、Cairo、OpenGL ES、GTK 4 和 libmpv 的开发文件：Ubuntu 和 Debian 上是
+            <code>libsdl2-dev libcairo2-dev libgles-dev libgtk-4-dev libmpv-dev</code>，Arch 上是
+            <code>sdl2 cairo libglvnd gtk4 mpv</code>。</p>
+          <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef/linux
+make
+make install-gnome    # 非 GNOME 环境用 make install</code></pre></div>
+        </details>
+      </div>
+    </div>
+    <div class="step">
+      <h3>启用</h3>
+      <div>
+        <p><b>在 GNOME 上</b>无需任何设置。安装程序会添加一个用户服务：两分钟内没人碰电脑，它就在每块显示器上启动珊瑚礁；按任意键、点击或移动鼠标即可结束。设置窗口（菜单里的 <b>ASCII Reef</b>）中的 <b>Start after</b> 可以修改这个时间，<b>Show it now</b> 会立即启动它。</p>
+        <p class="fine">GNOME 仍会按自己的计时关闭屏幕（<b>设置 → 电源 → 息屏</b>）：把它设得比珊瑚礁晚，否则屏幕会先黑掉。如果会出现这种情况，设置窗口会提前提醒。</p>
+        <p><b>在其他环境中</b>，让你的空闲守护进程来启动它：</p>
+        <div class="code"><pre><code>ascii-reef --screensaver --wake-on-input</code></pre></div>
+        <p class="fine">按 Enter、Escape 或发送 <code>SIGTERM</code> 即可结束；加上 <code>--wake-on-input</code> 后，任意按键或鼠标操作也会结束它。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>卸载</h3>
+      <div>
+        <p>用那条命令安装的：</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall</code></pre></div>
+        <p class="fine">从源码构建的：在 <code>linux/</code> 中运行 <code>make uninstall</code>。两种方式都会保留 <code>~/.config/ascii-reef</code> 中的设置；删除该文件夹即可清除它们。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-omarchy" aria-labelledby="tab-omarchy" tabindex="0" hidden>
+    <div class="step">
+      <h3>安装</h3>
+      <div>
+        <p>与其他 Linux 桌面一样，也是这一条命令：</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh</code></pre></div>
+        <p class="fine">在改动任何东西之前先看一看：<code>ascii-reef --fullscreen --mute --screensaver</code>。按 Enter 或 Escape 关闭。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>启用</h3>
+      <div>
+        <p>Omarchy 由自己的空闲服务启动屏幕保护程序。这项集成会把该服务克隆成一个插件，改为启动 ASCII Reef，身份验证仍交给锁屏服务负责。你的空闲时间和锁屏时间保持不变。</p>
+        <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef
+linux/omarchy/build-plugin "$HOME/.local/bin/ascii-reef" random</code></pre></div>
+        <p>它会打印出插件的生成位置。接下来请看
+          <a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md">Omarchy 指南</a>（英文）：如何把插件放到位、启用它，并确认锁屏仍会要求输入密码。</p>
+        <p class="fine">适用于 Omarchy 4.6.0-1；生成器在修改前会先检查已安装的服务。更新 Omarchy 之前请先停用该插件。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>卸载</h3>
+      <div>
+        <p>停用插件后，Omarchy 会恢复自带的屏幕保护程序：</p>
+        <div class="code"><pre><code>omarchy plugin disable ascii-reef.idle</code></pre></div>
+        <p>然后卸载屏幕保护程序本身：</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall</code></pre></div>
+        <p class="fine">插件所在的文件夹是 <code>~/.config/omarchy/plugins/ascii-reef.idle</code>；
+          <a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md#revert">指南</a>里写了如何移除它。设置保留在 <code>~/.config/ascii-reef</code> 中。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-terminal" aria-labelledby="tab-terminal" tabindex="0" hidden>
+    <div class="step">
+      <h3>安装</h3>
+      <div>
+        <p>需要从源码构建，并使用 Swift 工具链：在 Linux 上用
+          <a href="https://www.swift.org/install/">swift.org</a> 提供的（使用 6.4.3 构建和测试），在 Mac 上用 Xcode 命令行工具。</p>
+        <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef/terminal
+make
+sudo make install</code></pre></div>
+        <p class="fine">这会把 <code>asciireef</code> 复制到 <code>/usr/local/bin</code>。程序自带 Swift 运行时，所以在没有安装 Swift 的机器上也能运行。它已在 x86-64 Linux 和树莓派 CM4 上运行过；
+          <a href="https://github.com/a0s/ascii-reef/blob/main/terminal/README.md">terminal/README.md</a> 介绍了如何为树莓派构建。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>启用</h3>
+      <div>
+        <div class="code"><pre><code>asciireef</code></pre></div>
+        <p>在支持 24 位真彩色的终端中运行，例如 alacritty、kitty、foot、WezTerm、Konsole 或 GNOME Terminal（加上 <code>--256</code> 则只用 256 色）。终端的字号就是字符的大小：字号越小，网格越细。</p>
+        <p class="keys"><kbd>←</kbd><kbd>→</kbd> 切换场景，<kbd>↑</kbd><kbd>↓</kbd> 重新布置，<kbd>q</kbd> 退出。</p>
+        <p class="fine">作为屏幕保护程序时，<code>asciireef --saver</code> 保留方向键用于切换场景，按其他任意键、点击或移动鼠标都会结束它，因此可以交给空闲监视程序来启动。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>卸载</h3>
+      <div>
+        <div class="code"><pre><code>sudo rm /usr/local/bin/asciireef</code></pre></div>
+        <p class="fine">设置保留在 <code>~/.config/ascii-reef</code> 中；删除该文件夹即可清除它们。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="questions">
+  <p class="label" data-decode>04 / 常见问题</p>
+  <div class="faq reveal">
+    <details>
+      <summary>怎么关掉音乐？</summary>
+      <p>在 Mac 上打开<b>选项…</b>，取消勾选 <b>Play ambient music</b>；<b>Volume</b> 就在它下面。在 Linux 上，设置窗口里有同样的复选框。终端版本没有音乐。</p>
+    </details>
+    <details>
+      <summary>它会占用多少资源？</summary>
+      <p>在一台 M2 上用三块显示器显示珊瑚礁，默认字符大小下，30 帧/秒时约占一个核心的 31%，60 帧/秒时约 64%。字符越小，开销越大，大致与字符格的数量成正比。树莓派 CM4 运行终端版本约占一个核心的一半。</p>
+    </details>
+    <details>
+      <summary>有 Windows 版本吗？</summary>
+      <p>没有，目前也没有这方面的计划。</p>
+    </details>
+    <details>
+      <summary>我能自己做一个场景吗？</summary>
+      <p>可以。一个场景就是 <code>common/Engine</code> 中的一个栖息地文件，再登记到场景列表里；之后它就会出现在所有平台上。<a href="https://github.com/a0s/ascii-reef/blob/main/docs/DEVELOPMENT.md">docs/DEVELOPMENT.md</a>（英文）介绍了一帧是怎样生成的，以及开发时如何查看场景。</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <pre class="wave" aria-hidden="true"></pre>
+  <div class="foot-row">
+    <p><a class="mark" href="#top">ASCII&nbsp;Reef</a></p>
+    <nav aria-label="其他链接">
+      <a href="https://github.com/a0s/ascii-reef">GitHub</a>
+      <a href="https://github.com/a0s/ascii-reef/releases/latest">最新版本</a>
+      <a href="https://github.com/a0s/ascii-reef/blob/main/CHANGELOG.md">更新日志</a>
+      <a href="https://buymeacoffee.com/_a0s" rel="noopener">请我喝杯咖啡</a>
+      <a href="https://www.reddit.com/r/ClaudeCode/comments/1yc1qs6/built_a_macos_screen_saver_in_ascii_with_claude/">它是怎么做出来的</a>
+    </nav>
+  </div>
+  <p class="fine">MIT 许可。用 Claude Code 构建。外观参考了 @ascii.lab 发布的 ASCII 水族箱短片；代码和音乐均从零写成。</p>
+</footer>
+
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ASCII Reef: wygaszacz ekranu z ASCII dla macOS i Linuksa</title>
+<title>ASCII Reef: wygaszacz ekranu w ASCII dla macOS i Linuksa</title>
 <meta name="description" content="ASCII Reef to darmowy wygaszacz ekranu o otwartym kodzie dla macOS i Linuksa, rysowany znakami tekstowymi: błazenek, krab i chełbie modre, symulowane na żywo. Zobacz go tutaj.">
 <meta name="author" content="a0s">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -12,11 +12,13 @@
 <link rel="canonical" href="https://ascii-reef.github.io/pl/">
 <link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/">
 <link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/">
 <link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ASCII Reef">
 <meta property="og:locale" content="pl_PL">
 <meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
 <meta property="og:title" content="ASCII Reef: wygaszacz ekranu rysowany znakami tekstowymi">
 <meta property="og:description" content="Darmowy wygaszacz ekranu dla macOS i Linuksa, rysowany znakami tekstowymi i symulowany w każdej klatce. Ta strona uruchamia go na żywo.">
 <meta property="og:url" content="https://ascii-reef.github.io/pl/">
@@ -24,12 +26,12 @@
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="ASCII Reef: błazenek, jego ukwiał i krab narysowane kolorowymi znakami tekstowymi na ciemnej wodzie">
+<meta property="og:image:alt" content="ASCII Reef: błazenek, jego ukwiał i krab narysowane kolorowymi znakami tekstowymi na tle ciemnej wody">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="ASCII Reef: wygaszacz ekranu rysowany znakami tekstowymi">
 <meta name="twitter:description" content="Darmowy wygaszacz ekranu dla macOS i Linuksa, rysowany znakami tekstowymi i symulowany w każdej klatce. Ta strona uruchamia go na żywo.">
 <meta name="twitter:image" content="https://ascii-reef.github.io/img/card.jpg">
-<meta name="twitter:image:alt" content="ASCII Reef: błazenek, jego ukwiał i krab narysowane kolorowymi znakami tekstowymi na ciemnej wodzie">
+<meta name="twitter:image:alt" content="ASCII Reef: błazenek, jego ukwiał i krab narysowane kolorowymi znakami tekstowymi na tle ciemnej wody">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -42,7 +44,7 @@
       "@type": "WebPage",
       "@id": "https://ascii-reef.github.io/pl/#page",
       "url": "https://ascii-reef.github.io/pl/",
-      "name": "ASCII Reef: wygaszacz ekranu z ASCII dla macOS i Linuksa",
+      "name": "ASCII Reef: wygaszacz ekranu w ASCII dla macOS i Linuksa",
       "inLanguage": "pl",
       "isPartOf": { "@id": "https://ascii-reef.github.io/#site" },
       "about": { "@id": "https://ascii-reef.github.io/pl/#app" }
@@ -96,6 +98,7 @@
       <div class="lang" role="group" aria-label="Język">
         <a href="../" hreflang="en" lang="en" title="In English">EN</a>
         <a href="./" hreflang="pl" lang="pl" aria-current="page">PL</a>
+        <a href="../zh/" hreflang="zh-Hans" lang="zh-Hans" title="简体中文">中文</a>
       </div>
     </div>
   </nav>
@@ -120,7 +123,7 @@
     <button class="chip" type="button" id="anew" title="Ta sama scena, ułożona od nowa">Nowy układ</button>
     <button class="chip" type="button" id="pause" aria-pressed="false">Pauza</button>
     <button class="chip" type="button" id="sound" aria-pressed="false" title="Ambientowa pętla, która gra razem z wygaszaczem">Dźwięk wył.</button>
-    <output class="status" id="status" aria-label="Wiersz stanu">znaki ····   ·· fps</output>
+    <output class="status" id="status" aria-label="Pasek stanu">znaki ····   ·· fps</output>
   </div>
   <audio id="ambient" src="../ambient.m4a" loop preload="none"></audio>
 </header>
@@ -130,7 +133,7 @@
 <section class="band" id="alive">
   <p class="label" data-decode>01 / symulowane, nie odtwarzane</p>
   <h2 class="statement reveal">W środku nie ma żadnego filmu. Ryba, krab i ukwiał są symulowane w każdej klatce
-    i rysowane w siatce komórek ze znakami, więc ryba <em>nigdy nie płynie dwa razy tak samo.</em></h2>
+    i rysowane na siatce znaków, więc ryba <em>nigdy nie płynie dwa razy tak samo.</em></h2>
 
   <div class="portrait reveal">
     <figure class="glass">
@@ -140,7 +143,7 @@
     <div class="about">
       <h3>Krab</h3>
       <p>Siedzi i grzebie w piasku, biegnie bokiem w inne miejsce i unosi szczypce, gdy ryba podpłynie za blisko.
-        Gdy jest ich kilka, omijają się nawzajem i ustępują miejsca, które zajął już inny.</p>
+        Gdy jest ich kilka, omijają się nawzajem i rezygnują z miejsca, które zajął już inny.</p>
     </div>
   </div>
 
@@ -151,7 +154,7 @@
     </figure>
     <div class="about">
       <h3>Chełbia modra</h3>
-      <p>Jej dzwon kurczy się i sprężyście wraca, a za nim ciągną się macki i ramiona gębowe. Lżejsza zawisa w wodzie
+      <p>Jej parasol kurczy się i sprężyście wraca, a za nim ciągną się macki i ramiona gębowe. Lżejsza zawisa w wodzie
         między skurczami i płynie spokojnie; cięższa szybciej opada i musi pracować mocniej.</p>
     </div>
   </div>
@@ -172,9 +175,9 @@
       <p>Przy kilku monitorach każdy dostaje własną scenę, z własną rybą i własnym krabem.</p>
     </li>
     <li class="reveal">
-      <h3>Muzyka też jest wyliczona</h3>
+      <h3>Muzyka też jest generowana</h3>
       <p>Ambientowa pętla nie jest nagraniem i nie ma w niej sampli. Oblicza ją program: powolne pady w d-moll nad
-        niskim burdonem, woda, kilka szklistych dźwięków. 192 sekundy, zapętlone bez szwu.
+        niskim burdonem, woda, kilka szklistych dźwięków. 192 sekundy, płynnie zapętlone.
         <button class="inline live-sound" type="button" id="listen" aria-pressed="false">Posłuchaj</button></p>
     </li>
     <li class="reveal">
@@ -184,8 +187,8 @@
     </li>
     <li class="reveal">
       <h3>Napisany raz</h3>
-      <p>Sceny to zwykły Swift, ten sam na każdej platformie: na Macu na ekran wyświetla je Metal, na Linuksie OpenGL,
-        w terminalu kolorowy tekst, a tutaj WebAssembly. Licencja MIT.</p>
+      <p>Sceny to zwykły Swift, ten sam na każdej platformie: na Macu wyświetla je Metal, na Linuksie OpenGL,
+        w terminalu trafiają jako kolorowy tekst, a tutaj działają dzięki WebAssembly. Licencja MIT.</p>
     </li>
   </ul>
 </section>
@@ -195,7 +198,7 @@
   <div class="split reveal">
     <h2>Do ułożenia po swojemu</h2>
     <p>Okno opcji wygaszacza pokazuje działającą scenę, a obok niej jej opcje, i każdą zmianę widać od razu.
-      To tutaj działa tak samo, z kilkoma z nich.</p>
+      Tutaj jest tak samo, tylko opcji jest mniej.</p>
   </div>
 
   <div class="stage reveal">
@@ -219,7 +222,7 @@
 
       <fieldset data-group="fish">
         <legend><label><input type="checkbox" data-flag="fish"> Ryby</label></legend>
-        <label class="row"><span class="name">Ile</span>
+        <label class="row"><span class="name">Liczba</span>
           <input type="range" data-option="fishCount" min="1" max="5" step="1"><output></output></label>
         <label class="row"><span class="name">Rozmiar</span>
           <input type="range" data-option="fishSize" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
@@ -227,7 +230,7 @@
 
       <fieldset data-group="crab">
         <legend><label><input type="checkbox" data-flag="crab"> Kraby</label></legend>
-        <label class="row"><span class="name">Ile</span>
+        <label class="row"><span class="name">Liczba</span>
           <input type="range" data-option="crabCount" min="1" max="5" step="1"><output></output></label>
         <label class="row"><span class="name">Nogi</span>
           <select data-option="outline"><option value="0">Kreski</option><option value="1">Z obrysem</option></select></label>
@@ -236,7 +239,7 @@
 
       <fieldset data-group="jelly">
         <legend><label><input type="checkbox" data-flag="jelly"> Meduzy</label></legend>
-        <label class="row"><span class="name">Ile</span>
+        <label class="row"><span class="name">Liczba</span>
           <input type="range" data-option="jellyCount" min="1" max="5" step="1"><output></output></label>
         <label class="row"><span class="name">Macki</span>
           <input type="range" data-option="tentacles" data-percent min="-0.9" max="3" step="0.05"><output></output></label>
@@ -264,7 +267,7 @@
   <p class="label" data-decode>03 / instalacja i usuwanie</p>
   <div class="split reveal">
     <h2>Gdzie działa</h2>
-    <p>Wybierz, gdzie go chcesz. Każde miejsce ma swój sposób instalacji i swój sposób usunięcia.</p>
+    <p>Wybierz, gdzie chcesz go mieć. Każde miejsce ma swój sposób instalacji i swój sposób usunięcia.</p>
   </div>
 
   <div class="tabs reveal" role="tablist" aria-label="Platforma">
@@ -275,7 +278,7 @@
       <span class="os">Linux</span><span class="what">Na pełnym ekranie na każdym monitorze. W GNOME uruchamia się sam.</span>
     </button>
     <button role="tab" id="tab-omarchy" aria-controls="panel-omarchy" aria-selected="false" tabindex="-1">
-      <span class="os">Omarchy</span><span class="what">Zamiast wygaszacza, który ma samo Omarchy.</span>
+      <span class="os">Omarchy</span><span class="what">Zamiast wbudowanego wygaszacza Omarchy.</span>
     </button>
     <button role="tab" id="tab-terminal" aria-controls="panel-terminal" aria-selected="false" tabindex="-1">
       <span class="os">Terminal</span><span class="what">24-bitowy kolorowy tekst na Linuksie, Raspberry Pi lub Macu.</span>
@@ -292,8 +295,8 @@
         <details>
           <summary>Albo z obrazu dysku</summary>
           <p>Pobierz <a href="https://github.com/a0s/ascii-reef/releases/latest/download/AsciiReef.dmg">AsciiReef.dmg</a>
-            i otwórz go. Kliknij dwukrotnie <b>AsciiReef</b> w oknie, które się pojawi: macOS go zainstaluje i otworzy
-            ustawienia wygaszacza ekranu z nim już wybranym. Przeciągnięcie go na stojący obok folder
+            i otwórz go. Kliknij dwukrotnie <b>AsciiReef</b> w oknie, które się pojawi: macOS go zainstaluje, otworzy ustawienia wygaszacza ekranu
+            i od razu go w nich zaznaczy. Przeciągnięcie go na leżący obok folder
             <b>Screen Savers</b> instaluje go dla wszystkich użytkowników tego Maca i wymaga hasła.</p>
           <p class="fine">Wygaszacz i obraz dysku są podpisane certyfikatem Developer ID i poświadczone notarialnie przez
             Apple, więc macOS otwiera je bez ostrzeżeń.</p>
@@ -332,7 +335,7 @@ make install</code></pre></div>
           <p>Usuń <code>~/Library/Screen Savers/AsciiReef.saver</code> albo
             <code>/Library/Screen Savers/AsciiReef.saver</code>, jeśli przeciągnięto go na folder w obrazie dysku.
             W sklonowanym repozytorium <code>make uninstall</code> usuwa pierwszy z nich.</p>
-          <p>Opcje są przechowywane osobno. Usuń ten folder, żeby je zapomnieć:</p>
+          <p>Opcje są przechowywane osobno. Usuń ten folder, żeby je wyczyścić:</p>
           <div class="code"><pre><code>~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/Library/Application Support/com.a0s.AsciiReef</code></pre></div>
         </details>
       </div>
@@ -348,11 +351,10 @@ make install</code></pre></div>
         <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh</code></pre></div>
         <p class="fine">Pobiera najnowsze wydanie, sprawdza jego sumę kontrolną i umieszcza wygaszacz, okno ustawień
           i muzykę w <code>~/.local</code>. Brakujące biblioteki (SDL2, Cairo, OpenGL ES, GTK 4, libmpv) instaluje przez
-          apt, pacman lub dnf, które zapytają o hasło. Nowszą wersję instaluje to samo polecenie uruchomione ponownie.</p>
+          apt, pacmana lub dnf, które zapytają o hasło. Nowszą wersję instaluje to samo polecenie uruchomione ponownie.</p>
         <details>
           <summary>Albo ze źródeł, na innych maszynach</summary>
-          <p>Potrzebny jest toolchain Swifta ze <a href="https://www.swift.org/install/">swift.org</a> (budowany
-            i testowany z 6.4.3) oraz pliki deweloperskie SDL2, Cairo, OpenGL ES, GTK 4 i libmpv:
+          <p>Potrzebny jest toolchain Swifta ze <a href="https://www.swift.org/install/">swift.org</a> (projekt jest budowany i testowany na wersji 6.4.3) oraz pliki deweloperskie SDL2, Cairo, OpenGL ES, GTK 4 i libmpv:
             <code>libsdl2-dev libcairo2-dev libgles-dev libgtk-4-dev libmpv-dev</code> w Ubuntu i Debianie,
             <code>sdl2 cairo libglvnd gtk4 mpv</code> w Archu.</p>
           <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
@@ -367,10 +369,9 @@ make install-gnome    # albo make install poza GNOME</code></pre></div>
       <div>
         <p><b>W GNOME</b> nie trzeba niczego włączać. Instalator dodaje usługę użytkownika, która uruchamia rafę na
           każdym monitorze, gdy przez dwie minuty nikt niczego nie dotknął; kończy ją dowolny klawisz, kliknięcie lub
-          ruch myszy. Okno ustawień, <b>ASCII Reef</b> w menu, zmienia ten czas w polu <b>Start after</b>, a przycisk
+          ruch myszy. W oknie ustawień (<b>ASCII Reef</b> w menu aplikacji) ten czas zmienia się w polu <b>Start after</b>, a przycisk
           <b>Show it now</b> uruchamia rafę od razu.</p>
-        <p class="fine">GNOME i tak wygasza ekran według własnego licznika (<b>Ustawienia → Zasilanie</b>, wygaszanie
-          ekranu): ustaw tam dłuższy czas niż dla rafy, bo inaczej ekran najpierw zgaśnie. Okno ustawień ostrzega,
+        <p class="fine">GNOME i tak wygasza ekran według własnego licznika (<b>Ustawienia → Zasilanie → Wygaszanie ekranu</b>): ustaw tam dłuższy czas niż dla rafy, bo inaczej ekran najpierw zgaśnie. Okno ustawień ostrzega,
           gdy tak by się stało.</p>
         <p><b>Gdzie indziej</b> niech uruchamia go twój demon bezczynności:</p>
         <div class="code"><pre><code>ascii-reef --screensaver --wake-on-input</code></pre></div>
@@ -384,7 +385,7 @@ make install-gnome    # albo make install poza GNOME</code></pre></div>
         <p>Zainstalowany jednym poleceniem:</p>
         <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall</code></pre></div>
         <p class="fine">Zbudowany ze źródeł: <code>make uninstall</code> w <code>linux/</code>. W obu przypadkach
-          ustawienia zostają w <code>~/.config/ascii-reef</code>; usuń ten folder, żeby je zapomnieć.</p>
+          ustawienia zostają w <code>~/.config/ascii-reef</code>; usuń ten folder, żeby je wyczyścić.</p>
       </div>
     </div>
   </div>
@@ -403,7 +404,7 @@ make install-gnome    # albo make install poza GNOME</code></pre></div>
       <h3>Włączenie</h3>
       <div>
         <p>Omarchy uruchamia swój wygaszacz z własnej usługi bezczynności. Integracja klonuje tę usługę jako wtyczkę,
-          która zamiast niego uruchamia ASCII Reef, a uwierzytelnianie zostawia usłudze blokady. Twoje czasy
+          która zamiast niego uruchamia ASCII Reef, a uwierzytelnianie zostawia usłudze blokady. Twoje ustawienia czasu
           bezczynności i blokady pozostają bez zmian.</p>
         <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
 cd ascii-reef
@@ -411,7 +412,7 @@ linux/omarchy/build-plugin "$HOME/.local/bin/ascii-reef" random</code></pre></di
         <p>Polecenie wypisze, gdzie wygenerowało wtyczkę.
           <a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md">Przewodnik po Omarchy</a>
           (po angielsku) prowadzi dalej: jak umieścić ją na miejscu, włączyć i sprawdzić, czy blokada nadal pyta o hasło.</p>
-        <p class="fine">Przygotowane dla Omarchy 4.6.0-1; generator sprawdza zainstalowaną usługę, zanim ją zmieni.
+        <p class="fine">Integracja jest przygotowana dla Omarchy 4.6.0-1; generator sprawdza zainstalowaną usługę, zanim ją zmieni.
           Przed aktualizacją Omarchy wyłącz wtyczkę.</p>
       </div>
     </div>
@@ -434,14 +435,14 @@ linux/omarchy/build-plugin "$HOME/.local/bin/ascii-reef" random</code></pre></di
       <h3>Instalacja</h3>
       <div>
         <p>Buduje się go ze źródeł toolchainem Swifta: na Linuksie tym ze
-          <a href="https://www.swift.org/install/">swift.org</a> (budowany i testowany z 6.4.3), na Macu z Xcode
+          <a href="https://www.swift.org/install/">swift.org</a> (projekt jest budowany i testowany na wersji 6.4.3), na Macu z Xcode
           Command Line Tools.</p>
         <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
 cd ascii-reef/terminal
 make
 sudo make install</code></pre></div>
-        <p class="fine">To kopiuje <code>asciireef</code> do <code>/usr/local/bin</code>. Program ma w sobie środowisko
-          uruchomieniowe Swifta, więc działa także tam, gdzie Swift nie jest zainstalowany. Działał na Linuksie x86-64
+        <p class="fine"><code>make install</code> kopiuje <code>asciireef</code> do <code>/usr/local/bin</code>. Program ma w sobie środowisko
+          uruchomieniowe Swifta, więc działa także tam, gdzie Swift nie jest zainstalowany. Był testowany na Linuksie x86-64
           i na Raspberry Pi CM4; <a href="https://github.com/a0s/ascii-reef/blob/main/terminal/README.md">terminal/README.md</a>
           opisuje kompilację na Raspberry Pi.</p>
       </div>
@@ -463,7 +464,7 @@ sudo make install</code></pre></div>
       <h3>Usunięcie</h3>
       <div>
         <div class="code"><pre><code>sudo rm /usr/local/bin/asciireef</code></pre></div>
-        <p class="fine">Ustawienia zostają w <code>~/.config/ascii-reef</code>; usuń ten folder, żeby je zapomnieć.</p>
+        <p class="fine">Ustawienia zostają w <code>~/.config/ascii-reef</code>; usuń ten folder, żeby je wyczyścić.</p>
       </div>
     </div>
   </div>
@@ -475,7 +476,7 @@ sudo make install</code></pre></div>
     <details>
       <summary>Jak wyłączyć muzykę?</summary>
       <p>Na Macu otwórz <b>Opcje…</b> i odznacz <b>Play ambient music</b>; <b>Volume</b> jest tuż pod spodem.
-        Na Linuksie okno ustawień ma to samo pole. Wersja terminalowa nie ma muzyki.</p>
+        Na Linuksie okno ustawień ma tę samą opcję. Wersja terminalowa nie ma muzyki.</p>
     </details>
     <details>
       <summary>Ile mocy komputera zabiera?</summary>
@@ -510,7 +511,7 @@ sudo make install</code></pre></div>
       <a href="https://www.reddit.com/r/ClaudeCode/comments/1yc1qs6/built_a_macos_screen_saver_in_ascii_with_claude/">Jak powstał</a>
     </nav>
   </div>
-  <p class="fine">Licencja MIT. Zbudowany z Claude Code. Wygląd nawiązuje do klipów z akwarium ASCII publikowanych
+  <p class="fine">Licencja MIT. Zbudowany przy pomocy Claude Code. Wygląd nawiązuje do klipów z akwarium ASCII publikowanych
     przez @ascii.lab; kod i muzyka są napisane od zera.</p>
 </footer>
 
