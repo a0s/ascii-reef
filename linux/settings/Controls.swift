@@ -61,8 +61,8 @@ final class Controls {
     private let rateMenu = dropDown(Preferences.rates.map { "\($0) fps" })
     private let sceneMenu = dropDown(SceneChoice.allCases.map(\.title))
     /// how long nothing is touched before the idle service starts it
-    private static let waits = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60]
-    private let waitMenu = dropDown(Controls.waits.map { "\($0) min" })
+    private static let waits = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 0]
+    private let waitMenu = dropDown(Controls.waits.map { $0 == 0 ? "Never" : "\($0) min" })
     /// GNOME's own screen blank, in seconds (0: never), where GNOME is
     private let gnomeBlank = Controls.gnomeIdleDelay()
     private let blankNote = label("", small: true, dim: true)
@@ -108,7 +108,8 @@ final class Controls {
         tip(rateMenu, "How many times a second the picture is drawn. At 60 everything moves more smoothly, for twice the work.")
         tip(sceneMenu, "What the screen saver shows: the reef with the anemone, the aquarium, "
             + "the kelp forest with its jellyfish, or one of the three picked each time it starts.")
-        tip(waitMenu, "How long nothing is touched before the screen saver starts (the ascii-reef-idle service, make install-gnome).")
+        tip(waitMenu, "How long nothing is touched before the screen saver starts (the ascii-reef-idle service, make install-gnome). "
+            + "Never: it does not start by itself.")
         tip(legsMenu, "How the crab's legs are drawn: with an outline and a filling, like its claws, or as strokes that run along them.")
         tip(charSize.row, "The size of the characters. Smaller characters draw the scene on a finer grid, "
             + "with more columns and rows, and take more work; larger ones a coarser grid.")
@@ -228,7 +229,8 @@ final class Controls {
         charSize.value = prefs.charSize
         select(rateMenu, Preferences.rates.firstIndex(of: prefs.fps) ?? 0)
         select(sceneMenu, SceneChoice.allCases.firstIndex(of: prefs.scene) ?? 3)
-        select(waitMenu, Controls.waits.firstIndex { $0 >= prefs.idleMinutes } ?? Controls.waits.count - 1)
+        select(waitMenu, prefs.idleMinutes == 0 ? Controls.waits.count - 1
+               : Controls.waits.firstIndex { $0 >= prefs.idleMinutes } ?? Controls.waits.count - 2)
         noteBlank()
         if prefs.scene != .random {
             gtk_toggle_button_set_active(cast(tabs[prefs.scene.kind.flatMap(SceneKind.shown.firstIndex) ?? 0]), 1)
@@ -349,7 +351,9 @@ final class Controls {
     private func noteBlank() {
         guard let seconds = gnomeBlank else { return }
         let text: String
-        if seconds == 0 {
+        if prefs.idleMinutes == 0 {
+            text = "The reef does not start by itself; \"Show it now\" starts it."
+        } else if seconds == 0 {
             text = "GNOME never blanks the screen (Settings › Power › Screen Blank): the reef stays until you come back."
         } else if seconds <= prefs.idleMinutes * 60 {
             text = "GNOME blanks the screen after \(Controls.duration(seconds)) (Settings › Power › Screen Blank), "

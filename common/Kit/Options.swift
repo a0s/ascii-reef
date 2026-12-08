@@ -227,7 +227,7 @@ struct Preferences: Equatable {
     /// characters make a finer grid, with more columns and rows.
     var charSize: Float = 1
     var fps = 30
-    /// Linux: how long nothing is touched before the idle service starts the saver;
+    /// Linux: how long nothing is touched before the idle service starts the saver, 0 never;
     /// macOS has its own setting for it in System Settings
     var idleMinutes = 2
     /// each scene's own options, from `SceneKind.defaults`
@@ -253,8 +253,8 @@ struct Preferences: Equatable {
         Field(key: "fps", doc: "Frames a second: 30 or 60.", kind: .wholes(rates), get: { .whole($0.fps) }) { p, v in
             if let d = v.double, rates.contains(Int(d)) { p.fps = Int(d) }
         },
-        .whole("idleMinutes", "Linux: minutes with nothing touched before the screen saver starts (macOS sets this in System Settings).",
-               1...60, \.idleMinutes),
+        .whole("idleMinutes", "Linux: minutes with nothing touched before the screen saver starts, 0 never (macOS sets this in System Settings).",
+               0...60, \.idleMinutes),
     ]
 
     func options(for kind: SceneKind) -> SceneOptions { perScene[kind] ?? kind.defaults }

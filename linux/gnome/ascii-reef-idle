@@ -7,7 +7,7 @@
 #
 #   ascii-reef-idle [SECONDS]   start after this many idle seconds; without it, after
 #                               ASCII_REEF_IDLE seconds, or the minutes the settings
-#                               window sets (idleMinutes in settings.toml), or 2 minutes
+#                               window sets (idleMinutes in settings.toml; 0 never), or 2 minutes
 set -u
 
 settings=${XDG_CONFIG_HOME:-$HOME/.config}/ascii-reef/settings.toml
@@ -51,6 +51,7 @@ while sleep 5; do
     idle=$(idle_ms)
     [ -n "$idle" ] || continue
     after=$(wait_for "${1:-}") || exit 2
+    [ "$after" -gt 0 ] || continue
     if [ "$idle" -ge $((after * 1000)) ] && ! locked && ! inhibited; then
         "$saver" --screensaver --wake-on-input &
         shown=$!

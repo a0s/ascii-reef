@@ -61,4 +61,8 @@ printf 'idleMinutes = 1\n' > "$tmp/config/ascii-reef/settings.toml"
 check 1000 false false no "someone came back: nothing starts"
 sleep 6 # the round after a saver ends comes up to 12 s later
 check 70000 false false yes "the settings changed to 1 minute: it holds at once"
+check 1000 false false no "someone came back: nothing starts"
+sleep 6
+printf 'idleMinutes = 0\n' > "$tmp/config/ascii-reef/settings.toml"
+check 3600000 false false no "Never in the settings: nothing starts, an hour idle or not"
 exit $failures
