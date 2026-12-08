@@ -1,0 +1,14 @@
+{
+  "name": "ASCII Reef",
+  "short_name": "ASCII Reef",
+  "description": "A screen saver for macOS and Linux, drawn in text characters.",
+  "start_url": "./",
+  "display": "browser",
+  "background_color": "#04101b",
+  "theme_color": "#04101b",
+  "icons": [
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "img/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "img/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+  ]
+}

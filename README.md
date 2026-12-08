@@ -16,6 +16,9 @@ In the aquarium the crab has a small sea-water tank to itself: sea grass, a
 giant clam, a stone to climb on, air bubbling up. In the kelp forest jellyfish
 drift in open water between tall, taut stems of kelp.
 
+**[See it running in your browser](https://ascii-reef.github.io/)**: the
+same scenes, live, on the project's site.
+
 It comes ready to install, with a slow underwater ambient loop playing along.
 On macOS:
 
@@ -419,6 +422,8 @@ the seed or the chords in the source to get a different piece.
 - [docs/PLATFORMS.md](docs/PLATFORMS.md): which folder owns what, what to touch
   on every platform when a creature, a scene or an option is added, and what to
   run before a pull request.
+- [web/README.md](web/README.md): the site, where the scenes run in a browser
+  as WebAssembly.
 - [CHANGELOG.md](CHANGELOG.md): what each version brought.
 
 The character size option and the terminal version came in as pull requests
