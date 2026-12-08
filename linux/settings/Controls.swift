@@ -63,6 +63,8 @@ final class Controls {
     /// how long nothing is touched before the idle service starts it
     private static let waits = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 0]
     private let waitMenu = dropDown(Controls.waits.map { $0 == 0 ? "Never" : "\($0) min" })
+    /// what starts the saver when nothing is touched: "Start after" is shown only where it is ours
+    private let idleHost = IdleHost.detect()
     /// GNOME's own screen blank, in seconds (0: never), where GNOME is
     private let gnomeBlank = Controls.gnomeIdleDelay()
     private let blankNote = label("", small: true, dim: true)
@@ -179,11 +181,21 @@ final class Controls {
         }
         let show = button("Show it now") { [unowned self] in self.showSaver() }
         tip(show, "Starts the screen saver on every display; any key or the mouse ends it.")
-        column += [musicBox, volume.row, hudBox, charSize.row, row("Frame rate", rateMenu), row("Screen saver", sceneMenu),
-                   row("Start after", waitMenu)]
-        if gnomeBlank != nil {
-            gtk_label_set_wrap(cast(blankNote), 1)
-            column.append(blankNote)
+        column += [musicBox, volume.row, hudBox, charSize.row, row("Frame rate", rateMenu), row("Screen saver", sceneMenu)]
+        switch idleHost {
+        case .gnome:
+            column.append(row("Start after", waitMenu))
+            if gnomeBlank != nil {
+                gtk_label_set_wrap(cast(blankNote), 1)
+                column.append(blankNote)
+            }
+        case let .omarchy(screensaver, lock, config):
+            column.append(linkLabel("Omarchy starts the reef after \(Controls.duration(screensaver)) of idle and locks the screen "
+                                    + "at \(Controls.duration(lock)): <a href=\"omarchy\">change it in Omarchy</a>") {
+                Controls.run("omarchy-launch-editor", [config])
+            })
+        case .other:
+            break
         }
         column += [box(false, spacing: 0, [show, spacer()]), separator(), row("Shown here", tabRow), card, buttons]
         view = box(true, spacing: 10, column)
@@ -366,7 +378,15 @@ final class Controls {
     }
 
     private static func duration(_ seconds: Int) -> String {
-        seconds % 60 == 0 ? "\(seconds / 60) min" : "\(seconds) s"
+        seconds % 60 == 0 ? "\(seconds / 60) min" : seconds > 60 && seconds % 30 == 0 ? "\(Double(seconds) / 60) min" : "\(seconds) s"
+    }
+
+    /// a program found on PATH, left to run on its own
+    private static func run(_ program: String, _ arguments: [String]) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        p.arguments = [program] + arguments
+        do { try p.run() } catch { fputs("ascii-reef-settings: cannot run \(program): \(error)\n", stderr) }
     }
 
     /// The screen saver itself, from next to this program; the window's music waits while it plays its own.

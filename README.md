@@ -267,9 +267,12 @@ For the saver as a whole:
 - **Screen saver.** The scene the screen saver shows: **Reef**, **Aquarium**,
   **Kelp forest** or **Random**, one of the three picked each time the screen
   saver starts and for each display on its own. The default is Random.
-- **Start after.** Linux only: how long nobody touches anything before the
+- **Start after.** GNOME only: how long nobody touches anything before the
   screen saver starts, from 1 to 60 minutes, or **Never** to keep it from
   starting by itself. The default is 2. On the Mac System Settings sets this.
+  On Omarchy, Omarchy's own idle times do, and the window shows them with a
+  link that opens them; elsewhere the desktop's idle daemon does, and the row
+  is not shown.
 
 For each scene on its own:
 

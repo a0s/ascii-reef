@@ -22,9 +22,11 @@ while let a = args.popFirst() {
     switch a {
     case "--settings": if let p = args.popFirst() { path = p }
     case "--mute": mute = true
+    case "--idle-host": print(IdleHost.detect().description); exit(0)
     case "-h", "--help":
-        print("ascii-reef-settings [--settings FILE] [--mute]\n\nThe settings window. The file is \(SettingsFile.defaultPath()) unless given.\n"
-              + "While it is open it plays the ambient music, as set in it; --mute keeps it quiet.")
+        print("ascii-reef-settings [--settings FILE] [--mute] [--idle-host]\n\nThe settings window. The file is \(SettingsFile.defaultPath()) unless given.\n"
+              + "While it is open it plays the ambient music, as set in it; --mute keeps it quiet.\n"
+              + "--idle-host prints what starts the screen saver here (gnome, omarchy or other) and exits.")
         exit(0)
     default:
         fputs("ascii-reef-settings: unknown option \(a)\n", stderr)

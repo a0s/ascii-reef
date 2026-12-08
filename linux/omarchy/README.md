@@ -88,6 +88,7 @@ omarchy-shell shell rescanPlugins
 
 ## Behavior and limits
 
+- With the clone enabled, the settings window shows these idle and lock times in place of "Start after", with a link that opens `shell.json` in Omarchy's editor.
 - The clone honors the original idle and lock times, application inhibitors and Stay Awake setting. It stops the screensaver when the session locks or the idle cycle is cancelled by an inhibitor or configuration change.
 - Enter and Escape close the screensaver. Mouse input does not close it, and mouse activity does not cancel the pending lock deadline. The other options come from `~/.config/ascii-reef/settings.toml`, which the settings window writes.
 - Manual `omarchy launch screensaver force` still launches the native saver. The Omarchy screensaver toggle remains in effect. If the executable cannot start, the idle service continues to the lock deadline and reports the launch error in the shell log.

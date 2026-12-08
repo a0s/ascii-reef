@@ -54,6 +54,22 @@ func onClose(_ window: Widget, _ action: @escaping () -> Void) {
                           Unmanaged.passUnretained(h).toOpaque(), nil, GConnectFlags(rawValue: 0))
 }
 
+/// a wrapped line whose `<a href="…">` part runs `action` instead of opening the address
+func linkLabel(_ markup: String, _ action: @escaping () -> Void) -> Widget {
+    let l = label("", small: true, dim: true)
+    gtk_label_set_markup(cast(l), markup)
+    gtk_label_set_wrap(cast(l), 1)
+    let h = Handler(action)
+    handlers.append(h)
+    let f: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>?, UnsafeMutableRawPointer?) -> gboolean = { _, _, d in
+        Unmanaged<Handler>.fromOpaque(d!).takeUnretainedValue().call()
+        return 1
+    }
+    g_signal_connect_data(l, "activate-link", unsafeBitCast(f, to: GCallback.self),
+                          Unmanaged.passUnretained(h).toOpaque(), nil, GConnectFlags(rawValue: 0))
+    return l
+}
+
 func label(_ text: String, small: Bool = false, dim: Bool = false) -> Widget {
     let l = gtk_label_new(text)!
     gtk_label_set_xalign(cast(l), 0)

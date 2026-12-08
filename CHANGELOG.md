@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1
+
+- Linux: the settings window shows **Start after** only on GNOME, where the
+  reef's own idle service reads it. On Omarchy it shows when Omarchy starts
+  the reef and locks the screen instead, with a link that opens those times
+  in Omarchy's settings; on other desktops, where an idle daemon of their own
+  starts it, the row is left out.
+
 ## 1.6.0
 
 - Linux. The screen saver runs on a Linux desktop: full screen on every
