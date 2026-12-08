@@ -285,6 +285,7 @@ function options(stage, clock, settle) {
         scenery.replaceChildren(...sceneryOf[stage.kind].map((name) => {
             const label = document.createElement('label'), box = document.createElement('input');
             box.type = 'checkbox';
+            box.dataset.scenery = name;
             box.checked = !stage.hidden.has(name);
             box.addEventListener('change', () => { stage.hide(name, !box.checked); if (clock.paused) settle(stage); });
             label.append(box, ` ${words[name]}`);
