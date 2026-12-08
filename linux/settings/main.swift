@@ -48,7 +48,7 @@ var window: Widget?
 var controls: Controls?
 var preview: Preview?
 
-let app = gtk_application_new("com.a0s.AsciiReef.Settings", G_APPLICATION_DEFAULT_FLAGS)!
+let app = gtk_application_new("com.a0s.AsciiReef.Settings", GApplicationFlags(rawValue: 0))!  // G_APPLICATION_DEFAULT_FLAGS is GLib 2.74+
 on(app, "activate") {
     if let w = window { gtk_window_present(cast(w)); return }
     let w = gtk_application_window_new(app)!

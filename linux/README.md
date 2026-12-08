@@ -48,7 +48,8 @@ make uninstall
 GNOME has no place for a screen saver of someone else's. `install-gnome` adds a
 user service, `ascii-reef-idle`, which asks GNOME how long the session has been
 idle and, after the time set as "Start after" in the settings window (two
-minutes unless set; `ascii-reef-idle SECONDS` for another), starts the reef on every display; any key, a click or the mouse ends it. It
+minutes unless set, Never to keep it from starting; `ascii-reef-idle SECONDS`
+for another), starts the reef on every display; any key, a click or the mouse ends it. It
 waits while the screen is locked or something keeps it awake, a video playing
 for one. GNOME still blanks and locks the screen on its own timer (Settings ›
 Power and Privacy › Screen Lock): set that later than the reef to see it longer.
