@@ -2,6 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+// a Polish browser, or a reader who chose Polish here before, goes to the Polish page; a choice of English stays
+(function () {
+  var chosen; try { chosen = localStorage.getItem('lang'); } catch (e) {}
+  var wanted = chosen || (navigator.languages || [navigator.language || '']).map(function (l) { return l.slice(0, 2).toLowerCase(); })
+    .filter(function (l) { return l === 'en' || l === 'pl'; })[0];
+  if (wanted === 'pl') location.replace('pl/' + location.search + location.hash);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ASCII Reef: an ASCII screen saver for macOS and Linux</title>
 <meta name="description" content="ASCII Reef is a free, open-source screen saver for macOS and Linux drawn in text characters: a clownfish, a crab and moon jellyfish, simulated live. Watch it here.">
@@ -10,9 +19,13 @@
 <meta name="theme-color" content="#04101b">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://ascii-reef.github.io/">
+<link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/">
+<link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/">
+<link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ASCII Reef">
 <meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pl_PL">
 <meta property="og:title" content="ASCII Reef: a screen saver drawn in text characters">
 <meta property="og:description" content="A free screen saver for macOS and Linux, drawn in text characters and simulated on every frame. This page runs it live.">
 <meta property="og:url" content="https://ascii-reef.github.io/">
@@ -80,12 +93,16 @@
     <a class="mark" href="#top">ASCII&nbsp;Reef</a>
     <div class="links">
       <a class="coffee" href="https://buymeacoffee.com/_a0s" rel="noopener" aria-label="Buy me a coffee">
-        <span class="say">Buy me a coffee</span>
+        <span class="say" data-short="Coffee">Buy me a coffee</span>
       </a>
       <a class="nav" href="#alive">What it is</a>
       <a class="nav" href="#options">Options</a>
       <a class="nav" href="#install">Install</a>
       <a class="nav" href="https://github.com/a0s/ascii-reef" rel="noopener">GitHub<span aria-hidden="true">&nbsp;↗</span></a>
+      <div class="lang" role="group" aria-label="Language">
+        <a href="./" hreflang="en" lang="en" aria-current="page">EN</a>
+        <a href="pl/" hreflang="pl" lang="pl" title="Po polsku">PL</a>
+      </div>
     </div>
   </nav>
 

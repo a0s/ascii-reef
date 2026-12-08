@@ -19,6 +19,31 @@
   font-weight: 400 700;
   font-display: swap;
 }
+/* Polish and other Latin letters with diacritics, fetched only on a page that has them */
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('fonts/instrument-serif-ext.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('fonts/instrument-serif-italic-ext.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('fonts/jetbrains-mono-ext.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
 :root {
   --surface: #04121f;
@@ -126,6 +151,10 @@ kbd { padding: 0.1em 0.5em; margin-right: 0.25em; border: 1px solid var(--line-s
 .links { display: flex; align-items: center; gap: clamp(16px, 2.6vw, 34px); }
 .links .nav { color: var(--dim); text-decoration: none; padding: 6px 0; transition: color 0.2s; }
 .links .nav:hover { color: var(--ink); }
+.lang { display: flex; gap: 2px; margin-left: -6px; }
+.lang a { padding: 6px 5px; color: var(--faint); text-decoration: none; letter-spacing: 0.08em; transition: color 0.2s; }
+.lang a:hover { color: var(--ink); }
+.lang a[aria-current] { color: var(--ink); cursor: default; }
 
 /* a yellow fish: the body is the button, its forked tail on the left, an eye at the right end */
 .coffee {
@@ -591,7 +620,7 @@ details[open] > :not(summary) { animation: surface 0.4s var(--ease); }
 @media (max-width: 760px) {
   body { font-size: 16px; }
   .links .nav:nth-child(-n + 3) { display: none; }
-  .coffee .say::before { content: 'Coffee'; }
+  .coffee .say::before { content: attr(data-short); }
   .coffee .say { font-size: 0; }
   .coffee .say::before { font-size: 12.5px; }
   .copy { top: 84px; transform: none; }

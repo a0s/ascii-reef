@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Reef: wygaszacz ekranu z ASCII dla macOS i Linuksa</title>
+<meta name="description" content="ASCII Reef to darmowy wygaszacz ekranu o otwartym kodzie dla macOS i Linuksa, rysowany znakami tekstowymi: błazenek, krab i chełbie modre, symulowane na żywo. Zobacz go tutaj.">
+<meta name="author" content="a0s">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#04101b">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://ascii-reef.github.io/pl/">
+<link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/">
+<link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/">
+<link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ASCII Reef">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="ASCII Reef: wygaszacz ekranu rysowany znakami tekstowymi">
+<meta property="og:description" content="Darmowy wygaszacz ekranu dla macOS i Linuksa, rysowany znakami tekstowymi i symulowany w każdej klatce. Ta strona uruchamia go na żywo.">
+<meta property="og:url" content="https://ascii-reef.github.io/pl/">
+<meta property="og:image" content="https://ascii-reef.github.io/img/card.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ASCII Reef: błazenek, jego ukwiał i krab narysowane kolorowymi znakami tekstowymi na ciemnej wodzie">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ASCII Reef: wygaszacz ekranu rysowany znakami tekstowymi">
+<meta name="twitter:description" content="Darmowy wygaszacz ekranu dla macOS i Linuksa, rysowany znakami tekstowymi i symulowany w każdej klatce. Ta strona uruchamia go na żywo.">
+<meta name="twitter:image" content="https://ascii-reef.github.io/img/card.jpg">
+<meta name="twitter:image:alt" content="ASCII Reef: błazenek, jego ukwiał i krab narysowane kolorowymi znakami tekstowymi na ciemnej wodzie">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://ascii-reef.github.io/pl/#page",
+      "url": "https://ascii-reef.github.io/pl/",
+      "name": "ASCII Reef: wygaszacz ekranu z ASCII dla macOS i Linuksa",
+      "inLanguage": "pl",
+      "isPartOf": { "@id": "https://ascii-reef.github.io/#site" },
+      "about": { "@id": "https://ascii-reef.github.io/pl/#app" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://ascii-reef.github.io/pl/#app",
+      "name": "ASCII Reef",
+      "description": "ASCII Reef to darmowy wygaszacz ekranu o otwartym kodzie dla macOS i Linuksa, rysowany znakami tekstowymi: błazenek, krab i chełbie modre, symulowane na żywo.",
+      "inLanguage": "pl",
+      "url": "https://ascii-reef.github.io/pl/",
+      "image": "https://ascii-reef.github.io/img/card.jpg",
+      "applicationCategory": "MultimediaApplication",
+      "applicationSubCategory": "Wygaszacz ekranu",
+      "operatingSystem": "macOS 13 lub nowszy, Linux",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "license": "https://opensource.org/license/mit",
+      "downloadUrl": "https://github.com/a0s/ascii-reef/releases/latest",
+      "sameAs": ["https://github.com/a0s/ascii-reef"],
+      "author": { "@type": "Person", "name": "a0s", "url": "https://github.com/a0s" }
+    }
+  ]
+}
+</script>
+<link rel="preload" href="../reef.wasm" as="fetch" type="application/wasm" crossorigin>
+<link rel="preload" href="../fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../site.css">
+<script type="module" src="../site.js"></script>
+</head>
+<body>
+
+<div class="bubbles" aria-hidden="true"></div>
+
+<header class="hero" id="top">
+  <canvas class="sea" id="sea" aria-hidden="true"></canvas>
+  <img class="still" src="../img/still.webp" alt="Rafa narysowana znakami tekstowymi: błazenek tuż przy ekranie nad krabem z uniesionymi szczypcami" hidden>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <nav class="bar veil">
+    <a class="mark" href="#top">ASCII&nbsp;Reef</a>
+    <div class="links">
+      <a class="coffee" href="https://buymeacoffee.com/_a0s" rel="noopener" aria-label="Postaw mi kawę">
+        <span class="say" data-short="Kawa">Postaw mi kawę</span>
+      </a>
+      <a class="nav" href="#alive">Co to jest</a>
+      <a class="nav" href="#options">Opcje</a>
+      <a class="nav" href="#install">Instalacja</a>
+      <a class="nav" href="https://github.com/a0s/ascii-reef" rel="noopener">GitHub<span aria-hidden="true">&nbsp;↗</span></a>
+      <div class="lang" role="group" aria-label="Język">
+        <a href="../" hreflang="en" lang="en" title="In English">EN</a>
+        <a href="./" hreflang="pl" lang="pl" aria-current="page">PL</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="copy veil">
+    <p class="eyebrow">Wygaszacz ekranu · macOS · Linux · terminal</p>
+    <h1>ASCII Reef</h1>
+    <p class="lead">Błazenek, krab i chełbia modra, narysowane znakami tekstowymi.
+      <span class="live-only">To, co porusza się za tymi słowami, nie jest filmem: to sam wygaszacz, działający w twojej przeglądarce.</span></p>
+    <div class="cta">
+      <a class="button" href="#install">Zainstaluj</a>
+      <button class="button ghost live-only" id="watch" type="button">Po prostu patrz</button>
+    </div>
+  </div>
+
+  <div class="deck veil live-only">
+    <div class="segments" role="group" aria-label="Scena" id="scenes">
+      <button type="button" data-scene="reef" aria-pressed="true">Rafa</button>
+      <button type="button" data-scene="aquarium" aria-pressed="false">Akwarium</button>
+      <button type="button" data-scene="forest" aria-pressed="false">Las kelpowy</button>
+    </div>
+    <button class="chip" type="button" id="anew" title="Ta sama scena, ułożona od nowa">Nowy układ</button>
+    <button class="chip" type="button" id="pause" aria-pressed="false">Pauza</button>
+    <button class="chip" type="button" id="sound" aria-pressed="false" title="Ambientowa pętla, która gra razem z wygaszaczem">Dźwięk wył.</button>
+    <output class="status" id="status" aria-label="Wiersz stanu">znaki ····   ·· fps</output>
+  </div>
+  <audio id="ambient" src="../ambient.m4a" loop preload="none"></audio>
+</header>
+
+<main>
+
+<section class="band" id="alive">
+  <p class="label" data-decode>01 / symulowane, nie odtwarzane</p>
+  <h2 class="statement reveal">W środku nie ma żadnego filmu. Ryba, krab i ukwiał są symulowane w każdej klatce
+    i rysowane w siatce komórek ze znakami, więc ryba <em>nigdy nie płynie dwa razy tak samo.</em></h2>
+
+  <div class="portrait reveal">
+    <figure class="glass">
+      <canvas data-tank="crab" aria-label="Krab narysowany znakami tekstowymi, z bliska, chodzący po piasku"></canvas>
+      <figcaption>na żywo · krab z bliska</figcaption>
+    </figure>
+    <div class="about">
+      <h3>Krab</h3>
+      <p>Siedzi i grzebie w piasku, biegnie bokiem w inne miejsce i unosi szczypce, gdy ryba podpłynie za blisko.
+        Gdy jest ich kilka, omijają się nawzajem i ustępują miejsca, które zajął już inny.</p>
+    </div>
+  </div>
+
+  <div class="portrait flip reveal">
+    <figure class="glass">
+      <canvas data-tank="jellyfish" aria-label="Chełbia modra narysowana znakami tekstowymi, z bliska, płynąca w otwartej wodzie"></canvas>
+      <figcaption>na żywo · chełbia modra z bliska</figcaption>
+    </figure>
+    <div class="about">
+      <h3>Chełbia modra</h3>
+      <p>Jej dzwon kurczy się i sprężyście wraca, a za nim ciągną się macki i ramiona gębowe. Lżejsza zawisa w wodzie
+        między skurczami i płynie spokojnie; cięższa szybciej opada i musi pracować mocniej.</p>
+    </div>
+  </div>
+
+  <ul class="facts">
+    <li class="reveal">
+      <h3>Trzy sceny</h3>
+      <p>Rafa z błazenkiem, który mieszka w swoim ukwiale. Akwarium, które krab ma tylko dla siebie: trawa morska,
+        przydacznia olbrzymia i kamień do wspinaczki. Las kelpowy, w którym między wysokimi łodygami dryfują meduzy.
+        Albo dowolna z nich, losowo.</p>
+    </li>
+    <li class="reveal">
+      <h3>Tuż przy szybie</h3>
+      <p>Czasem ryba podpływa do samego ekranu, przygląda ci się przez kilka sekund i odpływa.</p>
+    </li>
+    <li class="reveal">
+      <h3>Każdy ekran osobno</h3>
+      <p>Przy kilku monitorach każdy dostaje własną scenę, z własną rybą i własnym krabem.</p>
+    </li>
+    <li class="reveal">
+      <h3>Muzyka też jest wyliczona</h3>
+      <p>Ambientowa pętla nie jest nagraniem i nie ma w niej sampli. Oblicza ją program: powolne pady w d-moll nad
+        niskim burdonem, woda, kilka szklistych dźwięków. 192 sekundy, zapętlone bez szwu.
+        <button class="inline live-sound" type="button" id="listen" aria-pressed="false">Posłuchaj</button></p>
+    </li>
+    <li class="reveal">
+      <h3>Lekki dla komputera</h3>
+      <p>Obliczenie klatki zajmuje około 2&nbsp;ms na M2. Rysuje 30 klatek na sekundę albo 60, jeśli zechcesz,
+        i przestaje pracować, gdy tylko go zamkniesz.</p>
+    </li>
+    <li class="reveal">
+      <h3>Napisany raz</h3>
+      <p>Sceny to zwykły Swift, ten sam na każdej platformie: na Macu na ekran wyświetla je Metal, na Linuksie OpenGL,
+        w terminalu kolorowy tekst, a tutaj WebAssembly. Licencja MIT.</p>
+    </li>
+  </ul>
+</section>
+
+<section class="band live-only" id="options">
+  <p class="label" data-decode>02 / opcje</p>
+  <div class="split reveal">
+    <h2>Do ułożenia po swojemu</h2>
+    <p>Okno opcji wygaszacza pokazuje działającą scenę, a obok niej jej opcje, i każdą zmianę widać od razu.
+      To tutaj działa tak samo, z kilkoma z nich.</p>
+  </div>
+
+  <div class="stage reveal">
+    <figure class="glass">
+      <canvas id="stage" aria-label="Scena wygaszacza zgodna z opcjami obok"></canvas>
+    </figure>
+    <form class="panel" id="panel" autocomplete="off">
+      <div class="row">
+        <span class="name">Scena</span>
+        <div class="segments small" role="group" aria-label="Pokazana scena" id="stage-scenes">
+          <button type="button" data-scene="reef" aria-pressed="true">Rafa</button>
+          <button type="button" data-scene="aquarium" aria-pressed="false">Akwarium</button>
+          <button type="button" data-scene="forest" aria-pressed="false">Kelp</button>
+        </div>
+      </div>
+      <label class="row">
+        <span class="name">Rozmiar znaków</span>
+        <input type="range" id="char-size" min="40" max="200" step="5" value="100">
+        <output for="char-size">100%</output>
+      </label>
+
+      <fieldset data-group="fish">
+        <legend><label><input type="checkbox" data-flag="fish"> Ryby</label></legend>
+        <label class="row"><span class="name">Ile</span>
+          <input type="range" data-option="fishCount" min="1" max="5" step="1"><output></output></label>
+        <label class="row"><span class="name">Rozmiar</span>
+          <input type="range" data-option="fishSize" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset data-group="crab">
+        <legend><label><input type="checkbox" data-flag="crab"> Kraby</label></legend>
+        <label class="row"><span class="name">Ile</span>
+          <input type="range" data-option="crabCount" min="1" max="5" step="1"><output></output></label>
+        <label class="row"><span class="name">Nogi</span>
+          <select data-option="outline"><option value="0">Kreski</option><option value="1">Z obrysem</option></select></label>
+        <p class="note" hidden>Las kelpowy nie ma dna, więc nie ma w nim kraba.</p>
+      </fieldset>
+
+      <fieldset data-group="jelly">
+        <legend><label><input type="checkbox" data-flag="jelly"> Meduzy</label></legend>
+        <label class="row"><span class="name">Ile</span>
+          <input type="range" data-option="jellyCount" min="1" max="5" step="1"><output></output></label>
+        <label class="row"><span class="name">Macki</span>
+          <input type="range" data-option="tentacles" data-percent min="-0.9" max="3" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Ramiona gębowe</span>
+          <input type="range" data-option="arms" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Ciężar</span>
+          <input type="range" data-option="weight" data-percent min="-0.8" max="1" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Otoczenie</legend>
+        <div class="checks" id="scenery"></div>
+      </fieldset>
+
+      <div class="row end">
+        <button class="chip" type="button" id="start-over">Od nowa</button>
+      </div>
+    </form>
+  </div>
+  <p class="aside reveal">Prawdziwe okno ma ich więcej: rozmiar każdego stworzenia, jak nisko pływa ryba, rozrzut pod
+    każdym suwakiem, żeby pięć meduz nie było pięcioma kopiami jednej, liczbę klatek na sekundę, muzykę i jej głośność.</p>
+</section>
+
+<section class="band" id="install">
+  <p class="label" data-decode>03 / instalacja i usuwanie</p>
+  <div class="split reveal">
+    <h2>Gdzie działa</h2>
+    <p>Wybierz, gdzie go chcesz. Każde miejsce ma swój sposób instalacji i swój sposób usunięcia.</p>
+  </div>
+
+  <div class="tabs reveal" role="tablist" aria-label="Platforma">
+    <button role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true">
+      <span class="os">macOS</span><span class="what">Wygaszacz ekranu. macOS 13 lub nowszy, Apple silicon i Intel.</span>
+    </button>
+    <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">
+      <span class="os">Linux</span><span class="what">Na pełnym ekranie na każdym monitorze. W GNOME uruchamia się sam.</span>
+    </button>
+    <button role="tab" id="tab-omarchy" aria-controls="panel-omarchy" aria-selected="false" tabindex="-1">
+      <span class="os">Omarchy</span><span class="what">Zamiast wygaszacza, który ma samo Omarchy.</span>
+    </button>
+    <button role="tab" id="tab-terminal" aria-controls="panel-terminal" aria-selected="false" tabindex="-1">
+      <span class="os">Terminal</span><span class="what">24-bitowy kolorowy tekst na Linuksie, Raspberry Pi lub Macu.</span>
+    </button>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos" tabindex="0">
+    <div class="step">
+      <h3>Instalacja</h3>
+      <div>
+        <p>Przez Homebrew:</p>
+        <div class="code"><pre><code>brew install --cask a0s/ascii-reef/ascii-reef</code></pre></div>
+        <p class="fine">Nowszą wersję zainstaluje <code>brew upgrade --cask ascii-reef</code>.</p>
+        <details>
+          <summary>Albo z obrazu dysku</summary>
+          <p>Pobierz <a href="https://github.com/a0s/ascii-reef/releases/latest/download/AsciiReef.dmg">AsciiReef.dmg</a>
+            i otwórz go. Kliknij dwukrotnie <b>AsciiReef</b> w oknie, które się pojawi: macOS go zainstaluje i otworzy
+            ustawienia wygaszacza ekranu z nim już wybranym. Przeciągnięcie go na stojący obok folder
+            <b>Screen Savers</b> instaluje go dla wszystkich użytkowników tego Maca i wymaga hasła.</p>
+          <p class="fine">Wygaszacz i obraz dysku są podpisane certyfikatem Developer ID i poświadczone notarialnie przez
+            Apple, więc macOS otwiera je bez ostrzeżeń.</p>
+        </details>
+        <details>
+          <summary>Albo ze źródeł</summary>
+          <p>Potrzebne są Xcode Command Line Tools (<code>xcode-select --install</code>); pełny Xcode nie jest wymagany.</p>
+          <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef
+make install</code></pre></div>
+          <p class="fine"><code>make run</code> otwiera wygaszacz w oknie, jeśli chcesz go obejrzeć przed instalacją.</p>
+        </details>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Włączenie</h3>
+      <div>
+        <ol>
+          <li>Otwórz <b>Ustawienia systemowe → Tapeta</b> i kliknij <b>Wygaszacz ekranu…</b> pod podglądem tapety.</li>
+          <li>W menu wygaszacza ekranu wybierz <b>Własny</b> (<i>Custom</i>).</li>
+          <li>Przewiń listę na sam dół, do sekcji <b>Inne</b>. <b>ASCII Reef</b> jest tam zwykle ostatni.
+            Kliknij go, a potem <b>Gotowe</b>.</li>
+        </ol>
+        <p class="fine">W macOS 13 to <b>Ustawienia systemowe → Wygaszacz ekranu</b>, a potem <b>Inne</b> na dole
+          listy. Żeby zobaczyć go od razu: <code>open -a ScreenSaverEngine</code>. Przycisk <b>Opcje…</b> otwiera jego opcje.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Usunięcie</h3>
+      <div>
+        <p>Zainstalowany przez Homebrew:</p>
+        <div class="code"><pre><code>brew uninstall --cask ascii-reef</code></pre></div>
+        <p class="fine">Dodaj <code>--zap</code>, żeby usunąć też zapisane opcje.</p>
+        <details>
+          <summary>Zainstalowany inaczej</summary>
+          <p>Usuń <code>~/Library/Screen Savers/AsciiReef.saver</code> albo
+            <code>/Library/Screen Savers/AsciiReef.saver</code>, jeśli przeciągnięto go na folder w obrazie dysku.
+            W sklonowanym repozytorium <code>make uninstall</code> usuwa pierwszy z nich.</p>
+          <p>Opcje są przechowywane osobno. Usuń ten folder, żeby je zapomnieć:</p>
+          <div class="code"><pre><code>~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/Library/Application Support/com.a0s.AsciiReef</code></pre></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" tabindex="0" hidden>
+    <div class="step">
+      <h3>Instalacja</h3>
+      <div>
+        <p>Jedno polecenie, dla bieżącego użytkownika, na x86-64 z glibc 2.38 lub nowszym (Ubuntu 24.04, Debian 13,
+          Fedora 39, Arch i podobne):</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh</code></pre></div>
+        <p class="fine">Pobiera najnowsze wydanie, sprawdza jego sumę kontrolną i umieszcza wygaszacz, okno ustawień
+          i muzykę w <code>~/.local</code>. Brakujące biblioteki (SDL2, Cairo, OpenGL ES, GTK 4, libmpv) instaluje przez
+          apt, pacman lub dnf, które zapytają o hasło. Nowszą wersję instaluje to samo polecenie uruchomione ponownie.</p>
+        <details>
+          <summary>Albo ze źródeł, na innych maszynach</summary>
+          <p>Potrzebny jest toolchain Swifta ze <a href="https://www.swift.org/install/">swift.org</a> (budowany
+            i testowany z 6.4.3) oraz pliki deweloperskie SDL2, Cairo, OpenGL ES, GTK 4 i libmpv:
+            <code>libsdl2-dev libcairo2-dev libgles-dev libgtk-4-dev libmpv-dev</code> w Ubuntu i Debianie,
+            <code>sdl2 cairo libglvnd gtk4 mpv</code> w Archu.</p>
+          <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef/linux
+make
+make install-gnome    # albo make install poza GNOME</code></pre></div>
+        </details>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Włączenie</h3>
+      <div>
+        <p><b>W GNOME</b> nie trzeba niczego włączać. Instalator dodaje usługę użytkownika, która uruchamia rafę na
+          każdym monitorze, gdy przez dwie minuty nikt niczego nie dotknął; kończy ją dowolny klawisz, kliknięcie lub
+          ruch myszy. Okno ustawień, <b>ASCII Reef</b> w menu, zmienia ten czas w polu <b>Start after</b>, a przycisk
+          <b>Show it now</b> uruchamia rafę od razu.</p>
+        <p class="fine">GNOME i tak wygasza ekran według własnego licznika (<b>Ustawienia → Zasilanie</b>, wygaszanie
+          ekranu): ustaw tam dłuższy czas niż dla rafy, bo inaczej ekran najpierw zgaśnie. Okno ustawień ostrzega,
+          gdy tak by się stało.</p>
+        <p><b>Gdzie indziej</b> niech uruchamia go twój demon bezczynności:</p>
+        <div class="code"><pre><code>ascii-reef --screensaver --wake-on-input</code></pre></div>
+        <p class="fine">Kończy go Enter, Escape lub <code>SIGTERM</code>; z <code>--wake-on-input</code> także dowolny
+          klawisz albo mysz.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Usunięcie</h3>
+      <div>
+        <p>Zainstalowany jednym poleceniem:</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall</code></pre></div>
+        <p class="fine">Zbudowany ze źródeł: <code>make uninstall</code> w <code>linux/</code>. W obu przypadkach
+          ustawienia zostają w <code>~/.config/ascii-reef</code>; usuń ten folder, żeby je zapomnieć.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-omarchy" aria-labelledby="tab-omarchy" tabindex="0" hidden>
+    <div class="step">
+      <h3>Instalacja</h3>
+      <div>
+        <p>To samo jedno polecenie co na każdym linuksowym pulpicie:</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh</code></pre></div>
+        <p class="fine">Żeby go obejrzeć, zanim cokolwiek zmienisz:
+          <code>ascii-reef --fullscreen --mute --screensaver</code>. Enter lub Escape go zamyka.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Włączenie</h3>
+      <div>
+        <p>Omarchy uruchamia swój wygaszacz z własnej usługi bezczynności. Integracja klonuje tę usługę jako wtyczkę,
+          która zamiast niego uruchamia ASCII Reef, a uwierzytelnianie zostawia usłudze blokady. Twoje czasy
+          bezczynności i blokady pozostają bez zmian.</p>
+        <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef
+linux/omarchy/build-plugin "$HOME/.local/bin/ascii-reef" random</code></pre></div>
+        <p>Polecenie wypisze, gdzie wygenerowało wtyczkę.
+          <a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md">Przewodnik po Omarchy</a>
+          (po angielsku) prowadzi dalej: jak umieścić ją na miejscu, włączyć i sprawdzić, czy blokada nadal pyta o hasło.</p>
+        <p class="fine">Przygotowane dla Omarchy 4.6.0-1; generator sprawdza zainstalowaną usługę, zanim ją zmieni.
+          Przed aktualizacją Omarchy wyłącz wtyczkę.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Usunięcie</h3>
+      <div>
+        <p>Wyłączenie wtyczki przywraca Omarchy jego własny wygaszacz:</p>
+        <div class="code"><pre><code>omarchy plugin disable ascii-reef.idle</code></pre></div>
+        <p>Potem sam wygaszacz:</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall</code></pre></div>
+        <p class="fine">Folder wtyczki to <code>~/.config/omarchy/plugins/ascii-reef.idle</code>;
+          <a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md#revert">przewodnik</a> mówi, jak
+          go usunąć. Ustawienia zostają w <code>~/.config/ascii-reef</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-terminal" aria-labelledby="tab-terminal" tabindex="0" hidden>
+    <div class="step">
+      <h3>Instalacja</h3>
+      <div>
+        <p>Buduje się go ze źródeł toolchainem Swifta: na Linuksie tym ze
+          <a href="https://www.swift.org/install/">swift.org</a> (budowany i testowany z 6.4.3), na Macu z Xcode
+          Command Line Tools.</p>
+        <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef/terminal
+make
+sudo make install</code></pre></div>
+        <p class="fine">To kopiuje <code>asciireef</code> do <code>/usr/local/bin</code>. Program ma w sobie środowisko
+          uruchomieniowe Swifta, więc działa także tam, gdzie Swift nie jest zainstalowany. Działał na Linuksie x86-64
+          i na Raspberry Pi CM4; <a href="https://github.com/a0s/ascii-reef/blob/main/terminal/README.md">terminal/README.md</a>
+          opisuje kompilację na Raspberry Pi.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Włączenie</h3>
+      <div>
+        <div class="code"><pre><code>asciireef</code></pre></div>
+        <p>W terminalu z 24-bitowym kolorem, takim jak alacritty, kitty, foot, WezTerm, Konsole czy GNOME Terminal
+          (z <code>--256</code> wystarczy 256 kolorów). Rozmiar czcionki terminala to rozmiar znaków: mniejsza czcionka
+          daje drobniejszą siatkę.</p>
+        <p class="keys"><kbd>←</kbd><kbd>→</kbd> zmieniają scenę, <kbd>↑</kbd><kbd>↓</kbd> układają ją od nowa,
+          <kbd>q</kbd> kończy.</p>
+        <p class="fine">Jako wygaszacz <code>asciireef --saver</code> zostawia strzałki do zmiany scen i kończy się po
+          każdym innym klawiszu, kliknięciu lub ruchu myszy, więc może go uruchamiać program pilnujący bezczynności.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Usunięcie</h3>
+      <div>
+        <div class="code"><pre><code>sudo rm /usr/local/bin/asciireef</code></pre></div>
+        <p class="fine">Ustawienia zostają w <code>~/.config/ascii-reef</code>; usuń ten folder, żeby je zapomnieć.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="questions">
+  <p class="label" data-decode>04 / pytania</p>
+  <div class="faq reveal">
+    <details>
+      <summary>Jak wyłączyć muzykę?</summary>
+      <p>Na Macu otwórz <b>Opcje…</b> i odznacz <b>Play ambient music</b>; <b>Volume</b> jest tuż pod spodem.
+        Na Linuksie okno ustawień ma to samo pole. Wersja terminalowa nie ma muzyki.</p>
+    </details>
+    <details>
+      <summary>Ile mocy komputera zabiera?</summary>
+      <p>Na M2 z trzema monitorami pokazującymi rafę zajmował około 31% jednego rdzenia przy 30 klatkach na sekundę
+        i 64% przy 60, przy domyślnym rozmiarze znaków. Mniejsze znaki kosztują więcej, mniej więcej proporcjonalnie
+        do liczby komórek. Raspberry Pi CM4 zużywa na wersję terminalową około połowy jednego rdzenia.</p>
+    </details>
+    <details>
+      <summary>Czy jest wersja na Windows?</summary>
+      <p>Nie. Nie ma jej i na razie nie jest planowana.</p>
+    </details>
+    <details>
+      <summary>Czy mogę zrobić własną scenę?</summary>
+      <p>Tak. Scena to jeden plik siedliska w <code>common/Engine</code>, dopisany do listy scen; stamtąd trafia na
+        każdą platformę. <a href="https://github.com/a0s/ascii-reef/blob/main/docs/DEVELOPMENT.md">docs/DEVELOPMENT.md</a>
+        (po angielsku) opisuje, jak powstaje klatka i jak oglądać scenę podczas pracy nad nią.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <pre class="wave" aria-hidden="true"></pre>
+  <div class="foot-row">
+    <p><a class="mark" href="#top">ASCII&nbsp;Reef</a></p>
+    <nav aria-label="Gdzie indziej">
+      <a href="https://github.com/a0s/ascii-reef">GitHub</a>
+      <a href="https://github.com/a0s/ascii-reef/releases/latest">Najnowsze wydanie</a>
+      <a href="https://github.com/a0s/ascii-reef/blob/main/CHANGELOG.md">Lista zmian</a>
+      <a href="https://buymeacoffee.com/_a0s" rel="noopener">Postaw mi kawę</a>
+      <a href="https://www.reddit.com/r/ClaudeCode/comments/1yc1qs6/built_a_macos_screen_saver_in_ascii_with_claude/">Jak powstał</a>
+    </nav>
+  </div>
+  <p class="fine">Licencja MIT. Zbudowany z Claude Code. Wygląd nawiązuje do klipów z akwarium ASCII publikowanych
+    przez @ascii.lab; kod i muzyka są napisane od zera.</p>
+</footer>
+
+</body>
+</html>

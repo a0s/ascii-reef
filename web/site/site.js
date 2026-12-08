@@ -7,6 +7,31 @@ const $ = (selector, within = document) => within.querySelector(selector);
 const $$ = (selector, within = document) => [...within.querySelectorAll(selector)];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
+// the words the script writes, in the language of the page
+const words = {
+    en: {
+        copy: 'copy', copied: 'copied', selected: 'selected', copyLabel: 'Copy the command',
+        soundOn: 'Sound on', soundOff: 'Sound off', listen: 'Listen', stop: 'Stop', play: 'Play', pause: 'Pause',
+        live: 'live · ', chars: 'chars', paused: 'paused',
+        anemone: 'Anemone and its mound', fans: 'Red sea fans', stones: 'Stones', grass: 'Sea grass', clam: 'Clam', kelp: 'Kelp',
+    },
+    pl: {
+        copy: 'kopiuj', copied: 'skopiowano', selected: 'zaznaczono', copyLabel: 'Skopiuj polecenie',
+        soundOn: 'Dźwięk wł.', soundOff: 'Dźwięk wył.', listen: 'Posłuchaj', stop: 'Zatrzymaj', play: 'Wznów', pause: 'Pauza',
+        live: 'na żywo · ', chars: 'znaki', paused: 'pauza',
+        anemone: 'Ukwiał i jego kopiec', fans: 'Czerwone gorgonie', stones: 'Kamienie', grass: 'Trawa morska', clam: 'Przydacznia', kelp: 'Kelp',
+    },
+}[root.lang] ?? {};
+
+// a language picked by hand is kept, and the English page sends the reader on to it next time
+for (const link of $$('.lang a[hreflang]')) {
+    link.addEventListener('click', (e) => {
+        try { localStorage.setItem('lang', link.hreflang); } catch {}
+        if (link.hasAttribute('aria-current')) return e.preventDefault();
+        link.href = new URL(link.getAttribute('href') + location.hash, location.href).href;
+    });
+}
+
 // what is on the page arrives as it is scrolled to
 
 const arriving = new IntersectionObserver((entries) => {
@@ -60,18 +85,18 @@ addEventListener('resize', () => { clearTimeout(sanded); sanded = setTimeout(san
 for (const block of $$('.code')) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = 'copy';
-    button.setAttribute('aria-label', 'Copy the command');
+    button.textContent = words.copy;
+    button.setAttribute('aria-label', words.copyLabel);
     button.addEventListener('click', async () => {
         try {
             await navigator.clipboard.writeText($('pre', block).textContent.trim());
-            button.textContent = 'copied';
+            button.textContent = words.copied;
         } catch {
             getSelection().selectAllChildren($('pre', block));
-            button.textContent = 'selected';
+            button.textContent = words.selected;
         }
         button.classList.add('done');
-        setTimeout(() => { button.textContent = 'copy'; button.classList.remove('done'); }, 1600);
+        setTimeout(() => { button.textContent = words.copy; button.classList.remove('done'); }, 1600);
     });
     block.append(button);
 }
@@ -111,8 +136,8 @@ const ambient = $('#ambient'), soundButtons = [$('#sound'), $('#listen')];
 function sound(on) {
     ambient.volume = 0.5;
     if (on) ambient.play().catch(() => sound(false)); else ambient.pause();
-    $('#sound').textContent = on ? 'Sound on' : 'Sound off';
-    $('#listen').textContent = on ? 'Stop' : 'Listen';
+    $('#sound').textContent = on ? words.soundOn : words.soundOff;
+    $('#listen').textContent = on ? words.stop : words.listen;
     soundButtons.forEach((b) => b.setAttribute('aria-pressed', on));
 }
 soundButtons.forEach((b) => b.addEventListener('click', () => sound(ambient.paused)));
@@ -133,11 +158,11 @@ function withoutEngine() {
         picture.src = `https://raw.githubusercontent.com/a0s/ascii-reef/main/docs/${canvas.dataset.tank === 'crab' ? 'crab' : 'jelly'}.gif`;
         canvas.replaceWith(picture);
     }
-    $$('.glass figcaption').forEach((caption) => { caption.textContent = caption.textContent.replace('live · ', ''); });
+    $$('.glass figcaption').forEach((caption) => { caption.textContent = caption.textContent.replace(words.live, ''); });
 }
 
 async function live() {
-    const engine = await loadEngine('reef.wasm');
+    const engine = await loadEngine(new URL('reef.wasm', import.meta.url));
     await document.fonts.load('500 16px "JetBrains Mono"').catch(() => {});
     const clock = new Clock();
     clock.paused = calm;
@@ -151,7 +176,7 @@ async function live() {
 
     const status = $('#status');
     clock.onRate = (rate) => {
-        status.textContent = `chars ${hero.chars}   ${clock.paused ? 'paused' : `${Math.round(rate)} fps`}`;
+        status.textContent = `${words.chars} ${hero.chars}   ${clock.paused ? words.paused : `${Math.round(rate)} fps`}`;
     };
 
     $('#scenes').addEventListener('click', (e) => {
@@ -166,7 +191,7 @@ async function live() {
     const pause = $('#pause');
     const paused = (on) => {
         clock.paused = on;
-        pause.textContent = on ? 'Play' : 'Pause';
+        pause.textContent = on ? words.play : words.pause;
         pause.setAttribute('aria-pressed', on);
     };
     paused(calm);
@@ -227,9 +252,9 @@ function watching(hero) {
 function options(stage, clock, settle) {
     const panel = $('#panel'), scenes = $('#stage-scenes'), scenery = $('#scenery');
     const sceneryOf = {
-        reef: [['anemone', 'Anemone and its mound'], ['fans', 'Red sea fans']],
-        aquarium: [['stones', 'Stones'], ['grass', 'Sea grass'], ['clam', 'Clam']],
-        forest: [['kelp', 'Kelp']],
+        reef: ['anemone', 'fans'],
+        aquarium: ['stones', 'grass', 'clam'],
+        forest: ['kelp'],
     };
     const shown = (input) => {
         const v = Number(input.value), out = input.parentElement.querySelector('output');
@@ -251,12 +276,12 @@ function options(stage, clock, settle) {
             input.value = stage.get(input.dataset.option);
             shown(input);
         }
-        scenery.replaceChildren(...sceneryOf[stage.kind].map(([name, title]) => {
+        scenery.replaceChildren(...sceneryOf[stage.kind].map((name) => {
             const label = document.createElement('label'), box = document.createElement('input');
             box.type = 'checkbox';
             box.checked = !stage.hidden.has(name);
             box.addEventListener('change', () => { stage.hide(name, !box.checked); if (clock.paused) settle(stage); });
-            label.append(box, ` ${title}`);
+            label.append(box, ` ${words[name]}`);
             return label;
         }));
     }
