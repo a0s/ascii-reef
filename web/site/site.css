@@ -182,23 +182,6 @@ kbd { padding: 0.1em 0.5em; margin-right: 0.25em; border: 1px solid var(--line-s
   94% { transform: rotate(9deg); }
   97% { transform: rotate(-4deg); }
 }
-.coffee .cup { position: relative; letter-spacing: -0.04em; }
-.coffee .steam {
-  position: absolute;
-  left: 0.15em;
-  bottom: calc(100% + 3px);
-  font-weight: 400;
-  letter-spacing: 0;
-  color: rgba(255, 225, 150, 0.85);
-  opacity: 0;
-  animation: steam 3.2s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes steam {
-  0% { opacity: 0; transform: translateY(4px); }
-  35% { opacity: 0.9; }
-  70%, 100% { opacity: 0; transform: translateY(-6px); }
-}
 .coffee:hover {
   transform: translateX(3px) translateY(-1px);
   filter: brightness(1.06);
@@ -633,7 +616,7 @@ details[open] > :not(summary) { animation: surface 0.4s var(--ease); }
 }
 
 @media (max-width: 360px) {
-  .coffee .say { display: none; }
+  .links .nav:nth-child(5) { display: none; }
 }
 
 @media (max-width: 420px) {
@@ -645,6 +628,6 @@ details[open] > :not(summary) { animation: surface 0.4s var(--ease); }
   html { scroll-behavior: auto; }
   .bubbles { display: none; }
   .js .reveal, .js .copy > *, .js .bar, .js .deck, .sheet:not([hidden]), details[open] > :not(summary) { animation: none; transition: none; opacity: 1; transform: none; }
-  .glass figcaption::before, .coffee .steam, .coffee::before, .coffee:hover::before { animation: none; }
+  .glass figcaption::before, .coffee::before, .coffee:hover::before { animation: none; }
   .coffee:hover { transform: none; }
 }
