@@ -99,7 +99,8 @@ struct Field<Root> {
         case (.flag, .flag): return true
         case (.whole(let r), .whole(let v)): return r.contains(v)
         case (.wholes(let all), .whole(let v)): return all.contains(v)
-        case (.number(let r), _): return value.double.map(r.contains) ?? false
+        // in Float, as it is kept: -0.95 read from the file is a hair below Float(-0.95)
+        case (.number(let r), _): return value.double.map { r.contains(Double(Float($0))) } ?? false
         case (.word(let all), .word(let v)): return all.contains(v)
         case (.words(let all), .words(let v)): return v.allSatisfy(all.contains)
         default: return false
@@ -221,11 +222,14 @@ struct Preferences: Equatable {
     var scene = SceneChoice.random
     var music = true
     var volume: Float = 0.6
-    var hud = true
+    var hud = false
     /// The size of the characters, as a share of the default: smaller
     /// characters make a finer grid, with more columns and rows.
     var charSize: Float = 1
     var fps = 30
+    /// Linux: how long nothing is touched before the idle service starts the saver;
+    /// macOS has its own setting for it in System Settings
+    var idleMinutes = 2
     /// each scene's own options, from `SceneKind.defaults`
     private var perScene = Dictionary(uniqueKeysWithValues: SceneKind.shown.map { ($0, $0.defaults) })
 
@@ -249,6 +253,8 @@ struct Preferences: Equatable {
         Field(key: "fps", doc: "Frames a second: 30 or 60.", kind: .wholes(rates), get: { .whole($0.fps) }) { p, v in
             if let d = v.double, rates.contains(Int(d)) { p.fps = Int(d) }
         },
+        .whole("idleMinutes", "Linux: minutes with nothing touched before the screen saver starts (macOS sets this in System Settings).",
+               1...60, \.idleMinutes),
     ]
 
     func options(for kind: SceneKind) -> SceneOptions { perScene[kind] ?? kind.defaults }

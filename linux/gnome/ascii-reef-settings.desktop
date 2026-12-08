@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ASCII Reef
+Comment=The settings of the ASCII Reef screen saver, with the scene beside them
+Exec=ascii-reef-settings
+Icon=preferences-desktop-screensaver
+Categories=Settings;DesktopSettings;
+Keywords=screen saver;screensaver;reef;aquarium;

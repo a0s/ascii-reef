@@ -38,6 +38,9 @@ for (i, kind) in SceneKind.shown.enumerated() {
     o.fish.toggle()
     o.fishCount = 2 + i
     o.tentacles = 0.5 + Float(i) / 4
+    // the ends of a range read back too
+    o.fishSize = -0.95
+    o.crabSize = 2
     o.hidden = Set(Scenery.allCases.filter { $0.scene == kind }.prefix(1))
     changed.set(o, for: kind)
 }
