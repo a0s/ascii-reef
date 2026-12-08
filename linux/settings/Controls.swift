@@ -18,9 +18,9 @@ final class Knob {
         gtk_widget_set_hexpand(scale, 1)
         shown = label("", small: true)
         gtk_label_set_xalign(cast(shown), 1)
-        gtk_widget_set_size_request(shown, 62, -1)
+        gtk_widget_set_size_request(shown, 54, -1)
         let lead = under ? label("   ↳ " + title, small: true, dim: true) : label(title)
-        gtk_widget_set_size_request(lead, 110, -1)
+        gtk_widget_set_size_request(lead, 96, -1)
         row = box(false, spacing: 8, [lead, scale, shown])
         on(scale, "value-changed") { [unowned self] in
             gtk_label_set_text(cast(self.shown), self.format(self.value))
@@ -60,6 +60,14 @@ final class Controls {
                                 step: 0.05) { String(format: "%.0f%%", $0 * 100) }
     private let rateMenu = dropDown(Preferences.rates.map { "\($0) fps" })
     private let sceneMenu = dropDown(SceneChoice.allCases.map(\.title))
+    /// how long nothing is touched before the idle service starts it
+    private static let waits = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60]
+    private let waitMenu = dropDown(Controls.waits.map { "\($0) min" })
+    /// GNOME's own screen blank, in seconds (0: never), where GNOME is
+    private let gnomeBlank = Controls.gnomeIdleDelay()
+    private let blankNote = label("", small: true, dim: true)
+    /// the window's own music: on or off, and how loud
+    var music: ((Bool, Float) -> Void)?
     private let tabs: [Widget] = SceneKind.shown.map { gtk_toggle_button_new_with_label($0.tab)! }
     private let fishBox = check("Fish")
     private let countMenu = dropDown((1...5).map(String.init))
@@ -100,6 +108,7 @@ final class Controls {
         tip(rateMenu, "How many times a second the picture is drawn. At 60 everything moves more smoothly, for twice the work.")
         tip(sceneMenu, "What the screen saver shows: the reef with the anemone, the aquarium, "
             + "the kelp forest with its jellyfish, or one of the three picked each time it starts.")
+        tip(waitMenu, "How long nothing is touched before the screen saver starts (the ascii-reef-idle service, make install-gnome).")
         tip(legsMenu, "How the crab's legs are drawn: with an outline and a filling, like its claws, or as strokes that run along them.")
         tip(charSize.row, "The size of the characters. Smaller characters draw the scene on a finer grid, "
             + "with more columns and rows, and take more work; larger ones a coarser grid.")
@@ -116,7 +125,7 @@ final class Controls {
 
         func row(_ title: String, _ control: Widget) -> Widget {
             let l = label(title)
-            gtk_widget_set_size_request(l, 110, -1)
+            gtk_widget_set_size_request(l, 96, -1)
             gtk_widget_set_hexpand(control, 1)
             return box(false, spacing: 8, [l, control])
         }
@@ -167,10 +176,17 @@ final class Controls {
             gtk_widget_add_css_class(note, "warning")
             column.append(note)
         }
+        let show = button("Show it now") { [unowned self] in self.showSaver() }
+        tip(show, "Starts the screen saver on every display; any key or the mouse ends it.")
         column += [musicBox, volume.row, hudBox, charSize.row, row("Frame rate", rateMenu), row("Screen saver", sceneMenu),
-                   separator(), row("Shown here", tabRow), card, buttons]
+                   row("Start after", waitMenu)]
+        if gnomeBlank != nil {
+            gtk_label_set_wrap(cast(blankNote), 1)
+            column.append(blankNote)
+        }
+        column += [box(false, spacing: 0, [show, spacer()]), separator(), row("Shown here", tabRow), card, buttons]
         view = box(true, spacing: 10, column)
-        gtk_widget_set_size_request(view, 380, -1)
+        gtk_widget_set_size_request(view, 300, -1)
         for m in [(gtk_widget_set_margin_start, 16), (gtk_widget_set_margin_end, 16), (gtk_widget_set_margin_top, 14),
                   (gtk_widget_set_margin_bottom, 14)] as [((Widget?, Int32) -> Void, Int32)] {
             m.0(view, m.1)
@@ -179,7 +195,7 @@ final class Controls {
         for c in [musicBox, hudBox, fishBox, crabBox, jellyBox] + scenery.map(\.1) {
             on(c, "toggled") { [unowned self] in self.changed() }
         }
-        for d in [rateMenu, countMenu, crabMenu, legsMenu, jellyMenu] {
+        for d in [rateMenu, waitMenu, countMenu, crabMenu, legsMenu, jellyMenu] {
             on(d, "notify::selected", notify: true) { [unowned self] in self.changed() }
         }
         on(sceneMenu, "notify::selected", notify: true) { [unowned self] in
@@ -212,6 +228,8 @@ final class Controls {
         charSize.value = prefs.charSize
         select(rateMenu, Preferences.rates.firstIndex(of: prefs.fps) ?? 0)
         select(sceneMenu, SceneChoice.allCases.firstIndex(of: prefs.scene) ?? 3)
+        select(waitMenu, Controls.waits.firstIndex { $0 >= prefs.idleMinutes } ?? Controls.waits.count - 1)
+        noteBlank()
         if prefs.scene != .random {
             gtk_toggle_button_set_active(cast(tabs[prefs.scene.kind.flatMap(SceneKind.shown.firstIndex) ?? 0]), 1)
         }
@@ -277,6 +295,7 @@ final class Controls {
         prefs.hud = checked(hudBox)
         prefs.charSize = charSize.value
         prefs.fps = Preferences.rates[min(max(selected(rateMenu), 0), Preferences.rates.count - 1)]
+        prefs.idleMinutes = Controls.waits[min(max(selected(waitMenu), 0), Controls.waits.count - 1)]
         var o = prefs.options(for: kind)
         o.fish = checked(fishBox)
         o.crab = checked(crabBox)
@@ -303,6 +322,7 @@ final class Controls {
         prefs.set(o, for: kind)
         save(prefs)
         enableAll()
+        noteBlank()
     }
 
     private func resetSizes() {
@@ -315,4 +335,50 @@ final class Controls {
     }
 
     var current: Preferences { prefs }
+
+    /// GNOME blanks the screen after a time of its own; read only where its schema is, so not off GNOME.
+    private static func gnomeIdleDelay() -> Int? {
+        guard let source = g_settings_schema_source_get_default(),
+              let schema = g_settings_schema_source_lookup(source, "org.gnome.desktop.session", 1) else { return nil }
+        g_settings_schema_unref(schema)
+        let s = g_settings_new("org.gnome.desktop.session")
+        defer { g_object_unref(s) }
+        return Int(g_settings_get_uint(s, "idle-delay"))
+    }
+
+    private func noteBlank() {
+        guard let seconds = gnomeBlank else { return }
+        let text: String
+        if seconds == 0 {
+            text = "GNOME never blanks the screen (Settings › Power › Screen Blank): the reef stays until you come back."
+        } else if seconds <= prefs.idleMinutes * 60 {
+            text = "GNOME blanks the screen after \(Controls.duration(seconds)) (Settings › Power › Screen Blank), "
+                + "before the reef would start: set one of them so the reef comes first."
+        } else {
+            text = "GNOME blanks the screen after \(Controls.duration(seconds)) (Settings › Power › Screen Blank): "
+                + "the reef shows until then."
+        }
+        gtk_label_set_text(cast(blankNote), text)
+    }
+
+    private static func duration(_ seconds: Int) -> String {
+        seconds % 60 == 0 ? "\(seconds / 60) min" : "\(seconds) s"
+    }
+
+    /// The screen saver itself, from next to this program; the window's music waits while it plays its own.
+    private func showSaver() {
+        let here = URL(fileURLWithPath: "/proc/self/exe").resolvingSymlinksInPath().deletingLastPathComponent()
+        let saver = Process()
+        saver.executableURL = here.appendingPathComponent("ascii-reef")
+        saver.arguments = ["--screensaver", "--wake-on-input"]
+        // it ends on another thread, so what to go back to is taken here
+        let (music, on, volume) = (self.music, prefs.music, prefs.volume)
+        saver.terminationHandler = { _ in music?(on, volume) }
+        do {
+            try saver.run()
+            music?(false, volume)
+        } catch {
+            fputs("ascii-reef-settings: cannot start \(saver.executableURL!.path): \(error)\n", stderr)
+        }
+    }
 }

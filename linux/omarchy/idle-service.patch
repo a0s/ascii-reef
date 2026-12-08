@@ -1,0 +1,81 @@
+--- Service.qml
++++ Service.qml
+@@ -5,0 +6 @@
++import "AsciiReefCommand.js" as AsciiReefCommand
+@@ -84,0 +86,5 @@
++  function screensaverLockStatus() {
++    var result = IpcRegistry.call("lock", "isLocked", [])
++    return result.ran ? result.output : ""
++  }
++
+@@ -85,0 +92 @@
++    if (screensaverProcess.running || screensaverLockStatus() !== "false") return
+@@ -88 +95,7 @@
+-    runProcess(screensaverProcess, "screensaver", "[[ $(omarchy-shell lock isLocked 2>/dev/null) == \"true\" ]] || omarchy-launch-screensaver")
++    screensaverProcess.running = true
++  }
++
++  function stopScreensaver() {
++    if (!screensaverProcess.running || screensaverKillTimer.running) return
++    screensaverProcess.running = false
++    screensaverKillTimer.start()
+@@ -98,0 +112 @@
++    stopScreensaver()
+@@ -131,0 +146 @@
++    stopScreensaver()
+@@ -144,0 +160,3 @@
++    // While the saver runs, mouse activity must not dismiss it or cancel the lock timer.
++    if (screensaverProcess.running && root.screensaverStartedThisCycle) return
++
+@@ -157 +174,0 @@
+-    if (root.screensaverStartedThisCycle) screensaverStopProcess.running = true
+@@ -161 +178 @@
+-  function handleScreensaverExited() {
++  function handleScreensaverExited(exitCode) {
+@@ -163 +180 @@
+-    if (root.idleEnabled && root.idledThisCycle && root.screensaverStartedThisCycle && !idleMonitor.isIdle) {
++    if (root.idleEnabled && root.idledThisCycle && root.screensaverStartedThisCycle && exitCode === 0 && !idleMonitor.isIdle) {
+@@ -262,2 +278,0 @@
+-      if (screensaverProcess.running) screensaverProcess.running = false
+-      if (root.screensaverStartedThisCycle) screensaverStopProcess.running = true
+@@ -301 +316 @@
+-      if (root.screensaverStartedThisCycle && screensaverLaunchGraceTimer.running && !idleMonitor.isIdle) root.userReturned()
++      if (root.screensaverStartedThisCycle && screensaverLaunchGraceTimer.running && !idleMonitor.isIdle && !screensaverProcess.running) root.userReturned()
+@@ -311 +326 @@
+-      if (root.idleEnabled && root.idledThisCycle && root.screensaverStartedThisCycle && !idleMonitor.isIdle) root.userReturned()
++      if (root.idleEnabled && root.idledThisCycle && root.screensaverStartedThisCycle && !idleMonitor.isIdle && !screensaverProcess.running) root.userReturned()
+@@ -316,0 +332,9 @@
++    // Keep the engine in this Process via exec, with each argument passed literally.
++    command: ["/usr/bin/bash", "-c",
++      'omarchy-toggle-enabled screensaver-off && exit 125; '
++      + '[[ -f $1 && -x $1 ]] || { printf "ASCII Reef: executable unavailable: %s\\n" "$1" >&2; exit 126; }; '
++      + 'exec "$@" >/dev/null',
++      "ascii-reef-screensaver"].concat(AsciiReefCommand.argv)
++    stderr: SplitParser {
++      onRead: function(line) { console.warn(line) }
++    }
+@@ -317,0 +342 @@
++      screensaverKillTimer.stop()
+@@ -319 +344 @@
+-      root.handleScreensaverExited()
++      root.handleScreensaverExited(exitCode)
+@@ -322,3 +347,13 @@
+-  Process {
+-    id: screensaverStopProcess
+-    command: ["pkill", "-f", "[/]usr/lib/omarchy-screensaver/omarchy-screensaver"]
++
++  Timer {
++    id: screensaverKillTimer
++    interval: 1200
++    onTriggered: if (screensaverProcess.running) screensaverProcess.signal(9)
++  }
++
++  // Manual lock and the sleep service can request a lock outside this idle cycle.
++  Timer {
++    interval: 400
++    repeat: true
++    running: screensaverProcess.running && !screensaverKillTimer.running
++    onTriggered: if (root.screensaverLockStatus() === "true") root.stopScreensaver()
+@@ -390 +425 @@
+-    logEvent("service-ready")
++    logEvent("service-ready-enter-esc-v2")

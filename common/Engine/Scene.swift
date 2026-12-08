@@ -526,9 +526,7 @@ final class ReefScene {
 
     private func drawHUD() {
         guard Float(rows) > 24 * density, Float(cols) > 60 * density else { return }
-        let text = hudText ?? (showFish
-            ? String(format: "tail %.1f Hz   speed %.2f   chars %d", fish.hz, fish.speed, charCount)
-            : "chars \(charCount)") + (fps > 0 ? String(format: "   %.0f fps", fps) : "")
+        let text = (hudText ?? "chars \(charCount)") + (fps > 0 ? String(format: "   %.0f fps", fps) : "")
         let row = ReefScene.hudAt.row
         var col = ReefScene.hudAt.col
         if density != 1 {

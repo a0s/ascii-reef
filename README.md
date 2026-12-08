@@ -19,6 +19,8 @@ drift in open water between tall, taut stems of kelp.
 It comes ready to install, with a slow underwater ambient loop playing along.
 On macOS:
 
+For the Linux port and optional Omarchy integration, see [ASCII Reef on Linux](linux/README.md).
+
 ```sh
 brew install --cask a0s/ascii-reef/ascii-reef
 ```
