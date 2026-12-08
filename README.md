@@ -7,14 +7,17 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue)
+![Linux x86-64](https://img.shields.io/badge/Linux-x86--64-blue)
 
-A macOS screen saver with three scenes, all drawn in text characters. On the
-reef a clownfish lives in a sea anemone, a crab keeps to the sand around it and
-a moon jellyfish drifts overhead.
+A screen saver for macOS and Linux with three scenes, all drawn in text
+characters. On the reef a clownfish lives in a sea anemone, a crab keeps to the
+sand around it and a moon jellyfish drifts overhead.
 In the aquarium the crab has a small sea-water tank to itself: sea grass, a
 giant clam, a stone to climb on, air bubbling up. In the kelp forest jellyfish
-drift in open water between tall, taut stems of kelp. A slow underwater ambient
-loop plays along.
+drift in open water between tall, taut stems of kelp.
+
+It comes ready to install, with a slow underwater ambient loop playing along.
+On macOS:
 
 For the Linux port and optional Omarchy integration, see [ASCII Reef on Linux](linux/README.md).
 
@@ -22,14 +25,24 @@ For the Linux port and optional Omarchy integration, see [ASCII Reef on Linux](l
 brew install --cask a0s/ascii-reef/ascii-reef
 ```
 
-Then turn it on. See [Turn it on](#turn-it-on) for the steps with pictures.
+On a Linux desktop (x86-64: Ubuntu 24.04, Debian 13, Fedora, Arch and the like):
+
+```sh
+curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh
+```
+
+In a terminal with 24-bit colour, a Raspberry Pi too, it is built from source.
+
+[Install](#install) has the rest for both, and [Where it runs](#where-it-runs)
+says what there is on each today.
 
 There is no video inside. The fish, the crab and the anemone are simulated on
-every frame, drawn into a grid of character cells and put on screen with Metal,
-so the fish never swims the same way twice. Sometimes it comes right up to the
-glass, looks at you for a few seconds and goes back. The crab sits and picks at
-the sand, runs sideways to another spot, and puts its claws up when the fish
-comes too close. With several displays, each one gets its own fish and crab.
+every frame and drawn into a grid of character cells, which Metal puts on
+screen on the Mac, OpenGL on Linux and a terminal as coloured text, so the fish never
+swims the same way twice. Sometimes it comes right up to the glass, looks at
+you for a few seconds and goes back. The crab sits and picks at the sand, runs
+sideways to another spot, and puts its claws up when the fish comes too close.
+With several displays, each one gets its own fish and crab.
 
 It was built with Claude Code. How that went:
 [the post on r/ClaudeCode](https://www.reddit.com/r/ClaudeCode/comments/1yc1qs6/built_a_macos_screen_saver_in_ascii_with_claude/).
@@ -48,13 +61,36 @@ It was built with Claude Code. How that went:
        alt="A moon jellyfish close up: its bell pulls in and springs back, it glides towards the eye and tips over, its tentacles and mouth arms trailing">
 </p>
 
+On this page: [Where it runs](#where-it-runs) · [Install](#install) ·
+[Turn it on](#turn-it-on) · [Options](#options) · [Remove it](#remove-it) ·
+[Questions](#questions) · [Working on the code](#working-on-the-code)
+
+## Where it runs
+
+The scenes are written once, in plain Swift and Foundation, and are the same
+on every platform. This is what there is around them today:
+
+| | macOS | Linux |
+| --- | --- | --- |
+| The full-screen screen saver | Yes, on macOS 13 or later. | Yes. On GNOME it starts by itself when the session is idle; elsewhere an idle daemon starts it ([Omarchy](linux/omarchy/README.md)). |
+| The scenes in a terminal | Yes. | Yes, on a Raspberry Pi too. `--saver` lets an idle watcher run it as a screen saver. |
+| The options | The **Options…** window. | The settings window (GTK 4) and a text file. |
+| The music | Yes. | Yes, in the screen saver and the settings window; the terminal version is silent. |
+| Ready-made builds | A Homebrew cask and a disk image. | One command installs it on x86-64; other machines build it from source. |
+
 ## Install
+
+### macOS
+
+It needs macOS 13 or later and runs on Apple silicon and Intel.
 
 **Homebrew**
 
 ```sh
 brew install --cask a0s/ascii-reef/ascii-reef
 ```
+
+A later version comes with `brew upgrade --cask ascii-reef`.
 
 **Disk image.** Download `AsciiReef.dmg` from the
 [latest release](https://github.com/a0s/ascii-reef/releases/latest) and open it.
@@ -78,12 +114,63 @@ make install
 `make run` opens the saver in a window if you want a look before installing;
 `make reef`, `make aquarium` and `make forest` open one scene by name.
 
-It needs macOS 13 or later and runs on Apple silicon and Intel.
+The terminal version builds on a Mac as well, the same way as on Linux.
 
-To remove it: `brew uninstall --cask ascii-reef`, or delete
-`~/Library/Screen Savers/AsciiReef.saver`.
+### Linux
+
+**One command**, for this user, on x86-64 with glibc 2.38 or later (Ubuntu
+24.04, Debian 13, Fedora 39, Arch, Omarchy and the like):
+
+```sh
+curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh
+```
+
+It downloads the latest release, checks it against its checksum and puts the
+screen saver, the settings window and the music under `~/.local`. Libraries it
+needs and does not find (SDL2, Cairo, OpenGL ES, GTK 4, libmpv) it installs
+with apt, pacman or dnf, which asks for your password. On GNOME it also adds a
+user service that starts the saver when the session is idle. Run the same
+command again for a later version.
+
+**From source**, on other machines or to work on it: a Swift toolchain from
+https://www.swift.org/install/ (built and tested with 6.4.3).
+
+```sh
+git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef
+```
+
+**In a terminal.** The three scenes, in a terminal with 24-bit colour such as
+alacritty, kitty, foot, WezTerm, Konsole or GNOME Terminal (`--256` makes do
+with 256 colours). It has run on x86-64 Linux and on a Raspberry Pi CM4.
+
+```sh
+cd terminal
+make
+build/asciireef
+```
+
+`make install` copies it to `/usr/local/bin`. The program carries the Swift
+runtime, so it runs where Swift is not installed.
+[terminal/README.md](terminal/README.md) has the keys, the command line and
+the build for a Raspberry Pi.
+
+**The screen saver and the settings window** for the desktop. They need the
+development files of SDL2, Cairo, OpenGL ES, GTK 4 and, for the music, libmpv:
+`libsdl2-dev libcairo2-dev libgles-dev libgtk-4-dev libmpv-dev` on Ubuntu and
+Debian, `sdl2 cairo libglvnd gtk4 mpv` on Arch.
+
+```sh
+cd linux
+make
+make install-gnome    # or make install where it is not GNOME
+```
+
+See [linux/README.md](linux/README.md).
 
 ## Turn it on
+
+### macOS
 
 On macOS 14 and later the screen saver lives inside the wallpaper settings.
 
@@ -105,19 +192,65 @@ bottom of the list.
 
 To see it right away without waiting: `open -a ScreenSaverEngine`.
 
+### Linux
+
+**On GNOME** there is no place for a screen saver in Settings: GNOME itself only
+blanks and locks the screen (**Settings → Power → Screen Blank**, **Settings →
+Privacy → Screen Lock**). The installer adds a user service instead, which
+starts the reef on every display when nobody has touched anything for the time
+set as **Start after** in the settings window, two minutes unless set (or
+Never); any
+key, a click or the mouse ends it. Set Screen Blank later than that, or the
+screen goes dark first: the settings window says when GNOME blanks it and warns
+when that comes before the reef. When the screen goes dark or locks, the reef
+ends, music and all. **Show it now** in the settings window starts it at once.
+The settings window is in the menu as **ASCII Reef**.
+
+**Elsewhere** an idle daemon starts `ascii-reef --screensaver`; Enter, Escape or
+`SIGTERM` ends it, and `--wake-on-input` makes any key or the mouse end it too.
+[linux/omarchy](linux/omarchy/README.md) sets that up on Omarchy.
+
+**In a terminal** `build/asciireef` runs the scenes in the terminal it is started in. Left and
+Right change the scene, Up and Down lay the same scene out anew, and `q` or Esc
+quits. The font size of the terminal is the size of the characters: a smaller
+font gives a finer grid.
+
+As a screen saver: `asciireef --saver` keeps the arrow keys for the scenes and
+ends on any other key, a click or a move of the mouse, so an idle watcher can
+start it and anything you do puts it away. Nothing here sets such a watcher up
+for you.
+
 ## Options
 
-The **Options…** button in System Settings opens a window with a scene running
-in it and the options beside it. What you change shows in the scene at once and
-is saved as you change it. The window can be resized and zoomed.
+The options are the same on macOS and on Linux. Where they are set differs.
 
-- **Play ambient music.** On by default. It plays while the options are open,
-  so the volume can be set by ear; the small preview in System Settings stays
-  silent either way.
+**macOS.** The **Options…** button in System Settings opens a window with a
+scene running in it and the options beside it. What you change shows in the
+scene at once and is saved as you change it. The window can be resized and
+zoomed.
+
+**Linux.** The settings window, **ASCII Reef** in the menu or
+`ascii-reef-settings`, is that window for the Linux desktop: the same options,
+with the scene they belong to running beside them, and the music playing while
+it is open. It keeps them in `~/.config/ascii-reef/settings.toml` (or under
+`$XDG_CONFIG_HOME`), and the screen saver and the terminal version read that
+file when they start. It is a text file with a
+comment above every setting that says what it does and what it can be, so it
+can be edited by hand as well. `asciireef --check-settings` says what in it
+cannot be read, and when nothing is wrong writes it out whole, every setting
+with its default. What `asciireef` is given on its command line goes over the
+file.
+
+For the saver as a whole:
+
+- **Play ambient music.** On by default. On the Mac it plays while the options
+  are open, so the volume can be set by ear; the small preview in System
+  Settings stays silent either way. On Linux the settings window plays it the
+  same way; the terminal version is silent.
 - **Volume.**
-- **Show the status line.** That is the `chars 3995   30 fps`
-  readout in the top left corner.
-- **Character size.** For both scenes, down to 2 by 4 pixels and up to 200%
+- **Show the status line.** That is the `chars 3995   30 fps` readout in the
+  top left corner. Off by default.
+- **Character size.** For every scene, down to 2 by 4 pixels and up to 200%
   of the default. Smaller characters draw the same scene on a finer grid: at
   50% a 14-inch MacBook gets about 380 by 120 characters instead of 190 by 62,
   and the fish and the anemone come out in finer detail. Larger ones draw it
@@ -127,16 +260,24 @@ is saved as you change it. The window can be resized and zoomed.
   pixels the characters are dots and the picture is all but a plain 3D one.
   Smaller characters cost more CPU, about in step with the number of cells:
   on an M2 the picture keeps up down to about a quarter of the default size
-  at 30 frames a second, and down to about a third at 60.
+  at 30 frames a second, and down to about a third at 60. In a terminal the
+  font size of the terminal does this, and the option is not used.
 - **Frame rate.** 30 or 60 frames a second. At 60 everything moves more
   smoothly, for twice the work; the default is 30.
 - **Screen saver.** The scene the screen saver shows: **Reef**, **Aquarium**,
   **Kelp forest** or **Random**, one of the three picked each time the screen
   saver starts and for each display on its own. The default is Random.
+- **Start after.** Linux only: how long nobody touches anything before the
+  screen saver starts, from 1 to 60 minutes, or **Never** to keep it from
+  starting by itself. The default is 2. On the Mac System Settings sets this.
+
+For each scene on its own:
+
 - **Shown here.** The scene in the window, **Reef**, **Aquarium** or **Kelp**. The
   options under it belong to that scene: each scene keeps its own.
 - **Fish.** Whether the fish lives in the scene. On for the reef, off for the
-  aquarium by default: turn it on there and a small clownfish shares the tank.
+  aquarium and the kelp forest by default: turn it on in the aquarium and a
+  small clownfish shares the tank.
 - **How many.** One to five fish. The default is one.
 - **Fish's lowest.** How far down the fish swims. At 0.00 it goes all the way
   down: on the reef in among the arms of the anemone and low over the sand, in
@@ -161,8 +302,9 @@ is saved as you change it. The window can be resized and zoomed.
   +100%. A lighter one hangs in the water between beats and swims gently; a
   heavier one sinks sooner and has to beat harder and more often.
 - **Crab.** Whether a crab lives in the scene, and **how many**: one to
-  five. They go round each other and give up a place another has taken. On by default on the reef and
-  in the aquarium; the kelp forest has no floor, so no crab.
+  five. They go round each other and give up a place another has taken. On by
+  default on the reef and in the aquarium; the kelp forest has no floor, so no
+  crab.
 - **Crab's legs.** How the crab's legs are drawn: **Strokes**, as lines that
   run along them, or **Outlined**, with an outline and a filling like its
   claws. The default is Strokes.
@@ -172,107 +314,112 @@ is saved as you change it. The window can be resized and zoomed.
   forest the **kelp**. All of it is shown by default. Without the anemone the
   sand runs on in dunes where its mound was. The scene starts over, in the
   same place, when one of these changes.
-- **Sizes to 0%** puts the sizes of the scene back; **Start over** begins the
-  scene again; **Zoom** fills the screen with the window or puts it back.
+- **Sizes to 0%** puts the sizes of the scene back, the tentacles, mouth arms
+  and weight with them, and every spread; **Start over** begins the scene
+  again. On the Mac **Zoom** fills the screen with the window or puts it back.
 
-## How it works
+## Remove it
 
-Everything is drawn into a small depth-buffered rasterizer whose pixels are text
-cells. A 14-inch MacBook gets a grid of about 190 by 62 characters.
+### macOS
 
-Characters are chosen the way you would choose them by hand. A filled surface
-takes a glyph from a ramp that goes from light to heavy: `-=+#@&%8BQ$` on the
-fish, `.:;io08` on the anemone. Anything thin, such as a fin ray or the outline
-of an arm, takes the stroke that runs in its direction: `|`, `/`, `\` or `-`.
+With Homebrew: `brew uninstall --cask ascii-reef`. Add `--zap` to remove the
+saved options as well.
 
-| File | What is in it |
-| --- | --- |
-| `common/Engine/CellBuffer.swift` | The rasterizer: triangles, strokes, and the pass that finds the rim of each shape. |
-| `common/Engine/Seabed.swift` | The floor: low dunes and the rise the anemone sits on, as a height map that everything stands on. A claw leaves a hollow in it that slowly fills in again. |
-| `common/Engine/Fish.swift` | The clownfish: where it wants to go, how the tail beat pushes it, the bending body, the face, and fins made of single rays. |
-| `common/Engine/Crab.swift` | The crab, a Sally Lightfoot that keeps to the background: it runs sideways in short bursts behind and beside the anemone on eight legs that each find their own footing, stops dead, picks at the sand with its claws, wipes an eye, climbs in among the arms, and puts its claws up and darts away when the fish comes close. Its eyes look about on their own, on stalks that bend. |
-| `common/Engine/Jellyfish.swift` | The moon jellyfish: a bell whose wall is pulled in by its ring muscle and springs back, the push of that wall on the water, which is all that moves and turns it, and the tentacles and mouth arms, chains that the water around the bell takes along. |
-| `common/Engine/Forest.swift` | The kelp forest: open water, and stands of kelp rising through it from below the picture. |
-| `common/Engine/Kelp.swift` | The kelp: a long thin stem from the floor to the surface, held taut between the two, small plump leaves all round it with their tips up, and an amber float swelling it here and there. It cannot lean: a slow bend runs up it as along a string, and it gives a little to whoever pushes through. |
-| `common/Engine/Anemone.swift` | The anemone: a low body and the arms that grow from it. Each arm is a chain of points that sways in the surge, springs back and moves out of the way of the fish and the crab. |
-| `common/Engine/Scene.swift` | Light shafts, the sand with its lit crests and ripple marks, the silt the crab stirs up, drifting specks, bubbles and sea fans, plus the step that turns shaded cells into characters. |
-| `macos/Sources/Renderer.swift` | One full-screen Metal pass that looks each pixel up in a glyph atlas and adds a soft glow. |
-| `macos/Sources/AsciiReefView.swift` | The `ScreenSaverView`. |
+Otherwise delete `~/Library/Screen Savers/AsciiReef.saver`, or
+`/Library/Screen Savers/AsciiReef.saver` if you dragged it onto the folder in
+the disk image. In a checkout `make uninstall` deletes the first of the two.
 
-The scenes in `common/Engine` are plain Swift and Foundation, the same on every
-platform. `common/Kit` holds what each front-end needs around them: the options
-and their defaults, the settings file, how a picture is cut into cells and how
-a frame is composed. What is only the Mac's is in `macos/`; other platforms get
-a folder of their own beside it.
-[docs/PLATFORMS.md](docs/PLATFORMS.md) says what to touch on every platform
-when a creature, a scene or an option is added.
+The options are kept apart from the saver, in
+`~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/Library/Application Support/com.a0s.AsciiReef`.
+Delete that folder to forget them.
 
-Working a frame out takes about 2 ms on an M-series Mac. The saver draws 30 or
-60 frames a second. Several displays take turns on one thread while that keeps
-up, and each goes to a thread of its own when it does not.
+### Linux
 
-## The music
-
-`macos/Resources/ambient.m4a` is not a recording. `macos/Tools/music/main.swift` generates
-it: slow pads in D minor over a low drone, filtered noise for the water, a few
-glassy notes, bubbles, and a distant call now and then, all in a large reverb.
-The loop is 192 seconds long and periodic, so it repeats without a seam.
-
-`make music` renders it again. Change the seed or the chords in the source to
-get a different piece.
-
-## Make targets
-
-| Target | Result |
-| --- | --- |
-| `make` | `build/AsciiReef.saver`, universal (arm64 and x86_64) |
-| `make install` | builds it, copies it to `~/Library/Screen Savers` and restarts the processes that host it |
-| `make run` | opens the saver in a window, with sound |
-| `make stage` | opens what **Options…** opens: a scene with its options beside it |
-| `make crab` | opens the crab alone, close up: `1` switches how its legs are drawn, `2` its restless fits |
-| `make jelly` | opens a jellyfish alone in open water: `1` to `5` how many, `[` `]` its tentacles, `,` `.` its mouth arms, `;` `'` its weight, `-` `=` its size |
-| `make check` | loads the bundle and draws 30 frames without showing anything |
-| `make frame` | renders one frame to `build/frame.png` |
-| `make promo` | renders 16:9 and 9:16 preview clips with sound into `promo/` (needs ffmpeg) |
-| `make music` | regenerates the ambient loop |
-| `make thumbnail` | regenerates the thumbnail shown in System Settings |
-| `make zip` | `build/AsciiReef.saver.zip` |
-| `make notarize SIGN_ID=…` | signs with a Developer ID, notarizes and staples |
-| `make dmg` | `build/AsciiReef.dmg`, signed and notarized as well when `SIGN_ID` is set |
-
-`build/reef-render --text` prints a frame as plain text.
-
-## From the command line
-
-`macos/Tools/reefctl` does what System Settings does, without the clicking:
-
-| Command | Result |
-| --- | --- |
-| `reefctl status` | what is chosen, the idle time, the options, the host processes |
-| `reefctl use [path.saver]` | makes ASCII Reef the screen saver on every display |
-| `reefctl idle 60` | starts the saver after 60 idle seconds (`0`: never) |
-| `reefctl get` | the options, as the saver reads them |
-| `reefctl set music=off volume=0.4 hud=on lowest=0.5 outline=off charsize=0.6 fps=60` | changes them; a running saver picks them up on the next frame |
-| `reefctl start` / `reefctl stop` | starts the saver now / dismisses it with a press of shift (the lock screen comes up if a password is required) |
-| `reefctl hosts` | the `legacyScreenSaver` processes, how long they have run, their CPU, what they loaded |
-| `reefctl reset` | ends the hosts and restarts WallpaperAgent: the next run loads the bundle fresh |
-| `reefctl options` | what **Options…** opens, without System Settings |
-| `reefctl log [minutes]` | what the saver logged (it notes each start, stop and dismissal) |
-
-After a new copy is installed, the hosts and WallpaperAgent keep the old code
-until they are restarted. `make install` and the Homebrew cask restart them.
-
-## In a terminal
-
-`terminal/` builds the same three scenes for a terminal with 24-bit colour,
-from `common/` as it is; the arrow keys move between them. It has run on
-x86-64 Linux, on a Raspberry Pi CM4 and on a Mac, and reads its options from
-`~/.config/ascii-reef/settings.toml`. See
-[terminal/README.md](terminal/README.md).
+Installed with the one command:
 
 ```sh
-cd terminal && make && build/asciireef
+curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall
 ```
+
+Built from source: `make uninstall` in `linux/`, and if you ran `make install`
+in `terminal/`, delete `/usr/local/bin/asciireef`. Either way the settings stay
+in `~/.config/ascii-reef`; delete that folder to forget them.
+
+## Questions
+
+**How do I turn the music off?**
+On the Mac open **Options…** and untick **Play ambient music**; **Volume** is
+right under it. If the music plays although the box is unticked, the copy is
+1.0.2 or older: on macOS 26 those lost the setting, and 1.0.3 put that right.
+Get the current one with `brew upgrade --cask ascii-reef` or from the
+[latest release](https://github.com/a0s/ascii-reef/releases/latest). On Linux
+the settings window has the same box, and the music plays while it is open. The
+terminal version has no music.
+
+**How much CPU, memory and battery does it take?**
+On the Mac, working one frame out takes about 2 ms on an M2, for any of the
+three scenes on the grid of a 14-inch MacBook, and the saver draws 30 frames a
+second unless you choose 60. For the saver as a whole there is one
+measurement, of 1.4.0, before the jellyfish came: an M2 with three displays
+showing the reef took about 31% of one core at 30 frames a second and 64% at
+60, at the default character size
+([the table](https://github.com/a0s/ascii-reef/issues/2#issuecomment-7448358581)).
+Two options move that: **Frame rate** at 60 is twice the work, and smaller
+characters cost about in step with the number of cells.
+
+In a terminal, a frame of 213 by 60 characters takes 3.2 to 3.7 ms on an
+x86-64 cloud machine and 14.6 to 16.1 ms on a Raspberry Pi CM4, which spends
+about half of one core on it at 30 frames a second. The table is in
+[terminal/README.md](terminal/README.md#speed).
+
+Memory and battery have not been measured, so there is no figure for them
+here. On the Mac, since 1.0.5, a saver that has been dismissed does not go on
+drawing out of sight: a minute after you are back it stops, and the process
+that hosts it quits. In Activity Monitor that process is `legacyScreenSaver`.
+
+**Does it run on my Linux desktop? On Omarchy?**
+Yes. On x86-64 with glibc 2.38 or later one command installs it, see
+[Install](#linux). On GNOME it starts by itself when the session is idle; on
+Omarchy [linux/omarchy](linux/omarchy/README.md) puts it in place of Omarchy's
+own screen saver; anywhere else an idle daemon can run `ascii-reef
+--screensaver`. On other machines, ARM ones too, it is built from source, and
+the terminal version runs wherever there is a terminal with 24-bit colour.
+
+**Is there a Windows version?**
+No. There is none here and none is planned for now.
+
+**Can I make a scene of my own?**
+Yes. A scene is a habitat in `common/Engine`, as `Reef.swift`,
+`Aquarium.swift` and `Forest.swift` are, entered in the list of scenes in
+`common/Kit/Scenes.swift`; from there it reaches every platform.
+[docs/PLATFORMS.md](docs/PLATFORMS.md) lists every place a new scene, creature
+or option has to reach. On a Mac `make stage` shows the scene running with its
+options beside it while you work on it, and `build/reef-render` draws a frame
+of it to a PNG or as plain text; on Linux `asciireef --dump` prints frames as
+text. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). A step-by-step guide is
+not written yet ([#13](https://github.com/a0s/ascii-reef/issues/13)).
+
+**What is the music, and how was it made?**
+It is not a recording, and no samples are in it. A program in this repository,
+`macos/Tools/music/main.swift`, works it out: slow pads in D minor over a low
+drone, filtered noise for the water, a few glassy notes, bubbles, and a distant
+call now and then, all in a large reverb. The loop is 192 seconds long and
+periodic, so it repeats without a seam. `make music` renders it again; change
+the seed or the chords in the source to get a different piece.
+
+## Working on the code
+
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): how a frame is made, what is in
+  which file, how to build and check each platform, the make targets, the
+  tools for looking at a scene, `reefctl` for driving the macOS screen saver
+  from a terminal, and how the music is generated.
+- [docs/PLATFORMS.md](docs/PLATFORMS.md): which folder owns what, what to touch
+  on every platform when a creature, a scene or an option is added, and what to
+  run before a pull request.
+- [CHANGELOG.md](CHANGELOG.md): what each version brought.
+
+The character size option and the terminal version came in as pull requests
+from other people.
 
 ## Credits
 

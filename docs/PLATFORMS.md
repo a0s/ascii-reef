@@ -32,7 +32,8 @@ front-ends would have to write the same thing, it belongs in `common/`.
 3. The options windows, by hand, in the same order on both: `macos/Sources/Stage.swift`
    and `linux/settings/Controls.swift`.
 4. `terminal/main.swift`: a key or a flag, if it is something to switch on and off.
-5. The README's table of files and its description of the options; `CHANGELOG.md`.
+5. The table of files in [DEVELOPMENT.md](DEVELOPMENT.md) and the README's
+   description of the options; `CHANGELOG.md`.
 
 ### A new scene
 
