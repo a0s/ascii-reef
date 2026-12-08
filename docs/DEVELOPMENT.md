@@ -26,7 +26,8 @@ The scenes in `common/Engine` are plain Swift and Foundation, the same on every
 platform. `common/Kit` holds what each front-end needs around them: the options
 and their defaults, the settings file, how a picture is cut into cells and how
 a frame is composed. What is only the Mac's is in `macos/`; the terminal
-version is in `terminal/` and the Linux desktop in `linux/`.
+version is in `terminal/`, the Linux desktop in `linux/` and the site, with the
+scenes running in a browser, in `web/`.
 
 | File | What is in it |
 | --- | --- |
@@ -62,6 +63,7 @@ version is in `terminal/` and the Linux desktop in `linux/`.
 | `linux/settings/` | The settings window of the Linux desktop, in GTK 4, with the music while it is open. |
 | `linux/gnome/` | The user service that starts the saver when a GNOME session is idle, and the menu entry. |
 | `linux/install.sh` | The one-command install from a release (`install-linux.sh` among its files). |
+| `web/main.swift`, `web/site/` | The site: the same scenes compiled to WebAssembly and drawn on the page with WebGL. |
 
 ## Building
 
@@ -124,6 +126,18 @@ Run in `linux/`. See [linux/README.md](../linux/README.md).
 | `make install-gnome` | also the user service that starts the saver when a GNOME session is idle |
 | `make dist` | `build/ascii-reef-linux-<arch>.tar.gz` and its `.sha256`, what `install.sh` installs |
 | `make uninstall` | takes all of that away again |
+| `make clean` | deletes `build/` |
+
+### The site: make targets
+
+Run in `web/`. See [web/README.md](../web/README.md).
+
+| Target | Result |
+| --- | --- |
+| `make` | `build/site`, the whole site |
+| `make wasm` | only `build/site/reef.wasm`; needs Swift's SDK for WebAssembly |
+| `make pages` | only the page around it |
+| `make serve` | serves it on http://localhost:8731 |
 | `make clean` | deletes `build/` |
 
 ### The checks every platform shares

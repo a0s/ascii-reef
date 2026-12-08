@@ -1,0 +1,303 @@
+import { loadEngine, Tank, Clock } from './reef.js';
+
+const root = document.documentElement;
+root.classList.add('js');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (selector, within = document) => within.querySelector(selector);
+const $$ = (selector, within = document) => [...within.querySelectorAll(selector)];
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+// what is on the page arrives as it is scrolled to
+
+const arriving = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        arriving.unobserve(e.target);
+        if (e.target.matches('[data-decode]')) decode(e.target); else e.target.classList.add('in');
+    }
+}, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+$$('.reveal, [data-decode]').forEach((el) => arriving.observe(el));
+
+/// A label settles out of the characters the scenes are drawn with.
+function decode(el) {
+    if (calm) return;
+    const text = el.textContent, ramp = '.:;-=+*/|ox08#%@', steps = 22;
+    let step = 0;
+    const timer = setInterval(() => {
+        step++;
+        const settled = Math.floor(text.length * step / steps);
+        el.textContent = [...text].map((c, i) => (i < settled || c === ' ' ? c : pick([...ramp]))).join('');
+        if (step >= steps) clearInterval(timer);
+    }, 32);
+}
+
+if (!calm) {
+    const bubbles = $('.bubbles');
+    for (let i = 0; i < 18; i++) {
+        const b = document.createElement('span');
+        b.textContent = pick(['o', 'o', 'O', '.', '°']);
+        const seconds = 20 + Math.random() * 26;
+        b.style.cssText = `left:${(Math.random() * 100).toFixed(1)}%;font-size:${(11 + Math.random() * 13).toFixed(0)}px;` +
+            `animation-duration:${seconds.toFixed(1)}s;animation-delay:${(-Math.random() * seconds).toFixed(1)}s;` +
+            `--sway:${(Math.random() * 80 - 40).toFixed(0)}px`;
+        bubbles.append(b);
+    }
+}
+
+// sand along the bottom of the page
+
+function sand() {
+    const wave = $('.wave'), cols = Math.ceil(wave.clientWidth / 7.4) + 4;
+    wave.textContent = [0.3, 0.72, 1].map((share) =>
+        Array.from({ length: cols }, () => (Math.random() < share ? pick(':.:.:_') : ' ')).join('')).join('\n');
+}
+sand();
+let sanded;
+addEventListener('resize', () => { clearTimeout(sanded); sanded = setTimeout(sand, 200); });
+
+// commands to copy
+
+for (const block of $$('.code')) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'copy';
+    button.setAttribute('aria-label', 'Copy the command');
+    button.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText($('pre', block).textContent.trim());
+            button.textContent = 'copied';
+        } catch {
+            getSelection().selectAllChildren($('pre', block));
+            button.textContent = 'selected';
+        }
+        button.classList.add('done');
+        setTimeout(() => { button.textContent = 'copy'; button.classList.remove('done'); }, 1600);
+    });
+    block.append(button);
+}
+
+// a platform at a time
+
+const tabs = $$('[role=tab]');
+function choose(tab, focus = false) {
+    for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute('aria-selected', on);
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    }
+    if (focus) tab.focus();
+}
+tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => {
+        choose(tab);
+        history.replaceState(null, '', `#${tab.id.slice(4)}`);
+    });
+    tab.addEventListener('keydown', (e) => {
+        const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!by) return;
+        e.preventDefault();
+        choose(tabs[(i + by + tabs.length) % tabs.length], true);
+    });
+});
+const platform = navigator.userAgentData?.platform || navigator.platform || '';
+const named = document.getElementById(`tab-${location.hash.slice(1)}`);
+if (named) { choose(named); $('#install').scrollIntoView(); }
+else if (/linux/i.test(platform) && !/android/i.test(navigator.userAgent)) choose($('#tab-linux'));
+
+// the ambient loop
+
+const ambient = $('#ambient'), soundButtons = [$('#sound'), $('#listen')];
+function sound(on) {
+    ambient.volume = 0.5;
+    if (on) ambient.play().catch(() => sound(false)); else ambient.pause();
+    $('#sound').textContent = on ? 'Sound on' : 'Sound off';
+    $('#listen').textContent = on ? 'Stop' : 'Listen';
+    soundButtons.forEach((b) => b.setAttribute('aria-pressed', on));
+}
+soundButtons.forEach((b) => b.addEventListener('click', () => sound(ambient.paused)));
+
+// the scenes, live
+
+function press(group, button) {
+    $$('button', group).forEach((b) => b.setAttribute('aria-pressed', b === button));
+}
+
+function withoutEngine() {
+    root.classList.add('no-live');
+    $('.still').hidden = false;
+    for (const canvas of $$('canvas[data-tank]')) {
+        const picture = new Image();
+        picture.loading = 'lazy';
+        picture.alt = canvas.getAttribute('aria-label');
+        picture.src = `https://raw.githubusercontent.com/a0s/ascii-reef/main/docs/${canvas.dataset.tank === 'crab' ? 'crab' : 'jelly'}.gif`;
+        canvas.replaceWith(picture);
+    }
+    $$('.glass figcaption').forEach((caption) => { caption.textContent = caption.textContent.replace('live · ', ''); });
+}
+
+async function live() {
+    const engine = await loadEngine('reef.wasm');
+    await document.fonts.load('500 16px "JetBrains Mono"').catch(() => {});
+    const clock = new Clock();
+    clock.paused = calm;
+    const settle = (tank) => { for (let i = 0; i < 75; i++) tank.frame(1 / 30); };
+
+    const hero = new Tank($('#sea'), engine, { kind: 'reef' });
+    if (calm) settle(hero);
+    clock.add(hero, { lead: true });
+    hero.frame(1 / 30);
+    root.classList.add('live');
+
+    const status = $('#status');
+    clock.onRate = (rate) => {
+        status.textContent = `chars ${hero.chars}   ${clock.paused ? 'paused' : `${Math.round(rate)} fps`}`;
+    };
+
+    $('#scenes').addEventListener('click', (e) => {
+        const button = e.target.closest('button');
+        if (!button) return;
+        press($('#scenes'), button);
+        hero.show(button.dataset.scene);
+        if (clock.paused) settle(hero);
+    });
+    $('#anew').addEventListener('click', () => { hero.show(hero.kind); if (clock.paused) settle(hero); });
+
+    const pause = $('#pause');
+    const paused = (on) => {
+        clock.paused = on;
+        pause.textContent = on ? 'Play' : 'Pause';
+        pause.setAttribute('aria-pressed', on);
+    };
+    paused(calm);
+    pause.addEventListener('click', () => paused(!clock.paused));
+
+    watching(hero.canvas.parentElement);
+
+    const later = window.requestIdleCallback ?? ((run) => setTimeout(run, 300));
+    later(() => {
+        // close up: larger than the scene makes them
+        const closer = { crab: { crabSize: 0.5 }, jellyfish: { jellySize: 0.9 } };
+        for (const canvas of $$('canvas[data-tank]')) {
+            const tank = new Tank(canvas, engine, { kind: canvas.dataset.tank, options: closer[canvas.dataset.tank] });
+            if (calm) settle(tank);
+            clock.add(tank);
+        }
+        options(new Tank($('#stage'), engine, { kind: 'reef' }), clock, settle);
+    });
+}
+
+/// "Just watch", and the page left alone: what is written over the scene goes away, as a screen saver's desktop does.
+function watching(hero) {
+    let since = 0, from = null, resting;
+    const leave = () => {
+        if (!root.classList.contains('watching')) return;
+        root.classList.remove('watching');
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+    $('#watch').addEventListener('click', () => {
+        root.classList.add('watching');
+        since = performance.now();
+        from = null;
+        hero.requestFullscreen?.().catch(() => {});
+    });
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) leave(); });
+
+    const stir = (e) => {
+        if (root.classList.contains('watching')) {
+            // the pointer rests where the button was: only a real move ends it
+            if (performance.now() - since < 700) return;
+            if (e.type === 'pointermove') {
+                from ??= [e.clientX, e.clientY];
+                if (Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 12) return;
+            }
+            leave();
+        }
+        root.classList.remove('idle');
+        clearTimeout(resting);
+        if (!calm) resting = setTimeout(() => { if (scrollY < 80 && !document.hidden) root.classList.add('idle'); }, 25000);
+    };
+    for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll']) {
+        addEventListener(type, stir, { passive: true });
+    }
+    stir({ type: 'start' });
+}
+
+/// The options beside the scene they belong to, as in the screen saver's own window.
+function options(stage, clock, settle) {
+    const panel = $('#panel'), scenes = $('#stage-scenes'), scenery = $('#scenery');
+    const sceneryOf = {
+        reef: [['anemone', 'Anemone and its mound'], ['fans', 'Red sea fans']],
+        aquarium: [['stones', 'Stones'], ['grass', 'Sea grass'], ['clam', 'Clam']],
+        forest: [['kelp', 'Kelp']],
+    };
+    const shown = (input) => {
+        const v = Number(input.value), out = input.parentElement.querySelector('output');
+        if (out) out.textContent = 'percent' in input.dataset ? `${v > 0 ? '+' : ''}${Math.round(v * 100)}%` : String(v);
+    };
+    const changed = () => { if (clock.paused) stage.frame(1 / 30); };
+
+    function sync() {
+        for (const flag of $$('[data-flag]', panel)) {
+            const group = flag.closest('fieldset');
+            const none = flag.dataset.flag === 'crab' && stage.kind === 'forest';
+            flag.checked = !none && stage.get(flag.dataset.flag) !== 0;
+            flag.disabled = none;
+            group.disabled = !flag.checked;
+            const note = $('.note', group);
+            if (note) note.hidden = !none;
+        }
+        for (const input of $$('[data-option]', panel)) {
+            input.value = stage.get(input.dataset.option);
+            shown(input);
+        }
+        scenery.replaceChildren(...sceneryOf[stage.kind].map(([name, title]) => {
+            const label = document.createElement('label'), box = document.createElement('input');
+            box.type = 'checkbox';
+            box.checked = !stage.hidden.has(name);
+            box.addEventListener('change', () => { stage.hide(name, !box.checked); if (clock.paused) settle(stage); });
+            label.append(box, ` ${title}`);
+            return label;
+        }));
+    }
+
+    panel.addEventListener('input', (e) => {
+        const input = e.target;
+        if (input.dataset.flag) {
+            stage.set(input.dataset.flag, input.checked ? 1 : 0);
+            input.closest('fieldset').disabled = !input.checked;
+        } else if (input.dataset.option) {
+            stage.set(input.dataset.option, input.value);
+            shown(input);
+        } else return;
+        changed();
+    });
+
+    const size = $('#char-size');
+    let sizing;
+    size.addEventListener('input', () => {
+        size.parentElement.querySelector('output').textContent = `${size.value}%`;
+        clearTimeout(sizing);
+        sizing = setTimeout(() => { stage.setCharSize(size.value / 100); if (clock.paused) settle(stage); }, 90);
+    });
+
+    scenes.addEventListener('click', (e) => {
+        const button = e.target.closest('button');
+        if (!button) return;
+        press(scenes, button);
+        stage.show(button.dataset.scene);
+        if (clock.paused) settle(stage);
+        sync();
+    });
+    $('#start-over').addEventListener('click', () => { stage.show(stage.kind); if (clock.paused) settle(stage); });
+
+    stage.fit();
+    if (clock.paused) settle(stage);
+    clock.add(stage);
+    sync();
+}
+
+live().catch((error) => {
+    console.warn('ASCII Reef: no live scene here,', error);
+    withoutEngine();
+});

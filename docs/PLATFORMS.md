@@ -14,6 +14,7 @@ scene works everywhere in the release that brings it.
 | `macos/` | The screen saver bundle, its Metal renderer, the options window, the tools. | Anything Apple. |
 | `terminal/` | The scenes in a terminal with 24-bit colour: Linux, a Raspberry Pi, a Mac. | Foundation and libc. |
 | `linux/` | The Linux desktop: the settings window (GTK 4) and, to come, the full-screen saver. | GTK 4, Cairo, OpenGL. |
+| `web/` | The site: the scenes compiled to WebAssembly and drawn on the page. | The Swift standard library and WASI's C library; in the page, WebGL 2. |
 
 Front-ends never hold what a scene does or what an option means. If two
 front-ends would have to write the same thing, it belongs in `common/`.
@@ -32,7 +33,9 @@ front-ends would have to write the same thing, it belongs in `common/`.
 3. The options windows, by hand, in the same order on both: `macos/Sources/Stage.swift`
    and `linux/settings/Controls.swift`.
 4. `terminal/main.swift`: a key or a flag, if it is something to switch on and off.
-5. The table of files in [DEVELOPMENT.md](DEVELOPMENT.md) and the README's
+5. The site, if it is worth showing there: a control in `web/site/index.html`
+   with the option's key, and a sentence about it.
+6. The table of files in [DEVELOPMENT.md](DEVELOPMENT.md) and the README's
    description of the options; `CHANGELOG.md`.
 
 ### A new scene
@@ -45,7 +48,9 @@ front-ends would have to write the same thing, it belongs in `common/`.
    and tabs of both options windows, the choice of a random scene, the
    settings file and the macOS property list are built from that list.
 3. What is still written by hand: the `Makefile`'s scene targets and
-   `make check`'s runs of the host, and `macos/Tools/reefctl`.
+   `make check`'s runs of the host, `macos/Tools/reefctl`, and on the site the
+   list of scenes in `web/main.swift` and `web/site/reef.js` and their buttons
+   and scenery in `web/site/`.
 4. `make -C common check` says what does not agree with the list: a
    `SceneChoice` without its scene, scenery of a scene that is not shown, a
    scene that draws nothing.
@@ -59,8 +64,8 @@ whatever each front-end does with it.
 ### A change to how a frame looks
 
 The Metal shader in `macos/Sources/Renderer.swift`, `Compose.swift` and
-`Raster.swift`, and the desktop saver's OpenGL shader on Linux, are four
-writings of one picture: they change together. `build/reef-render --cpu` draws a
+`Raster.swift`, the desktop saver's OpenGL shader on Linux and the site's in
+`web/site/reef.js` are five writings of one picture: they change together. `build/reef-render --cpu` draws a
 frame with `Raster`; next to the same frame from Metal it must stay within 1/255
 a channel.
 
@@ -83,4 +88,7 @@ a channel.
 - Linux, on a Linux machine with Swift: `make -C terminal check`, `make -C linux`,
   and the settings window opened once. For a Raspberry Pi 4 the aarch64 build
   is run under `qemu-aarch64 -cpu cortex-a72`.
+- The site, where Swift's SDK for WebAssembly is installed: `make -C web`, and
+  the page opened once. It is the build that says when `common/` has come to
+  use something of Foundation that `web/Foundation.swift` does not have.
 - CodeQL runs on every pull request to `main` and has to pass before it merges.
