@@ -7,6 +7,7 @@
 #                   (needs sway, grim, wtype, jq, python3-pyatspi)
 #   make install    both, for this user, under $(PREFIX) (~/.local): the settings window in the menu
 #   make install-gnome   also starts the saver when a GNOME session is idle (a user service)
+#   make dist       build/ascii-reef-linux-ARCH.tar.gz and its .sha256, what install.sh installs
 #   make uninstall
 #   make clean
 #
@@ -35,7 +36,7 @@ PREFIX     ?= $(HOME)/.local
 HERE       := $(PREFIX)/share/ascii-reef
 UNITS      := $(HOME)/.config/systemd/user
 
-.PHONY: all check ui-check install install-gnome uninstall clean
+.PHONY: all check ui-check install install-gnome dist uninstall clean
 
 all: build/ascii-reef build/ambient.m4a build/ascii-reef-settings
 
@@ -85,6 +86,15 @@ install-gnome: install
 	systemctl --user daemon-reload
 	systemctl --user enable --now ascii-reef-idle.service
 	systemctl --user restart ascii-reef-idle.service
+
+DIST := ascii-reef-linux-$(shell uname -m).tar.gz
+dist: all
+	rm -rf build/dist && mkdir -p build/dist/ascii-reef
+	cp build/ascii-reef build/ascii-reef-settings build/ambient.m4a gnome/ascii-reef-idle gnome/ascii-reef-idle.service \
+		gnome/ascii-reef-settings.desktop build/dist/ascii-reef/
+	strip build/dist/ascii-reef/ascii-reef build/dist/ascii-reef/ascii-reef-settings
+	tar czf build/$(DIST) --owner=0 --group=0 -C build/dist ascii-reef
+	cd build && sha256sum $(DIST) > $(DIST).sha256
 
 uninstall:
 	-systemctl --user disable --now ascii-reef-idle.service 2>/dev/null

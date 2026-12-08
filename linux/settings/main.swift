@@ -11,7 +11,13 @@ import Foundation
 
 var path = SettingsFile.defaultPath()
 var mute = false
-var args = CommandLine.arguments.dropFirst()
+/// with the Swift runtime linked in statically, newer glibc leaves CommandLine.arguments empty; /proc has them
+func processArguments() -> [String] {
+    if !CommandLine.arguments.isEmpty { return CommandLine.arguments }
+    guard let raw = FileManager.default.contents(atPath: "/proc/self/cmdline") else { return [] }
+    return raw.split(separator: 0, omittingEmptySubsequences: false).dropLast().map { String(decoding: $0, as: UTF8.self) }
+}
+var args = processArguments().dropFirst()
 while let a = args.popFirst() {
     switch a {
     case "--settings": if let p = args.popFirst() { path = p }
