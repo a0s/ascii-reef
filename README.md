@@ -198,7 +198,8 @@ To see it right away without waiting: `open -a ScreenSaverEngine`.
 blanks and locks the screen (**Settings → Power → Screen Blank**, **Settings →
 Privacy → Screen Lock**). The installer adds a user service instead, which
 starts the reef on every display when nobody has touched anything for the time
-set as **Start after** in the settings window, two minutes unless set; any
+set as **Start after** in the settings window, two minutes unless set (or
+Never); any
 key, a click or the mouse ends it. Set Screen Blank later than that, or the
 screen goes dark first: the settings window says when GNOME blanks it and warns
 when that comes before the reef. When the screen goes dark or locks, the reef
@@ -267,8 +268,8 @@ For the saver as a whole:
   **Kelp forest** or **Random**, one of the three picked each time the screen
   saver starts and for each display on its own. The default is Random.
 - **Start after.** Linux only: how long nobody touches anything before the
-  screen saver starts, from 1 to 60 minutes. The default is 2. On the Mac
-  System Settings sets this.
+  screen saver starts, from 1 to 60 minutes, or **Never** to keep it from
+  starting by itself. The default is 2. On the Mac System Settings sets this.
 
 For each scene on its own:
 
