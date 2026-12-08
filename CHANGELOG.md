@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.6.0
+
+- Linux. The screen saver runs on a Linux desktop: full screen on every
+  display, a scene of its own on each, with the ambient music, and the same
+  options as on the Mac in a settings window of its own (GTK 4), the scene
+  running beside them and the music playing while it is open, so the volume
+  can be set by ear. On GNOME, which has no place for a screen saver, a user
+  service starts it when nobody has touched anything for the time set as
+  **Start after** (1 to 60 minutes, or Never); any key, a click or the mouse
+  ends it, and so does GNOME blanking or locking the screen, music and all.
+  The window says when GNOME blanks the screen and warns when that comes
+  before the reef; **Show it now** starts it at once. On Omarchy it can take
+  the place of Omarchy's own screen saver. One command installs it on x86-64
+  (Ubuntu 24.04, Debian 13, Fedora, Arch and the like), with the libraries it
+  needs from the system's packages:
+  `curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh`.
+  The Linux port was started by @crisdias.
+- A terminal version: the three scenes as 24-bit coloured text in a terminal,
+  on Linux (a Raspberry Pi too) or a Mac, with `--saver` for an idle watcher
+  to run it as a screen saver. Contributed by @stephenbuildsstuff.
+- The anemone's arms no longer bounce back like springs when a fish or a
+  jellyfish has gone through them: they drift back slowly and stop, as the
+  jellyfish's own tentacles do.
+- The status line is off by default and shows only the characters and the
+  frames a second.
+- A setting at the very end of its range (a size of -95%, say) was read back
+  from the settings file as out of range and reset.
+- The sources moved into `common/` (the scenes and what every platform shares)
+  and `macos/`, ready for other platforms.
+
 ## 1.5.0
 
 - Jellyfish. A moon jellyfish, Aurelia aurita, drifts over the anemone: a
