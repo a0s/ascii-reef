@@ -123,9 +123,47 @@ kbd { padding: 0.1em 0.5em; margin-right: 0.25em; border: 1px solid var(--line-s
   font: 500 13px/1 var(--mono);
 }
 .mark { font: 600 13px/1 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; text-decoration: none; }
-.links { display: flex; gap: clamp(16px, 2.6vw, 34px); }
-.links a { color: var(--dim); text-decoration: none; padding: 6px 0; transition: color 0.2s; }
-.links a:hover { color: var(--ink); }
+.links { display: flex; align-items: center; gap: clamp(16px, 2.6vw, 34px); }
+.links .nav { color: var(--dim); text-decoration: none; padding: 6px 0; transition: color 0.2s; }
+.links .nav:hover { color: var(--ink); }
+
+.coffee {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px 7px 12px;
+  border: 1px solid rgba(255, 138, 61, 0.45);
+  border-radius: 999px;
+  background: rgba(255, 138, 61, 0.08);
+  color: var(--ink);
+  font: 500 12.5px/1 var(--mono);
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background 0.25s, border-color 0.25s, color 0.25s, transform 0.25s var(--ease);
+}
+.coffee .cup { position: relative; color: var(--coral); font-weight: 700; letter-spacing: -0.04em; transition: color 0.25s; }
+.coffee .steam {
+  position: absolute;
+  left: 0.1em;
+  bottom: 100%;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: rgba(255, 190, 140, 0.75);
+  opacity: 0;
+  animation: steam 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes steam {
+  0% { opacity: 0; transform: translateY(4px); }
+  35% { opacity: 0.8; }
+  70%, 100% { opacity: 0; transform: translateY(-5px); }
+}
+.coffee:hover { background: var(--coral); border-color: var(--coral); color: var(--on-coral); transform: translateY(-1px); }
+.coffee:hover .cup { color: var(--on-coral); }
+.coffee:hover .steam { color: rgba(255, 190, 140, 0.95); animation-duration: 1.6s; }
 
 .copy {
   position: absolute;
@@ -519,7 +557,10 @@ details[open] > :not(summary) { animation: surface 0.4s var(--ease); }
 
 @media (max-width: 760px) {
   body { font-size: 16px; }
-  .links a:nth-child(-n + 2) { display: none; }
+  .links .nav:nth-child(-n + 3) { display: none; }
+  .coffee .say::before { content: 'Coffee'; }
+  .coffee .say { font-size: 0; }
+  .coffee .say::before { font-size: 12.5px; }
   .copy { top: 84px; transform: none; }
   .scrim {
     background:
@@ -546,5 +587,5 @@ details[open] > :not(summary) { animation: surface 0.4s var(--ease); }
   html { scroll-behavior: auto; }
   .bubbles { display: none; }
   .js .reveal, .js .copy > *, .js .bar, .js .deck, .sheet:not([hidden]), details[open] > :not(summary) { animation: none; transition: none; opacity: 1; transform: none; }
-  .glass figcaption::before { animation: none; }
+  .glass figcaption::before, .coffee .steam { animation: none; }
 }
