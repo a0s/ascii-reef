@@ -42,6 +42,18 @@ func on(_ object: UnsafeMutableRawPointer?, _ signal: String, notify: Bool = fal
     g_signal_connect_data(object, signal, callback, data, nil, GConnectFlags(rawValue: 0))
 }
 
+/// `close-request` on a window: `action` runs, and the window closes; GTK reads what the handler returns
+func onClose(_ window: Widget, _ action: @escaping () -> Void) {
+    let h = Handler(action)
+    handlers.append(h)
+    let f: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> gboolean = { _, d in
+        Unmanaged<Handler>.fromOpaque(d!).takeUnretainedValue().call()
+        return 0
+    }
+    g_signal_connect_data(window, "close-request", unsafeBitCast(f, to: GCallback.self),
+                          Unmanaged.passUnretained(h).toOpaque(), nil, GConnectFlags(rawValue: 0))
+}
+
 func label(_ text: String, small: Bool = false, dim: Bool = false) -> Widget {
     let l = gtk_label_new(text)!
     gtk_label_set_xalign(cast(l), 0)

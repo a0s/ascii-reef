@@ -1,0 +1,13 @@
+[Unit]
+Description=ASCII Reef screen saver when the GNOME session is idle
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# SDL draws on Wayland itself where it can, through XWayland where not
+Environment=SDL_VIDEODRIVER=wayland,x11
+ExecStart=%h/.local/share/ascii-reef/ascii-reef-idle
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

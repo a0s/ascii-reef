@@ -1,0 +1,67 @@
+#!/bin/bash
+# Starts the ASCII Reef screen saver when a GNOME session has been idle for a
+# while: GNOME has no place for a screen saver of someone else's, so this asks
+# it how long nobody has touched anything and starts the reef full screen on
+# every display. Any key, a click or the mouse ends it. GNOME still blanks and
+# locks the screen on its own timer (Settings > Power, Privacy > Screen Lock).
+#
+#   ascii-reef-idle [SECONDS]   start after this many idle seconds; without it, after
+#                               ASCII_REEF_IDLE seconds, or the minutes the settings
+#                               window sets (idleMinutes in settings.toml), or 2 minutes
+set -u
+
+settings=${XDG_CONFIG_HOME:-$HOME/.config}/ascii-reef/settings.toml
+# read again on every round, so a change in the settings window holds at once
+wait_for() {
+    local s=${1:-${ASCII_REEF_IDLE:-}}
+    if [ -z "$s" ]; then
+        local m
+        m=$(sed -n 's/^idleMinutes = \([0-9][0-9]*\)$/\1/p' "$settings" 2>/dev/null | head -1)
+        s=$(( ${m:-2} * 60 ))
+    fi
+    case $s in ''|*[!0-9]*) echo "ascii-reef-idle: the idle time is a number of seconds, not $s" >&2; exit 2;; esac
+    echo "$s"
+}
+wait_for "${1:-}" >/dev/null || exit 2
+saver=${ASCII_REEF:-$(dirname "$(readlink -f "$0")")/ascii-reef}
+
+idle_ms() {
+    gdbus call --session --dest org.gnome.Mutter.IdleMonitor \
+        --object-path /org/gnome/Mutter/IdleMonitor/Core \
+        --method org.gnome.Mutter.IdleMonitor.GetIdletime 2>/dev/null | sed -n 's/^(uint64 \([0-9]*\),)$/\1/p'
+}
+
+# the screen is locked or blanked: nothing to show it on
+locked() {
+    gdbus call --session --dest org.gnome.ScreenSaver --object-path /org/gnome/ScreenSaver \
+        --method org.gnome.ScreenSaver.GetActive 2>/dev/null | grep -q true
+}
+
+# something asked for the screen to stay as it is, a video playing for one (8: idle)
+inhibited() {
+    gdbus call --session --dest org.gnome.SessionManager --object-path /org/gnome/SessionManager \
+        --method org.gnome.SessionManager.IsInhibited 8 2>/dev/null | grep -q true
+}
+
+shown=
+# stopped itself: the saver it started goes too
+trap '[ -n "$shown" ] && kill $shown 2>/dev/null; exit 0' TERM INT HUP
+
+while sleep 5; do
+    idle=$(idle_ms)
+    [ -n "$idle" ] || continue
+    after=$(wait_for "${1:-}") || exit 2
+    if [ "$idle" -ge $((after * 1000)) ] && ! locked && ! inhibited; then
+        "$saver" --screensaver --wake-on-input &
+        shown=$!
+        # GNOME blanks and locks on its own timer: then nobody sees it, so the music and the drawing stop too
+        while kill -0 $shown 2>/dev/null; do
+            sleep 2
+            locked && kill $shown 2>/dev/null
+        done
+        wait $shown
+        shown=
+        # whatever ended it was someone coming back or the screen going dark: wait for the next time
+        sleep 5
+    fi
+done
