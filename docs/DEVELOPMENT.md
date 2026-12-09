@@ -171,6 +171,23 @@ a change that is not meant to alter the picture and compare the two outputs:
 they must be the same. Compare on one machine only, as frames differ between
 platforms.
 
+A change that is meant to alter what the animals do is held to numbers instead.
+`build/check metrics SEEDS MINUTES` runs the reef, the aquarium and the kelp
+forest without drawing them, each with three sets of options (as the scene
+begins; five of each of the three animals; and those with nine probes besides),
+for that many seeds of that many minutes, and prints one line a measure: how
+deep any two trunks are in one another, how far anyone goes below the sand,
+into the clam, past the glass or out of its room, who stops on its way, how
+fast and how jerkily each goes, how much of the time it is in the picture, and
+what each of the three does that is its own, from the fish's bolt when the crab
+puts its claws up to the jellyfish's beat. The lines named `timing.` depend on
+the machine. `build/check metrics-diff BASE NEW` puts two such reports side by
+side and says of each measure whether the new one is within the tolerances at
+the top of `common/Check/MetricsDiff.swift`; a file of tolerances given after
+the two comes before them. Eight seeds of ten minutes take about four minutes on
+an M2 Max and ten on an M2. Seeds go two apart from the first (`FIRST`, 1 unless given):
+the dice of a place begin alike for an odd seed and the one after it.
+
 ## Looking at a scene on a Mac
 
 `build/reef-render` (built by `make frame`, or `make build/reef-render`) draws

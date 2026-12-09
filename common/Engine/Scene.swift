@@ -48,6 +48,8 @@ final class ReefScene {
     private var silt: [Silt] = []
     /// how many specks of it there are now
     var siltCount: Int { silt.count }
+    /// and how many have gone up since the scene began
+    private(set) var siltRaised = 0
     private var acc: Float = 0
     /// dice for the silt the added species raise
     private var stirRng: RNG
@@ -347,6 +349,7 @@ final class ReefScene {
             let a = dice.range(0, TAU), away = V3(cos(a), 0, sin(a))
             silt.append(Silt(p: at + away * dice.range(0, 0.03) + V3(0, 0.012, 0),
                              v: away * out + V3(0, up, 0), age: 0, life: life, grain: grain))
+            siltRaised += 1
         }
         let much = 0.4 + 0.6 * force
         for _ in 0..<Int(3 + 13 * force) {

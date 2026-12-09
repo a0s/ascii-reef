@@ -72,8 +72,21 @@ case "cells" where arguments.count == 2:
     exit(0)
 case "celldiff" where arguments.count == 3:
     exit(compareCells(arguments[1], arguments[2]))
-case "cells", "celldiff":
-    FileHandle.standardError.write("usage: build/check cells DIR | build/check celldiff DIR_A DIR_B\n".data(using: .utf8)!)
+case "metrics" where (3...4).contains(arguments.count):
+    guard let seeds = Int(arguments[1]), let minutes = Int(arguments[2]), seeds > 0, minutes > 0,
+          let first = arguments.count == 4 ? UInt64(arguments[3]) : 1 else { break }
+    Creatures.with([Probe.self]) { printMetrics(seeds: seeds, minutes: minutes, first: first) }
+    exit(0)
+case "metrics-diff" where (3...4).contains(arguments.count):
+    exit(diffMetrics(arguments[1], arguments[2], tolerances: arguments.count == 4 ? arguments[3] : nil))
+default:
+    break
+}
+switch arguments.first {
+case "cells", "celldiff", "metrics", "metrics-diff":
+    FileHandle.standardError.write(("usage: build/check cells DIR | build/check celldiff DIR_A DIR_B\n"
+                                    + "       build/check metrics SEEDS MINUTES [FIRST_SEED] | build/check metrics-diff BASE NEW [TOLERANCES]\n")
+                                   .data(using: .utf8)!)
     exit(2)
 default:
     break

@@ -158,7 +158,7 @@ final class Crab: Veteran {
     private var mouthLeft: Float = 5
 
     private var target: V3
-    private var walking = false
+    private(set) var walking = false
     private var foraging = true
     private var inAnemone = false
     private var busyLeft: Float = 6
@@ -168,7 +168,7 @@ final class Crab: Veteran {
     private var punt: Float = 0
     private var puntRate: Float = 2
     private var burstLeft: Float = 1.5
-    private var pauseLeft: Float = 0
+    private(set) var pauseLeft: Float = 0
     private var detour: Float = 0
     private var dart: Float = 0
     private var dartLeft: Float = 0
