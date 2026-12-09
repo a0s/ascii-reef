@@ -832,8 +832,9 @@ final class Jellyfish: Veteran {
                 let p = pos + out * f.r[i] + axis * f.y[i]
                 let sp = cam.project(p)
                 let dim = 0.5 + 0.5 * cam.fog(sp.z)
-                // clear jelly: brightest where the eye looks along it, at its edges
-                let along = 1 - abs(simd_dot(n, norm(cam.pos - p)))
+                // clear jelly: brightest where the eye looks along it, at its edges. Seen straight on, the dot
+                // can round to a hair over 1, and pow of anything below 0 is NaN, which brings the saver down
+                let along = max(0, 1 - abs(simd_dot(n, norm(cam.pos - p))))
                 let ripple = 0.86 + 0.28 * vnoise(p.x * 3.1 + time * 0.9, p.y * 2.2 + p.z * 3.1 - time * 0.6)
                 let l = (0.36 + 0.55 * pow(along, 1.4) + 0.3 * max(0, simd_dot(n, lightDir))) * ripple
                 outer[i * NT + j] = Vtx(s: sp, lum: min(l, 1) * dim, p: V3(s, ca, sa))
