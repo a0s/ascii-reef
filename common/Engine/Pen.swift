@@ -7,13 +7,11 @@ struct Pen {
     let cam: Camera
     private let buf: CellBuffer
     private let ids: Ids
-    private let veteran: Bool
 
-    init(_ buf: CellBuffer, _ cam: Camera, ids: Ids, veteran: Bool) {
+    init(_ buf: CellBuffer, _ cam: Camera, ids: Ids) {
         self.buf = buf
         self.cam = cam
         self.ids = ids
-        self.veteran = veteran
     }
 
     /// A triangle of points projected with `cam`. `part` is one of `Species.parts`, from 0: each part gets a rim of
@@ -28,12 +26,13 @@ struct Pen {
         buf.thread(a, b, mat: Mat.creature, oid: ids.oid(part), lumA: lumA, lumB: lumB, par: par)
     }
 
-    /// One cell at a projected point, for a feature smaller than a cell.
+    /// One cell at a projected point, for a feature smaller than a cell. It is kept a little nearer than it is, so
+    /// that it shows on the surface it sits on: see `CellBuffer.dot`.
     @inline(__always) func dot(_ s: V3, lum: Float, par: V3, part: Int = 0) {
         buf.dot(s, mat: Mat.creature, oid: ids.oid(part), lum: lum, par: par)
     }
 
-    /// The object ids of one animal: its parts in order, in one run, or in two for the crab.
+    /// The object ids of one animal: its parts in order, in one run, or in two for the crab and the fish.
     struct Ids {
         private let first: Int
         private let split: Int
@@ -58,17 +57,6 @@ struct Pen {
             let k = Int(oid) - first
             return k >= split ? k - gap : k
         }
-    }
-
-    /// Debt, to go with the next step: finished characters straight into the picture, as the fish still draws its
-    /// fin rays and its small eye. Only the species that came with the project have it; nil for any other.
-    var veteranGlyphs: Glyphs? { veteran ? Glyphs(buf: buf) : nil }
-
-    struct Glyphs {
-        fileprivate let buf: CellBuffer
-
-        @inline(__always) func stroke(_ a: V3, _ b: V3, _ c: V3) { buf.stroke(a, b, c) }
-        @inline(__always) func plot(_ s: V3, _ g: UInt8, _ c: V3) { buf.plot(s, g, c) }
     }
 }
 

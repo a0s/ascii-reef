@@ -369,7 +369,7 @@ func checkVeterans() {
     expect(keys == olderSpecies, "the species that came with the project are \(keys), in this order")
     guard let fish = reef.troupe(Fish.species.key), let crab = reef.troupe(Crab.species.key),
           let jelly = reef.troupe(Jellyfish.species.key) else { expect(false, "the reef has not every veteran"); return }
-    expect(fish.oids == [[1..<2], [301..<302], [302..<303], [303..<304], [304..<305]],
+    expect(fish.oids == [[1..<2, 310..<312]] + (1..<5).map { [(300 + $0)..<(301 + $0), (310 + 2 * $0)..<(312 + 2 * $0)] },
            "the fish draw with the object ids \(fish.oids)")
     expect(crab.oids == [[2..<5, 10..<60]] + (1..<5).map { [(800 + 64 * $0)..<(803 + 64 * $0), (808 + 64 * $0)..<(858 + 64 * $0)] },
            "the crabs draw with the object ids \(crab.oids)")

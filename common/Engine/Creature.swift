@@ -240,7 +240,13 @@ struct Room {
 
 /// Where in the sand silt is to be raised; the scene raises it once every animal has had its step.
 final class Stirred {
-    var list: [(at: V3, force: Float)] = []
+    fileprivate(set) var list: [(at: V3, force: Float)] = []
+
+    /// Hands over each place stirred since the last time, and forgets them.
+    func drain(_ each: (_ at: V3, _ force: Float) -> Void) {
+        for s in list { each(s.at, s.force) }
+        list.removeAll(keepingCapacity: true)
+    }
 }
 
 /// Everything an animal is told about the scene on each step.
@@ -257,7 +263,18 @@ struct World {
     let bodies: [Body]
     /// the way the light comes from: a unit vector towards it
     let light: V3
-    let stirred: Stirred
+    private let stirred: Stirred
+
+    init(time: Float, clock: Clock, scene: SceneKind, room: Room, current: V3, bodies: [Body], light: V3, stirred: Stirred) {
+        self.time = time
+        self.clock = clock
+        self.scene = scene
+        self.room = room
+        self.current = current
+        self.bodies = bodies
+        self.light = light
+        self.stirred = stirred
+    }
 
     /// Raises silt from the sand under this place, 0...1 how much; nothing where there is no bare sand.
     func stir(at p: V3, force: Float) {

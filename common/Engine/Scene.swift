@@ -158,7 +158,7 @@ final class ReefScene {
             if veteran == nil { nextId += t.animals.count }
             troupes.append(t)
         }
-        stirred.list.removeAll()
+        stirred.drain { _, _ in }
     }
 
     /// The troupe of a species, by its key.
@@ -242,12 +242,11 @@ final class ReefScene {
     /// Once everyone has stepped: the added ones are kept out of everyone, and the silt they raised goes up.
     private func afterGuests() {
         keepGuestsApart()
-        for s in stirred.list {
-            let x = s.at.x, z = s.at.z
-            guard place.walkable, seabed.stone(x, z) == 0, seabed.bare || seabed.spread(x, z) > 1.05 else { continue }
-            raise(at: V3(x, seabed.height(x, z), z), force: s.force, dig: false, dice: &stirRng)
+        stirred.drain { at, force in
+            let x = at.x, z = at.z
+            guard place.walkable, seabed.stone(x, z) == 0, seabed.bare || seabed.spread(x, z) > 1.05 else { return }
+            raise(at: V3(x, seabed.height(x, z), z), force: force, dig: false, dice: &stirRng)
         }
-        stirred.list.removeAll(keepingCapacity: true)
     }
 
     /// An animal of an added species cannot be where anyone else is. Each is a rod from its front to its back with
@@ -395,7 +394,7 @@ final class ReefScene {
         buf.clear()
         place.draw(buf, t: time, cast: { cam in
             guard let world = seen else { return }
-            for (g, tag) in zip(guests, guestTags) { g.draw(Pen(buf, cam, ids: idsOf[tag.k], veteran: tag.veteran), world: world) }
+            for (g, tag) in zip(guests, guestTags) { g.draw(Pen(buf, cam, ids: idsOf[tag.k]), world: world) }
         }, silt: drawSilt)
         resolve()
         for i in lit.indices { lit[i] = .zero }
@@ -409,7 +408,7 @@ final class ReefScene {
     private func castShadows(_ world: World?) {
         guard place.walkable, let world = world else { return shadows.clear() }
         var casters: [(at: V3, extent: Float)] = []
-        var who: [(animal: Creature, ids: Pen.Ids, veteran: Bool)] = []
+        var who: [(animal: Creature, ids: Pen.Ids)] = []
         let reach = shadows.light.farthest
         for (g, tag) in zip(guests, guestTags) {
             let at = kept[tag.k].pos
@@ -419,10 +418,10 @@ final class ReefScene {
             guard low - seabed.height(at.x, at.z) < reach else { continue }
             // what sticks out of its trunk, legs and fins, reaches about half its size further
             casters.append((at, radius + max(along, 0.5 * Kept.measure(g.size))))
-            who.append((g, idsOf[tag.k], tag.veteran))
+            who.append((g, idsOf[tag.k]))
         }
         shadows.make(casters, floor: seabed.height) { map, eye in
-            for w in who { w.animal.draw(Pen(map, eye, ids: w.ids, veteran: w.veteran), world: world) }
+            for w in who { w.animal.draw(Pen(map, eye, ids: w.ids), world: world) }
         }
     }
 
@@ -440,7 +439,7 @@ final class ReefScene {
             if f < 0.5 {
                 guard p.x >= 0, p.y >= 0, p.x < Float(cols), p.y < Float(rows) else { continue }
                 let m = buf.mat[Int(p.y) * cols + Int(p.x)]
-                if m != Mat.empty && m != Mat.sand && m != Mat.direct { continue }
+                if m != Mat.empty && m != Mat.sand && m != Mat.direct && m != Mat.fan { continue }
             }
             buf.plot(p, f > 0.5 ? ch(":") : ch("."), dust * ((0.4 + 0.6 * f) * cam.fog(p.z)))
         }

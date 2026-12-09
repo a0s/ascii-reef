@@ -63,8 +63,7 @@ func printFrames() {
 let arguments = Array(CommandLine.arguments.dropFirst())
 if arguments.first == "frames" {
     // `frames probe`: the same with a species added and left off, which must change nothing
-    if arguments.dropFirst().first == "probe" { Creatures.all.append(Probe.self) }
-    printFrames()
+    Creatures.with(arguments.dropFirst().first == "probe" ? [Probe.self] : []) { printFrames() }
     exit(0)
 }
 switch arguments.first {
@@ -79,138 +78,135 @@ case "cells", "celldiff":
 default:
     break
 }
-Creatures.all.append(Probe.self)
-
 var failures = 0
 func expect(_ ok: Bool, _ what: @autoclosure () -> String) {
     if !ok { failures += 1; print("FAIL: \(what())") }
 }
 
-// one list of scenes, and everything else agrees with it
-let shown = SceneKind.shown.map(\.rawValue)
-expect(SceneChoice.allCases.map(\.rawValue) == shown + ["random"],
-       "SceneChoice has \(SceneChoice.allCases.map(\.rawValue)); it should be the scenes \(shown) and random")
-for thing in Scenery.allCases {
-    expect(SceneKind.shown.contains(thing.scene), "\(thing) belongs to \(thing.scene), which is not a scene that is shown")
-}
-for kind in SceneKind.shown {
-    expect(!kind.title.isEmpty && !kind.tab.isEmpty, "\(kind) has no title")
-}
-expect(Set(SceneKind.shown.map(\.plistPrefix)).count == SceneKind.shown.count, "two scenes share a property list prefix")
+// the checks of an added species: one is added for all of them, and two more each for its own
+Creatures.with([Probe.self]) {
 
-// every option has its own name, a sentence and a range
-checkSpecies()
-for keys in [SceneOptions.fields.map(\.key), Preferences.fields.map(\.key)] {
-    expect(Set(keys).count == keys.count, "an option's key is used twice: \(keys)")
-}
-for f in SceneOptions.fields { expect(f.doc.count > 5, "\(f.key) says nothing about itself") }
-for f in Preferences.fields { expect(f.doc.count > 5, "\(f.key) says nothing about itself") }
+    // one list of scenes, and everything else agrees with it
+    let shown = SceneKind.shown.map(\.rawValue)
+    expect(SceneChoice.allCases.map(\.rawValue) == shown + ["random"],
+           "SceneChoice has \(SceneChoice.allCases.map(\.rawValue)); it should be the scenes \(shown) and random")
+    for thing in Scenery.allCases {
+        expect(SceneKind.shown.contains(thing.scene), "\(thing) belongs to \(thing.scene), which is not a scene that is shown")
+    }
+    for kind in SceneKind.shown {
+        expect(!kind.title.isEmpty && !kind.tab.isEmpty, "\(kind) has no title")
+    }
+    expect(Set(SceneKind.shown.map(\.plistPrefix)).count == SceneKind.shown.count, "two scenes share a property list prefix")
 
-// the settings file: the defaults read back without a problem, and so does every value changed
-let blank = SettingsFile.parse(SettingsFile.render(Preferences()))
-expect(blank.problems.isEmpty && blank.values == Preferences(), "the default settings file does not read back: \(blank.problems)")
-var changed = Preferences()
-changed.scene = SceneChoice.allCases[1]
-changed.volume = 0.35
-changed.fps = Preferences.rates.last ?? 30
-for (i, kind) in SceneKind.shown.enumerated() {
-    var o = changed.options(for: kind)
-    o.fish.toggle()
-    o.fishCount = 2 + i
-    o.tentacles = 0.5 + Float(i) / 4
-    // the ends of a range read back too
-    o.fishSize = -0.95
-    o.crabSize = 2
-    o.hidden = Set(Scenery.allCases.filter { $0.scene == kind }.prefix(1))
-    changed.set(o, for: kind)
-}
-let back = SettingsFile.parse(SettingsFile.render(changed))
-expect(back.problems.isEmpty && back.values == changed, "changed settings do not read back: \(back.problems)")
-let text = SettingsFile.render(Preferences())
-checkSpeciesOptions()
+    // every option has its own name, a sentence and a range
+    checkSpecies()
+    for keys in [SceneOptions.fields.map(\.key), Preferences.fields.map(\.key)] {
+        expect(Set(keys).count == keys.count, "an option's key is used twice: \(keys)")
+    }
+    for f in SceneOptions.fields { expect(f.doc.count > 5, "\(f.key) says nothing about itself") }
+    for f in Preferences.fields { expect(f.doc.count > 5, "\(f.key) says nothing about itself") }
 
-// a whole number far out of its range, or no number at all, does not stop the program; nor is a number that is
-// not one kept, to be handed to a scene
-for f in SceneOptions.fields {
-    for v in [1e300, -1e300, Double.nan, Double.infinity, -Double.infinity] {
-        var o = SceneKind.reef.defaults
-        f.put(&o, .number(v))
-        switch (f.kind, f.get(o)) {
-        case (.whole(let r), .whole(let n)): expect(r.contains(n), "\(f.key) set to \(v) is \(n)")
-        case (.number, .number(let d)): expect(d.isFinite && f.accepts(.number(d)), "\(f.key) set to \(v) is \(d)")
-        default: break
+    // the settings file: the defaults read back without a problem, and so does every value changed
+    let blank = SettingsFile.parse(SettingsFile.render(Preferences()))
+    expect(blank.problems.isEmpty && blank.values == Preferences(), "the default settings file does not read back: \(blank.problems)")
+    var changed = Preferences()
+    changed.scene = SceneChoice.allCases[1]
+    changed.volume = 0.35
+    changed.fps = Preferences.rates.last ?? 30
+    for (i, kind) in SceneKind.shown.enumerated() {
+        var o = changed.options(for: kind)
+        o.fish.toggle()
+        o.fishCount = 2 + i
+        o.tentacles = 0.5 + Float(i) / 4
+        // the ends of a range read back too
+        o.fishSize = -0.95
+        o.crabSize = 2
+        o.hidden = Set(Scenery.allCases.filter { $0.scene == kind }.prefix(1))
+        changed.set(o, for: kind)
+    }
+    let back = SettingsFile.parse(SettingsFile.render(changed))
+    expect(back.problems.isEmpty && back.values == changed, "changed settings do not read back: \(back.problems)")
+    let text = SettingsFile.render(Preferences())
+    checkSpeciesOptions()
+
+    // a whole number far out of its range, or no number at all, does not stop the program; nor is a number that is
+    // not one kept, to be handed to a scene
+    for f in SceneOptions.fields {
+        for v in [1e300, -1e300, Double.nan, Double.infinity, -Double.infinity] {
+            var o = SceneKind.reef.defaults
+            f.put(&o, .number(v))
+            switch (f.kind, f.get(o)) {
+            case (.whole(let r), .whole(let n)): expect(r.contains(n), "\(f.key) set to \(v) is \(n)")
+            case (.number, .number(let d)): expect(d.isFinite && f.accepts(.number(d)), "\(f.key) set to \(v) is \(d)")
+            default: break
+            }
         }
     }
-}
-for f in Preferences.fields {
-    for v in [1e300, -1e300, Double.nan, Double.infinity] {
-        var p = Preferences()
-        f.put(&p, .number(v))
-        switch (f.kind, f.get(p)) {
-        case (.whole(let r), .whole(let n)): expect(r.contains(n), "\(f.key) set to \(v) is \(n)")
-        case (.wholes(let all), .whole(let n)): expect(all.contains(n), "\(f.key) set to \(v) is \(n)")
-        case (.number, .number(let d)): expect(d.isFinite && f.accepts(.number(d)), "\(f.key) set to \(v) is \(d)")
-        default: break
+    for f in Preferences.fields {
+        for v in [1e300, -1e300, Double.nan, Double.infinity] {
+            var p = Preferences()
+            f.put(&p, .number(v))
+            switch (f.kind, f.get(p)) {
+            case (.whole(let r), .whole(let n)): expect(r.contains(n), "\(f.key) set to \(v) is \(n)")
+            case (.wholes(let all), .whole(let n)): expect(all.contains(n), "\(f.key) set to \(v) is \(n)")
+            case (.number, .number(let d)): expect(d.isFinite && f.accepts(.number(d)), "\(f.key) set to \(v) is \(d)")
+            default: break
+            }
         }
     }
-}
-let huge = SettingsFile.parse("fps = 1e30\nidleMinutes = -1e30\n[reef]\nfishCount = 1e30\njellyCount = 1e30\nprobeCount = -1e30\n")
-let hugeReef = huge.values.options(for: .reef)
-expect(huge.problems.count == 5 && huge.values.fps == Preferences().fps && huge.values.idleMinutes == 0 && hugeReef.fishCount == 5
-       && hugeReef.jellyCount == 5 && hugeReef.options(for: Probe.species).count == 1,
-       "whole numbers far out of range are not read as the nearest they can be: \(huge.problems)")
-for kind in SceneKind.shown { expect(text.contains("[\(kind.rawValue)]"), "the settings file has no [\(kind.rawValue)]") }
+    let huge = SettingsFile.parse("fps = 1e30\nidleMinutes = -1e30\n[reef]\nfishCount = 1e30\njellyCount = 1e30\nprobeCount = -1e30\n")
+    let hugeReef = huge.values.options(for: .reef)
+    expect(huge.problems.count == 5 && huge.values.fps == Preferences().fps && huge.values.idleMinutes == 0 && hugeReef.fishCount == 5
+           && hugeReef.jellyCount == 5 && hugeReef.options(for: Probe.species).count == 1,
+           "whole numbers far out of range are not read as the nearest they can be: \(huge.problems)")
+    for kind in SceneKind.shown { expect(text.contains("[\(kind.rawValue)]"), "the settings file has no [\(kind.rawValue)]") }
 
-// every scene draws, with its own defaults, at a few sizes of character
-for kind in SceneKind.shown {
-    for charSize in [0.5, 1.0] {
-        guard let layout = Layout(width: 1280, height: 800, charSize: charSize) else {
-            expect(false, "no layout for 1280x800"); continue
+    // every scene draws, with its own defaults, at a few sizes of character
+    for kind in SceneKind.shown {
+        for charSize in [0.5, 1.0] {
+            guard let layout = Layout(width: 1280, height: 800, charSize: charSize) else {
+                expect(false, "no layout for 1280x800"); continue
+            }
+            let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
+                                  density: layout.density, scattered: true)
+            kind.defaults.apply(to: scene)
+            for _ in 0..<60 { scene.advance(1 / 30) }
+            scene.render()
+            expect(scene.charCount > layout.cols * layout.rows / 50,
+                   "\(kind) at character size \(charSize) drew only \(scene.charCount) characters")
         }
-        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
-                              density: layout.density, scattered: true)
-        kind.defaults.apply(to: scene)
-        for _ in 0..<60 { scene.advance(1 / 30) }
-        scene.render()
-        expect(scene.charCount > layout.cols * layout.rows / 50,
-               "\(kind) at character size \(charSize) drew only \(scene.charCount) characters")
     }
-}
 
-checkPen()
-let probes = checkProbes()
-checkKeepingApart()
-checkTelling()
-checkVeterans()
-Creatures.all.append(Ball.self)
-let astray = checkShadows()
-let shade = checkFloorShade()
-Creatures.all.removeLast()
-Creatures.all.append(Rogue.self)
-let faults = checkRogue()
-Creatures.all.removeLast()
-let pace = checkSmallJellyfish()
+    checkPen()
+    let probes = checkProbes()
+    checkKeepingApart()
+    checkTelling()
+    checkVeterans()
+    let (astray, shade) = Creatures.with([Ball.self]) { (checkShadows(), checkFloorShade()) }
+    let faults = Creatures.with([Rogue.self]) { checkRogue() }
+    let pace = checkSmallJellyfish()
 
-if failures > 0 {
-    print("\(failures) failed")
-    exit(1)
+    if failures > 0 {
+        print("\(failures) failed")
+        exit(1)
+    }
+    let veterans = Creatures.veterans.count
+    print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) options each and \(Preferences.fields.count) "
+          + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
+          + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface, "
+          + "\(veterans == 1 ? "keeps its" : "keep their") keys and object ids and still \(veterans == 1 ? "gets" : "get") what the seam "
+          + "gives (the start when scattered, the sea fans, the silt and the sounds of the crabs); "
+          + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
+          + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
+          + "draws \(probes) cells or more in every scene, keeps to its room and out of the others; "
+          + "whoever is low over the sand darkens it under them, \(String(format: "%.3f", astray)) from where the light puts the "
+          + "shadow, and high in the water not at all; a crab's shadow is about as large as the crab seen from the light, and "
+          + "drawing everyone again for the light changes nothing anyone does; what stands in a place keeps its light "
+          + "from the floor, worked out once and the same however late: the sand round the anemone gets "
+          + "\(String(format: "%.2f", shade.pool)) of it, the sand before a stone \(String(format: "%.2f", shade.lee)) more than past "
+          + "it, away from the lamp; "
+          + "a pen writes only its own parts' cells, nearer than what is there; "
+          + "nothing an animal hands the scene that is not a number, or is out of all measure, in any of \(faults) places it can, "
+          + "stops it, dims the glow or reaches another animal; the smallest jellyfish swim at \(String(format: "%.2f", pace.small)) "
+          + "at most, those of the usual size at \(String(format: "%.2f", pace.usual))")
 }
-let veterans = Creatures.veterans.count
-print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) options each and \(Preferences.fields.count) "
-      + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
-      + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface, "
-      + "\(veterans == 1 ? "keeps its" : "keep their") keys and object ids and still \(veterans == 1 ? "gets" : "get") what the seam "
-      + "gives (the start when scattered, the sea fans, the silt and the sounds of the crabs); "
-      + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
-      + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
-      + "draws \(probes) cells or more in every scene, keeps to its room and out of the others; "
-      + "whoever is low over the sand darkens it under them, \(String(format: "%.3f", astray)) from where the light puts the "
-      + "shadow, and high in the water not at all; a crab's shadow is about as large as the crab seen from the light, and "
-      + "drawing everyone again for the light changes nothing anyone does; what stands in a place keeps its light "
-      + "from the floor, worked out once and the same however late: the sand round the anemone gets "
-      + "\(String(format: "%.2f", shade.pool)) of it, the sand before a stone \(String(format: "%.2f", shade.lee)) more than past "
-      + "it, away from the lamp; "
-      + "a pen writes only its own parts' cells, nearer than what is there; "
-      + "nothing an animal hands the scene that is not a number, or is out of all measure, in any of \(faults) places it can, "
-      + "stops it, dims the glow or reaches another animal; the smallest jellyfish swim at \(String(format: "%.2f", pace.small)) "
-      + "at most, those of the usual size at \(String(format: "%.2f", pace.usual))")

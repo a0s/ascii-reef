@@ -97,7 +97,7 @@ private struct CellClass: Hashable, Comparable {
 
 private let listedMats: [(mat: UInt8, name: String)] = [
     (Mat.empty, "empty"), (Mat.direct, "direct"), (Mat.sand, "sand"), (Mat.wall, "wall"), (Mat.stone, "stone"),
-    (Mat.arm, "arm"), (Mat.clam, "clam"), (Mat.weed, "weed"), (Mat.kelp, "kelp"),
+    (Mat.arm, "arm"), (Mat.clam, "clam"), (Mat.weed, "weed"), (Mat.kelp, "kelp"), (Mat.fan, "fan"),
 ]
 
 private func cellClass(mat: UInt8, who: UInt8) -> CellClass {

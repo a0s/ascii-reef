@@ -34,6 +34,8 @@ final class Reef: Habitat {
     /// how much of its light the sand keeps in full shadow, and how many times over the anemone and the fans count
     static let shadowed: Float = 0.2
     static let deep: Float = 2
+    /// the object id of the first sea fan; the others follow
+    static let fanOid = 90
 
     /// `bare`: no anemone and no sea fans, the eye close to the sand; `open`: or up in the water over it.
     init(grid: Grid, seed: UInt64, rng: inout RNG, bare: Bool, open: Bool = false, hidden: Set<Scenery> = []) {
@@ -188,21 +190,33 @@ final class Reef: Habitat {
         return q + drag * (0.5 * up)
     }
 
-    /// `rest`: every fan where it rests, as the light the sand keeps sees it.
+    /// `rest`: every fan where it rests, as the light the sand keeps sees it. A branch is a thread that carries which
+    /// way it runs on screen; a knob at a tip is a dot that carries which knob it is, 1 or 2.
     private func drawCorals(_ buf: CellBuffer, _ time: Float, _ eye: Camera, rest: Bool = false) {
-        for c in corals {
+        for (k, c) in corals.enumerated() {
+            let oid = UInt16(Reef.fanOid + k)
             for s in c.segs {
                 let a = eye.project(rest ? s.a : swayed(s.a, c, time))
                 let b = eye.project(rest ? s.b : swayed(s.b, c, time))
-                let lit = (0.35 + 0.9 * (s.b.y - c.foot)) * eye.fog(b.z)
-                buf.stroke(a, b, c.tint * min(lit, 0.85))
+                let lit = min((0.35 + 0.9 * (s.b.y - c.foot)) * eye.fog(b.z), 0.85)
+                buf.thread(a, b, mat: Mat.fan, oid: oid, lumA: lit, lumB: lit, par: V3(b.x - a.x, b.y - a.y, 0))
             }
             for (i, t) in c.tips.enumerated() {
                 let p = eye.project((rest ? t : swayed(t, c, time)) + V3(0, 0.02, 0))
                 let lit = min((0.5 + 0.9 * (t.y - c.foot)) * eye.fog(p.z), 1)
-                buf.plot(V3(p.x, p.y, p.z - 0.01), i % 3 == 0 ? ch("o") : ch("*"), c.tint * lit)
+                buf.dot(p, mat: Mat.fan, oid: oid, lum: lit, par: V3(0, 0, i % 3 == 0 ? 1 : 2))
             }
         }
+    }
+
+    /// A cell of a sea fan: the stroke along its branch, or the knob at a tip, in the fan's own colour.
+    @inline(__always) private func fan(_ buf: CellBuffer, _ i: Int) -> Bool {
+        let k = Int(buf.oid[i]) - Reef.fanOid
+        guard k >= 0 && k < corals.count else { return false }
+        let p = buf.par[i]
+        buf.glyph[i] = p.z == 0 ? strokeGlyph(p.x, p.y) : p.z == 1 ? ch("o") : ch("*")
+        buf.color[i] = corals[k].tint * buf.lum[i]
+        return true
     }
 
     /// The light the anemone and the sea fans keep from the sand, over as much of it as their shadows can reach.
@@ -389,6 +403,9 @@ final class Reef: Habitat {
             buf.glyph[i] = Anemone.ramp[k]
             buf.color[i] = lerp(Anemone.dimTint, Anemone.tipTint, smooth(0.1, 0.65, l)) * (0.3 + 0.72 * l)
             return true
+
+        case Mat.fan:
+            return fan(buf, i)
 
         default:
             return false

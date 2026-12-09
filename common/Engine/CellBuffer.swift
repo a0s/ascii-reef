@@ -14,6 +14,7 @@ enum Mat {
     static let weed: UInt8 = 11   // a blade of sea grass
     static let kelp: UInt8 = 14   // giant kelp: its stems, floats and leaves
     static let creature: UInt8 = 15  // an animal of a species in common/Creatures: it says itself what each of its cells is
+    static let fan: UInt8 = 16    // a sea fan: its branches and the knobs at their tips
 }
 
 struct Vtx {
@@ -143,11 +144,17 @@ final class CellBuffer {
         }
     }
 
-    /// One cell of a shaded object, for a feature smaller than a cell.
+    /// how much nearer than it is a dot is kept, as a share of its depth: about 0.012 in the middle of the reef
+    static let lift: Float = 0.0022
+
+    /// One cell of a shaded object, for a feature smaller than a cell. In the picture it is kept `lift` of its depth
+    /// nearer than it is, so that it shows on the surface it sits on, which is sampled at the middle of the cell; in a
+    /// map of the light it is where it is.
     @inline(__always) func dot(_ s: V3, mat m: UInt8, oid id: UInt16, lum l: Float, par p: V3) {
         guard s.x >= 0, s.y >= 0, s.x < Float(cols), s.y < Float(rows) else { return }
         let i = Int(s.y) * cols + Int(s.x)
-        let z = undersides ? -s.z : s.z
+        let near = undersides || depthOnly ? s.z : s.z * (1 - CellBuffer.lift)
+        let z = undersides ? -near : near
         // a depth that is not a number never passes
         if !(z < depth[i]) { return }
         depth[i] = z

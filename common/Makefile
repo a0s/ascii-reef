@@ -9,10 +9,18 @@ endif
 COMMON := $(wildcard Engine/*.swift Kit/*.swift Creatures/*.swift)
 CHECK  := $(wildcard Check/*.swift)
 
-.PHONY: check frames clean
+# An animal is drawn with its pen alone: no file in Creatures/ may name the picture, the scene, a way round the
+# language's rules or the checks' own list of species.
+FORBIDDEN := CellBuffer ReefScene Mirror( Unmanaged unsafeBitCast withUnsafe .plot( .stroke( Creatures.with
 
-check: build/check
+.PHONY: check lint frames clean
+
+check: lint build/check
 	build/check
+
+lint:
+	@if grep -nF $(foreach w,$(FORBIDDEN),-e '$(w)') Creatures/*.swift; then \
+		echo "lint: the lines above name what an animal may not reach: $(FORBIDDEN)"; exit 1; fi
 
 build/check: $(CHECK) $(COMMON)
 	@mkdir -p build
