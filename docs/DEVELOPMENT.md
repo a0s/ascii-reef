@@ -23,24 +23,31 @@ while that keeps up, and each goes to a thread of its own when it does not.
 ## Where things are
 
 The scenes in `common/Engine` are plain Swift and Foundation, the same on every
-platform. `common/Kit` holds what each front-end needs around them: the options
-and their defaults, the settings file, how a picture is cut into cells and how
-a frame is composed. What is only the Mac's is in `macos/`; the terminal
-version is in `terminal/`, the Linux desktop in `linux/` and the site, with the
-scenes running in a browser, in `web/`.
+platform. The animals are in `common/Creatures`, one file each, and reach the
+scene only through the `Creature` interface. `common/Kit` holds what each
+front-end needs around them: the options and their defaults, the settings
+file, how a picture is cut into cells and how a frame is composed. What is only
+the Mac's is in `macos/`; the terminal version is in `terminal/`, the Linux
+desktop in `linux/` and the site, with the scenes running in a browser, in
+`web/`.
 
 | File | What is in it |
 | --- | --- |
 | `common/Engine/CellBuffer.swift` | The rasterizer: triangles, strokes, and the pass that finds the rim of each shape. |
 | `common/Engine/Scene.swift` | Whoever is in the water and the place they are in: it steps them, keeps them out of one another, raises the silt the crab stirs up, and runs the pass that turns shaded cells into characters. |
-| `common/Engine/Habitat.swift` | What a place has to give the fish, the crab and the jellyfish to be a scene, and the lists of scenes and of scenery. |
+| `common/Engine/Habitat.swift` | What a place has to give the animals to be a scene, and the lists of scenes and of scenery. |
+| `common/Engine/Creature.swift` | What an animal is to the scene: how its species is described to the options, what it is told about the water, the others and the day on each step, and what it has to do. A new animal is written against this file alone. |
+| `common/Engine/Troupe.swift` | The animals of one species in a scene: how many there are, their sizes, and what the options set for them. |
+| `common/Engine/Veteran.swift` | What the three animals that came with the project still get beyond that interface, so that every picture stays as it was. Nothing new uses it. |
+| `common/Engine/SwimBounds.swift`, `common/Engine/CrabGround.swift` | Where the fish may swim and where the crab may walk, as each place describes it. |
 | `common/Engine/Reef.swift` | The open reef: light shafts, the sand with its lit crests and ripple marks, drifting specks, bubbles and sea fans. |
 | `common/Engine/Aquarium.swift` | The aquarium: a small sea-water tank seen through its front glass, with sand banked up to the back, a few stones and a lamp over the water. |
 | `common/Engine/Forest.swift` | The kelp forest: open water, and stands of kelp rising through it from below the picture. |
 | `common/Engine/Seabed.swift` | The floor: low dunes and the rise the anemone sits on, as a height map that everything stands on. A claw leaves a hollow in it that slowly fills in again. |
-| `common/Engine/Fish.swift` | The clownfish: where it wants to go, how the tail beat pushes it, the bending body, the face, and fins made of single rays. |
-| `common/Engine/Crab.swift` | The crab, a Sally Lightfoot that keeps to the background: it runs sideways in short bursts behind and beside the anemone on eight legs that each find their own footing, stops dead, picks at the sand with its claws, wipes an eye, climbs in among the arms, and puts its claws up and darts away when the fish comes close. Its eyes look about on their own, on stalks that bend. |
-| `common/Engine/Jellyfish.swift` | The moon jellyfish: a bell whose wall is pulled in by its ring muscle and springs back, the push of that wall on the water, which is all that moves and turns it, and the tentacles and mouth arms, chains that the water around the bell takes along. |
+| `common/Creatures/All.swift` | The list of species. A new one is a file in this folder and a line here. |
+| `common/Creatures/Fish.swift` | The clownfish: where it wants to go, how the tail beat pushes it, the bending body, the face, and fins made of single rays. |
+| `common/Creatures/Crab.swift` | The crab, a Sally Lightfoot that keeps to the background: it runs sideways in short bursts behind and beside the anemone on eight legs that each find their own footing, stops dead, picks at the sand with its claws, wipes an eye, climbs in among the arms, and puts its claws up and darts away when the fish comes close. Its eyes look about on their own, on stalks that bend. |
+| `common/Creatures/Jellyfish.swift` | The moon jellyfish: a bell whose wall is pulled in by its ring muscle and springs back, the push of that wall on the water, which is all that moves and turns it, and the tentacles and mouth arms, chains that the water around the bell takes along. |
 | `common/Engine/Anemone.swift` | The anemone: a low body and the arms that grow from it. Each arm is a chain of points that sways in the surge, springs back and moves out of the way of the fish and the crab. |
 | `common/Engine/Kelp.swift` | The kelp: a long thin stem from the floor to the surface, held taut between the two, small plump leaves all round it with their tips up, and an amber float swelling it here and there. It cannot lean: a slow bend runs up it as along a string, and it gives a little to whoever pushes through. |
 | `common/Engine/Weed.swift` | The sea grass of the aquarium: flat blades that sway with the water, give way to whoever pushes through them and ease back. |
@@ -48,6 +55,8 @@ scenes running in a browser, in `web/`.
 | `common/Engine/Core.swift` | Small things everything uses: vectors, the random number generator, the camera. |
 | `common/Kit/Options.swift` | The options and their defaults, each with its key, a sentence saying what it does, and its range. |
 | `common/Kit/Scenes.swift` | The list of scenes every menu, tab, settings file and property list is built from. |
+| `common/Kit/OptionNames.swift` | The options of the three animals that came with the project, under the names the options windows, the terminal and the site use for them. |
+| `common/Kit/Clock.swift` | The time of day, read from the system for whoever shows a scene. The engine itself never reads the clock. |
 | `common/Kit/SettingsFile.swift` | The settings as a text file, `settings.toml`: read without ever failing, written out whole. |
 | `common/Kit/Layout.swift` | How a picture of a given size is cut into cells. |
 | `common/Kit/Compose.swift` | How a frame is put together from what the scene gives: the water, the backdrop and the glow behind, the glyph on top. |
@@ -144,9 +153,17 @@ Run in `web/`. See [web/README.md](../web/README.md).
 
 `make -C common check` builds and runs `common/Check`: that the scenes, their
 options and the settings file agree with one another, and that every scene
-draws. The Mac's `make check` and the terminal's run it too.
+draws. It also adds a test species of its own and checks that an added animal
+is drawn, saved in the settings and kept out of the others. The Mac's
+`make check` and the terminal's run it too.
 [PLATFORMS.md](PLATFORMS.md#before-a-pull-request) says what to run before a
 pull request.
+
+`make -C common frames` prints a line of hashes for each of 195 frames: every
+scene, two seeds, three sets of options, three moments. Run it before and after
+a change that is not meant to alter the picture and compare the two outputs:
+they must be the same. Compare on one machine only, as frames differ between
+platforms.
 
 ## Looking at a scene on a Mac
 
