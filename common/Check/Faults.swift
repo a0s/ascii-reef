@@ -83,6 +83,51 @@ func checkRogue() -> Int {
     return Rogue.all.count
 }
 
+/// A jellyfish made as small as the options go from as large as they go in the middle of a run, or the other way: for
+/// the two seconds after, it goes no faster for its size than one of its new size goes in 99 ticks of 100 of a minute
+/// of its own. Returns the most it went over the two seconds next to that, of all the changes.
+func checkJellyfishResize() -> Float {
+    guard let layout = Layout(width: 640, height: 400, charSize: 1) else { fatalError("no layout for 640x400") }
+    let ends = [SceneOptions.sizes.upperBound, SceneOptions.sizes.lowerBound]
+    /// speed for its size on each tick, from `from` seconds on
+    func run(_ kind: SceneKind, _ size: Float, then later: Float?, seconds: Int, from: Int) -> [Float] {
+        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
+                              density: layout.density, scattered: true)
+        var o = kind.defaults
+        o.jelly = true
+        o.jellyCount = 1
+        o.jellySize = size
+        o.apply(to: scene)
+        guard let j = scene.troupe(Jellyfish.species.key)?.active.first else { return [] }
+        var paces: [Float] = []
+        var was = j.pos
+        for step in 1...(seconds * 60) {
+            if let l = later, step == 20 * 60 {
+                o.jellySize = l
+                o.apply(to: scene)
+            }
+            scene.advance(1 / 60)
+            if step > from * 60 { paces.append(simd_length(j.pos - was) * 60 / j.size) }
+            was = j.pos
+        }
+        return paces
+    }
+    var most: Float = 0
+    for kind in SceneKind.shown {
+        for (a, b) in [(ends[0], ends[1]), (ends[1], ends[0])] {
+            let usual = run(kind, b, then: nil, seconds: 61, from: 1).sorted()
+            guard !usual.isEmpty else { expect(false, "\(kind) has no jellyfish"); continue }
+            let p99 = usual[usual.count * 99 / 100]
+            let after = run(kind, a, then: b, seconds: 22, from: 20).max() ?? .infinity
+            most = max(most, after / p99)
+            if arguments.contains("--verbose") { print("\(kind): size \(a) to \(b): \(after) for its size, at most \(p99) in 99 of 100") }
+            expect(after <= p99, "\(kind): a jellyfish made of size \(b) from \(a) went at \(after) for its size, where one of that size "
+                   + "goes at \(p99) in 99 ticks of 100")
+        }
+    }
+    return most
+}
+
 /// The jellyfish at their smallest, as far apart in size as they go, for a minute in each scene: where they are is a
 /// place in the room, and none goes more than a few times as fast as those of the usual size. Returns the fastest any went, a second after
 /// it was switched on, next to the fastest of the usual size.

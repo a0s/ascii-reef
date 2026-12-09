@@ -28,14 +28,18 @@ final class Fish: Veteran {
     /// how far down it swims: see `SwimBounds.lowest`
     private var lowest: Float = 0
     private let commons: Commons
+    private var dice: RNG
 
+    /// The first where the place puts it, the others beside it; or anywhere in its water when the scene begins scattered.
     init(_ birth: Birth, commons: Commons) {
         self.commons = commons
         size = birth.size
+        dice = birth.dice
         let place = commons.place, i = birth.index
         let k = place.fishSize / 1.2
         pos = i == 0 ? place.fishStart
             : place.bounds.fit(place.fishStart + V3(Float(i % 2 == 0 ? 1 : -1) * 0.7 * k * Float((i + 1) / 2), 0.25 * k * Float(i), -0.3 * k * Float(i)))
+        if birth.scattered { scatter(&dice, bounds: place.bounds) }
     }
 
     static func usualSize(in place: Habitat) -> Float { place.fishSize }
@@ -52,10 +56,6 @@ final class Fish: Veteran {
     static func shownWhileSettling(in kind: SceneKind) -> Bool { kind != .stage && kind != .water }
 
     static let dragsFans = true
-
-    static func scatter(_ troupe: Troupe, _ dice: inout RNG) {
-        for case let f as Fish in troupe.animals { f.scatter(&dice, bounds: f.commons.place.bounds) }
-    }
 
     var facing: V3 { F }
     var radius: Float { 0.27 * size }
@@ -80,7 +80,7 @@ final class Fish: Veteran {
                 b.moreCrabs.append(c.pos)
             }
         }
-        update(dt: dt, t: world.time, rng: &commons.dice, bounds: b)
+        update(dt: dt, t: world.time, rng: &dice, bounds: b)
     }
 
     /// Two fish cannot be in one place: where their bodies, taken as a rod from snout to tail with some

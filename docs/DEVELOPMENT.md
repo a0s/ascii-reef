@@ -160,7 +160,12 @@ is drawn, saved in the settings and kept out of the others. Before that it
 reads the files in `common/Creatures`: none may name the picture (`CellBuffer`,
 `.plot(`, `.stroke(`), the scene (`ReefScene`) or a way round the language's
 rules (`Mirror(`, `Unmanaged`, `unsafeBitCast`, `withUnsafe`), nor add a
-species of its own (`Creatures.with`). The Mac's
+species of its own (`Creatures.with`); and no species keeps anything all of its
+kind share (`static var`, or a `var` outside the class). Every animal draws
+from dice of its own, from the seed, its species and which one it is, and the
+check holds to that: with the sea fans hidden, the fish and the jellyfish go
+the same way to the bit, and a jellyfish or a probe added to fish and crabs
+changes nothing they do until it comes near them. The Mac's
 `make check` and the terminal's run it too.
 [PLATFORMS.md](PLATFORMS.md#before-a-pull-request) says what to run before a
 pull request.

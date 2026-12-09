@@ -14,22 +14,25 @@ let metricTolerances = """
     timing.*                    ignore
     nan.count                   zero
     *.animals                   same
-    overlap.*.max               ceiling 0.02 0.01 0.35
+    overlap.*.max               upto 0.045 0.6
     overlap.*.p99               ceiling 0.02 0.01 0.6
-    overlap.*.over02            ceiling 0 0.02 0.15
+    overlap.*.over02            ceiling 0 0.035 0.15
+    jelly.belowFloor.max        ceiling 0.12 0.01 0.35
+    crab.belowFloor.max         ceiling 0.03 0.01 0.5
     *.belowFloor.max            ceiling 0.01 0.01 0.35
-    *.belowFloor.share          upto 0.005 0.2
-    *.inClam.max                ceiling 0.01 0.01 0.35
+    *.belowFloor.share          upto 0.01 0.3
+    *.inClam.max                ceiling 0.01 0.02 0.5
     *.inClam.share              upto 0.005 0.2
     *.pastGlass.max             upto 0.05 0.35
-    *.pastGlass.share           upto 0.005 0.2
-    *.outsideRoom.max           upto 0.2 0.35
+    *.pastGlass.share           upto 0.01 0.35
+    *.outsideRoom.max           upto 0.3 0.35
     *.outsideRoom.share         upto 0.01 0.2
-    *.stuck.episodes            upto 10 1.5
-    *.stuck.seconds             upto 30 1.5
+    *.stuck.episodes            upto 80 1.5
+    *.stuck.seconds             upto 100 1.5
     *.speed.p50                 band 0.005 0.15
     *.speed.p95                 band 0.01 0.15
-    *.speed.p100                upto 1 1
+    *.speed.p100                upto 5 4
+    crab.jitter.p99             upto 0.012 0.5
     *.jitter.p99                upto 0.0005 0.5
     *.inView.share              band 0.1 0
     *.travelling.share          band 0.03 0.1

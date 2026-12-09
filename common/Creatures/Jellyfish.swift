@@ -98,7 +98,19 @@ final class Jellyfish: Veteran {
 
     let look: Look
     private let commons: Commons
-    var size: Float { didSet { if size != oldValue { rig() } } }
+    var size: Float {
+        didSet {
+            guard size != oldValue else { return }
+            // made smaller it goes no faster for its size than it did, made larger no faster than it did; and of the water
+            // still turning under the bell, a volume, it keeps as much as fits
+            let k = oldValue > 0 ? size / oldValue : 1
+            if k.isFinite {
+                if k < 1 { vel *= k }
+                eddy *= k * k * k
+            }
+            rig()
+        }
+    }
     /// how long the tentacles are next to the usual
     var tentacleScale: Float = 1 { didSet { if tentacleScale != oldValue { rig() } } }
     /// how large the arms round the mouth are next to the usual
@@ -186,8 +198,6 @@ final class Jellyfish: Veteran {
         let low = room.bed(at.x * wide, z)
         return V3(at.x * wide, lerp(low, room.ceiling(z) + 0.3 * place.fishSize, at.y), z)
     }
-
-    static func dice(seed: UInt64, index: Int) -> RNG? { RNG(seed ^ (0x1E11F &+ UInt64(index) &* 7919)) }
 
     /// across the bell at rest: smaller in the tank
     static func usualSize(in place: Habitat) -> Float { place is Aquarium ? 0.36 : species.size }

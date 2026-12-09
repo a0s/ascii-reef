@@ -196,9 +196,13 @@ Creatures.with([Probe.self]) {
     checkKeepingApart()
     checkTelling()
     checkVeterans()
+    checkStarts()
+    checkFansChangeNobody()
+    let alone = checkNewcomersChangeNobody()
     let (astray, shade) = Creatures.with([Ball.self]) { (checkShadows(), checkFloorShade()) }
     let faults = Creatures.with([Rogue.self]) { checkRogue() }
     let pace = checkSmallJellyfish()
+    let resized = checkJellyfishResize()
     let haze = checkSiltHaze()
 
     if failures > 0 {
@@ -210,7 +214,9 @@ Creatures.with([Probe.self]) {
           + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
           + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface, "
           + "\(veterans == 1 ? "keeps its" : "keep their") keys and still \(veterans == 1 ? "gets" : "get") what the seam "
-          + "gives (the start when scattered, the sea fans, the silt and the sounds of the crabs); every animal draws with object "
+          + "gives (the sea fans, the silt and the sounds of the crabs); each animal draws from dice of its own: with the sea fans "
+          + "hidden every fish and jellyfish goes the same way, and a jellyfish or a probe come to fish and crabs change nothing "
+          + "they do before they come near them, for as long as \(String(format: "%.1f", alone)) s; every animal draws with object "
           + "ids the scene gives it, above those of every place; "
           + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
           + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
@@ -224,7 +230,8 @@ Creatures.with([Probe.self]) {
           + "a pen writes only its own parts' cells, nearer than what is there; "
           + "nothing an animal hands the scene that is not a number, or is out of all measure, in any of \(faults) places it can, "
           + "stops it, dims the glow or reaches another animal; the smallest jellyfish swim at \(String(format: "%.2f", pace.small)) "
-          + "at most, those of the usual size at \(String(format: "%.2f", pace.usual)); thinned-out silt in front of a body "
-          + "takes \(haze.hazed) of its cells towards the colour of the dust and leaves their characters, and behind one "
-          + "changes none of \(haze.behind)")
+          + "at most, those of the usual size at \(String(format: "%.2f", pace.usual)), and one made as small or as large as "
+          + "it can be in the middle of a run goes on at \(String(format: "%.2f", resized)) of the pace of its new size at most; "
+          + "thinned-out silt in front of a body takes \(haze.hazed) of its cells towards the colour of the dust and leaves "
+          + "their characters, and behind one changes none of \(haze.behind)")
 }

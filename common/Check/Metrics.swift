@@ -257,7 +257,7 @@ private func trunk(_ a: Creature) -> (front: V3, back: V3, radius: Float) {
 }
 
 /// The nearest points of two segments, either of which may be a single point.
-private func closest(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> (V3, V3) {
+func closest(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> (V3, V3) {
     let d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2
     let a = simd_dot(d1, d1), e = simd_dot(d2, d2), f = simd_dot(d2, r)
     let tiny: Float = 1e-8
