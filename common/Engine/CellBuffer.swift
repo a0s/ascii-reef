@@ -18,6 +18,7 @@ enum Mat {
     static let bell: UInt8 = 12   // the bell of a jellyfish, both its faces
     static let frill: UInt8 = 13  // what hangs from the bell: tentacles, and the arms round the mouth
     static let kelp: UInt8 = 14   // giant kelp: its stems, floats and leaves
+    static let creature: UInt8 = 15  // an animal of an added species: it says itself what each of its cells is
 }
 
 struct Vtx {

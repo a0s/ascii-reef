@@ -58,6 +58,8 @@ protocol Habitat: AnyObject {
     var school: [Fish] { get set }
     var crabs: [Crab] { get set }
     var drifters: [Jellyfish] { get set }
+    /// the animals of the added species (common/Creatures) that are in the water now
+    var guests: [Mover] { get set }
     var crabStart: V3 { get }
     /// whether there is a floor for the crab
     var walkable: Bool { get }

@@ -13,7 +13,7 @@ SWIFTC ?= swiftc
 PREFIX ?= /usr/local
 # As in the screen saver's Makefile: the scene has one owner, and the checks of exclusive access cost a quarter of a frame.
 OPT    := -O -wmo -enforce-exclusivity=unchecked
-COMMON := $(wildcard ../common/Engine/*.swift ../common/Kit/*.swift)
+COMMON := $(wildcard ../common/Engine/*.swift ../common/Kit/*.swift ../common/Creatures/*.swift)
 
 # The Swift runtime and Foundation go into the program, so it runs where Swift is not installed.
 # LINK= links them dynamically instead: a much smaller file that needs the toolchain's libraries.

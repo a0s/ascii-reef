@@ -3,13 +3,6 @@ import Foundation
 import simd
 #endif
 
-/// Something that pushes the arms of the anemone aside as it moves.
-protocol Mover: AnyObject {
-    var pos: V3 { get }
-    var vel: V3 { get }
-    func pushOut(_ p: V3, margin: Float) -> V3?
-}
-
 extension Fish: Mover {}
 
 /// Where the crab walks: the sand around the anemone, mostly behind it, and the crown its arms grow from.

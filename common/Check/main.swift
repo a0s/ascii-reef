@@ -55,10 +55,14 @@ func printFrames() {
     }
 }
 
-if CommandLine.arguments.dropFirst().first == "frames" {
+let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments.first == "frames" {
+    // `frames probe`: the same with a species added and left off, which must change nothing
+    if arguments.dropFirst().first == "probe" { Creatures.all = [Probe.self] }
     printFrames()
     exit(0)
 }
+Creatures.all = [Probe.self]
 
 var failures = 0
 func expect(_ ok: Bool, _ what: @autoclosure () -> String) {
@@ -78,6 +82,7 @@ for kind in SceneKind.shown {
 expect(Set(SceneKind.shown.map(\.plistPrefix)).count == SceneKind.shown.count, "two scenes share a property list prefix")
 
 // every option has its own name, a sentence and a range
+checkSpecies()
 for keys in [SceneOptions.fields.map(\.key), Preferences.fields.map(\.key)] {
     expect(Set(keys).count == keys.count, "an option's key is used twice: \(keys)")
 }
@@ -105,6 +110,7 @@ for (i, kind) in SceneKind.shown.enumerated() {
 let back = SettingsFile.parse(SettingsFile.render(changed))
 expect(back.problems.isEmpty && back.values == changed, "changed settings do not read back: \(back.problems)")
 let text = SettingsFile.render(Preferences())
+checkSpeciesOptions()
 for kind in SceneKind.shown { expect(text.contains("[\(kind.rawValue)]"), "the settings file has no [\(kind.rawValue)]") }
 
 // every scene draws, with its own defaults, at a few sizes of character
@@ -123,9 +129,14 @@ for kind in SceneKind.shown {
     }
 }
 
+let probes = checkProbes()
+checkKeepingApart()
+
 if failures > 0 {
     print("\(failures) failed")
     exit(1)
 }
-print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.fields.count) options each and \(Preferences.fields.count) "
-      + "for all of them agree, the settings file reads back, every scene draws")
+print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) options each and \(Preferences.fields.count) "
+      + "for all of them agree, the settings file reads back, every scene draws; "
+      + "\(Creatures.all.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
+      + "reads back, draws \(probes) cells or more in every scene, keeps to its room and out of the others")

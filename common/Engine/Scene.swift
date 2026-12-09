@@ -96,6 +96,21 @@ final class ReefScene {
     private var crabRng: RNG
     /// dice for each crab after the first
     private var moreCrabRng: [RNG]
+    /// dice for the silt the added species raise
+    private var stirRng: RNG
+    /// The added species (common/Creatures), each with its animals. Made after everything else, so that
+    /// nothing else begins any differently for them.
+    private(set) var troupes: [Troupe] = []
+    /// who of them is in the water now, and what is not theirs to say about themselves
+    private var guests: [Creature] = []
+    private var guestTags: [(key: String, id: Int, heft: Float, onFloor: Bool)] = []
+    /// the animal each of their object ids belongs to, counted from `Troupe.firstOid`
+    private var owners: [Creature] = []
+    private let stirred = Stirred()
+    /// the day outside, as whoever shows the scene says
+    var clock = Clock()
+    /// where the added species may be
+    private(set) lazy var room = Room(place)
     private var glowA: [V3]
     private var glowB: [V3]
     private var lit: [V3]
@@ -133,6 +148,7 @@ final class ReefScene {
         }
         // its own dice, so the fish swims the way it did before there was a crab
         crabRng = RNG(seed ^ 0xC4AB)
+        stirRng = RNG(seed ^ 0x5717)
         if kind == .stage || kind == .water { showFish = false }
         if kind == .water { showCrab = false }
         let place = place
@@ -181,7 +197,30 @@ final class ReefScene {
             showJelly = true
             settleJellies()
         }
+        makeTroupes()
     }
+
+    private func makeTroupes() {
+        guard !Creatures.all.isEmpty else { return }
+        let world = makeWorld()
+        var oid = Int(Troupe.firstOid), id = Troupe.firstId
+        var made: [Troupe] = []
+        for type in Creatures.all {
+            let t = Troupe(type, place: place, seed: seed, firstOid: UInt16(oid), firstId: id, world: world)
+            for a in t.animals {
+                for _ in 0..<t.parts { owners.append(a) }
+            }
+            oid += t.animals.count * t.parts
+            id += t.animals.count
+            precondition(oid <= Int(UInt16.max), "the added species have more parts than there are object ids")
+            made.append(t)
+        }
+        troupes = made
+        stirred.list.removeAll()
+    }
+
+    /// The troupe of an added species, by its key.
+    func troupe(_ key: String) -> Troupe? { troupes.first { $0.species.key == key } }
 
     /// What hangs from the jellyfish comes to hang the way they are going.
     private func settleJellies() {
@@ -205,6 +244,19 @@ final class ReefScene {
         place.school = Array(swimmers)
         place.crabs = Array(walkers)
         place.drifters = Array(drifters)
+        if !troupes.isEmpty { castGuests() }
+    }
+
+    private func castGuests() {
+        guests.removeAll(keepingCapacity: true)
+        guestTags.removeAll(keepingCapacity: true)
+        for t in troupes {
+            for (i, a) in t.active.enumerated() {
+                guests.append(a)
+                guestTags.append((t.species.key, t.firstId + i, t.species.heft, t.species.realm == .floor))
+            }
+        }
+        place.guests = guests.map { $0 as Mover }
     }
 
     private func tick(_ h: Float) {
@@ -254,12 +306,14 @@ final class ReefScene {
             let all = Array(drifters)
             var bodies = Array(swimmers) as [Mover]
             bodies += afoot as [Mover]
+            if !guests.isEmpty { bodies += place.guests }
             let current = place.current(time)
             for j in all {
                 j.update(dt: h, bounds: place.bounds, current: current, movers: bodies, others: all.filter { $0 !== j })
             }
             keepClear(all)
         }
+        if !guests.isEmpty { stepGuests(h) }
         place.step(dt: h, t: time, rng: &rng)
         settleSilt(h)
     }
@@ -279,6 +333,158 @@ final class ReefScene {
                 f.pos -= push * 0.3
             }
         }
+    }
+
+    // MARK: the added species
+
+    /// What every animal is told on a step: the three built in and the added ones, in that order.
+    private func makeWorld() -> World {
+        var bodies: [Body] = []
+        for (i, f) in swimmers.enumerated() {
+            bodies.append(Body(species: "fish", id: i, pos: f.pos, vel: f.vel, facing: f.F, radius: 0.27 * f.size,
+                               reach: 0.45 * f.size, heft: 1, onFloor: false, alarm: 0, mood: f.mood, mover: f))
+        }
+        for (i, c) in walkers.enumerated() {
+            bodies.append(Body(species: "crab", id: 100 + i, pos: c.pos, vel: c.vel, facing: c.F, radius: 0.62 * c.W,
+                               reach: 0, heft: 3, onFloor: true, alarm: clamp01(c.rear), mood: "", mover: c))
+        }
+        for (i, j) in drifters.enumerated() {
+            bodies.append(Body(species: "jelly", id: 200 + i, pos: j.pos, vel: j.vel, facing: j.axis, radius: 0.42 * j.size,
+                               reach: 0, heft: 0.4, onFloor: false, alarm: 0, mood: j.mood, mover: j))
+        }
+        for (k, g) in guests.enumerated() {
+            let tag = guestTags[k]
+            bodies.append(Body(species: tag.key, id: tag.id, pos: g.pos, vel: g.vel, facing: g.facing, radius: g.radius,
+                               reach: g.reach, heft: tag.heft, onFloor: tag.onFloor, alarm: g.alarm, mood: g.mood, mover: g))
+        }
+        return World(time: time, clock: clock, scene: kind, room: room, current: place.current(time), bodies: bodies,
+                     light: lightDir, stirred: stirred)
+    }
+
+    private func stepGuests(_ h: Float) {
+        let world = makeWorld()
+        for g in guests { g.step(dt: h, world: world) }
+        keepGuestsApart()
+        for s in stirred.list {
+            let x = s.at.x, z = s.at.z
+            guard place.walkable, seabed.stone(x, z) == 0, seabed.bare || seabed.spread(x, z) > 1.05 else { continue }
+            raise(at: V3(x, seabed.height(x, z), z), force: s.force, dig: false, dice: &stirRng)
+        }
+        stirred.list.removeAll(keepingCapacity: true)
+    }
+
+    /// Anyone in the water, as far as keeping out of one another goes.
+    private enum Held {
+        case fish(Fish), crab(Crab), jelly(Jellyfish)
+        case guest(Creature, heft: Float, onFloor: Bool)
+    }
+
+    private func rod(_ h: Held) -> (pos: V3, facing: V3, radius: Float, reach: Float, heft: Float, onFloor: Bool) {
+        switch h {
+        case .fish(let f): return (f.pos, f.F, 0.27 * f.size, 0.45 * f.size, 1, false)
+        case .crab(let c): return (c.pos, c.F, 0.62 * c.W, 0, 3, true)
+        case .jelly(let j): return (j.pos, j.axis, 0.42 * j.size, 0, 0.4, false)
+        case .guest(let g, let heft, let onFloor): return (g.pos, g.facing, g.radius, g.reach, heft, onFloor)
+        }
+    }
+
+    private func move(_ h: Held, by d: V3) {
+        switch h {
+        case .fish(let f): f.pos += d
+        case .crab(let c): c.shove(d)
+        case .jelly(let j): j.pos += d
+        case .guest(let g, _, _): g.shove(d)
+        }
+    }
+
+    /// An animal of an added species cannot be where anyone else is. Each is a rod from its front to its back with
+    /// some thickness; where two go into each other both are pushed out along the line between them, the lighter
+    /// the further, and one that walks only along the floor. Then each is put back into the room. The animals
+    /// built in are left to their own passes among themselves.
+    private func keepGuestsApart() {
+        var held: [Held] = []
+        for f in swimmers { held.append(.fish(f)) }
+        for c in walkers { held.append(.crab(c)) }
+        for j in drifters { held.append(.jelly(j)) }
+        let first = held.count
+        for (k, g) in guests.enumerated() { held.append(.guest(g, heft: guestTags[k].heft, onFloor: guestTags[k].onFloor)) }
+        for _ in 0..<4 {
+            var pushed = false
+            for i in first..<held.count {
+                for j in held.indices where j < first || j > i {
+                    if part(held[i], held[j]) { pushed = true }
+                }
+            }
+            for (k, g) in guests.enumerated() {
+                let to: V3
+                if guestTags[k].onFloor {
+                    let s = room.stand(g.pos, radius: g.radius)
+                    to = V3(s.x, g.pos.y, s.z)
+                } else {
+                    to = room.fit(g.pos, radius: g.radius)
+                }
+                if to != g.pos { g.shove(to - g.pos) }
+            }
+            if !pushed { break }
+        }
+    }
+
+    /// Pushes two apart if they are in one another; true if they were.
+    private func part(_ ha: Held, _ hb: Held) -> Bool {
+        let a = rod(ha), b = rod(hb)
+        let (pa, pb) = ReefScene.nearest(a.pos + a.facing * a.reach, a.pos - a.facing * a.reach,
+                                         b.pos + b.facing * b.reach, b.pos - b.facing * b.reach)
+        var d = pb - pa
+        if a.onFloor && b.onFloor { d.y = 0 }
+        let dist = simd_length(d), room = a.radius + b.radius
+        guard dist < room else { return false }
+        let away = dist > 1e-4 ? d / dist : (a.onFloor && b.onFloor ? V3(1, 0, 0) : V3(0, 1, 0))
+        let all = away * (room - dist)
+        let both = a.heft + b.heft
+        let share = both > 0 ? b.heft / both : 0.5
+        var ma = all * -share
+        var mb = all * (1 - share)
+        // what the one on the floor cannot do, the other does
+        if a.onFloor && !b.onFloor {
+            ma.y = 0
+            mb.y = all.y
+        } else if b.onFloor && !a.onFloor {
+            mb.y = 0
+            ma.y = -all.y
+        }
+        move(ha, by: ma)
+        move(hb, by: mb)
+        return true
+    }
+
+    /// The nearest points of two segments, either of which may be a single point.
+    private static func nearest(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> (V3, V3) {
+        let d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2
+        let a = simd_dot(d1, d1), e = simd_dot(d2, d2), f = simd_dot(d2, r)
+        let tiny: Float = 1e-8
+        if a <= tiny && e <= tiny { return (p1, p2) }
+        var s: Float = 0, t: Float = 0
+        if a <= tiny {
+            t = clamp01(f / e)
+        } else {
+            let c = simd_dot(d1, r)
+            if e <= tiny {
+                s = clamp01(-c / a)
+            } else {
+                let b = simd_dot(d1, d2)
+                let den = a * e - b * b
+                s = den > tiny ? clamp01((b * f - c * e) / den) : 0
+                t = (b * s + f) / e
+                if t < 0 {
+                    t = 0
+                    s = clamp01(-c / a)
+                } else if t > 1 {
+                    t = 1
+                    s = clamp01((b - c) / a)
+                }
+            }
+        }
+        return (p1 + d1 * s, p2 + d2 * t)
     }
 
     private func sizeJellies() {
@@ -355,19 +561,24 @@ final class ReefScene {
         }
         let dig = s.kind == .dig
         if dig { seabed.press(s.at.x, s.at.z, radius: 0.055, depth: 0.014) }
+        raise(at: s.at, force: force, dig: dig, dice: &crabRng)
+    }
+
+    /// Silt goes up from the sand at a place, and grains when it was dug into.
+    private func raise(at: V3, force: Float, dig: Bool, dice: inout RNG) {
         func fling(_ up: Float, _ out: Float, life: Float, grain: Bool) {
             guard silt.count < 400 else { return }
-            let a = crabRng.range(0, TAU), away = V3(cos(a), 0, sin(a))
-            silt.append(Silt(p: s.at + away * crabRng.range(0, 0.03) + V3(0, 0.012, 0),
+            let a = dice.range(0, TAU), away = V3(cos(a), 0, sin(a))
+            silt.append(Silt(p: at + away * dice.range(0, 0.03) + V3(0, 0.012, 0),
                              v: away * out + V3(0, up, 0), age: 0, life: life, grain: grain))
         }
         let much = 0.4 + 0.6 * force
         for _ in 0..<Int(3 + 13 * force) {
-            fling(crabRng.range(0.02, 0.12) * much, crabRng.range(0.04, 0.22) * much,
-                  life: crabRng.range(2, 4.5), grain: false)
+            fling(dice.range(0.02, 0.12) * much, dice.range(0.04, 0.22) * much,
+                  life: dice.range(2, 4.5), grain: false)
         }
         if dig {
-            for _ in 0..<5 { fling(crabRng.range(0.15, 0.3), crabRng.range(0.04, 0.16), life: 3, grain: true) }
+            for _ in 0..<5 { fling(dice.range(0.15, 0.3), dice.range(0.04, 0.16), life: 3, grain: true) }
         }
     }
 
@@ -403,10 +614,14 @@ final class ReefScene {
         cast()
         place.look(time)
         buf.clear()
+        let seen = guests.isEmpty ? nil : makeWorld()
         place.draw(buf, t: time, cast: { cam in
             for f in swimmers { f.draw(buf, cam, time: time) }
             for c in walkers { c.draw(buf, cam, time: time) }
             for j in drifters { j.draw(buf, cam, time: time) }
+            if let world = seen {
+                for g in guests { g.draw(buf, cam, world: world) }
+            }
         }, silt: drawSilt)
         resolve()
         for i in lit.indices { lit[i] = .zero }
@@ -489,6 +704,16 @@ final class ReefScene {
                     n += 1
                     let jelly = bloom[min(Int((buf.oid[i] - Jellyfish.firstOid) / Jellyfish.oids), bloom.count - 1)]
                     (buf.glyph[i], buf.color[i]) = buf.mat[i] == Mat.bell ? jelly.bellCell(buf, c, r) : jelly.strandCell(buf, c, r)
+
+                case Mat.creature:
+                    let k = Int(buf.oid[i]) - Int(Troupe.firstOid)
+                    guard k >= 0 && k < owners.count else { continue }
+                    let (g, col) = owners[k].cell(buf, c, r)
+                    // a colour that is not a number would spread through the glow of the whole frame
+                    guard g != 0 && col.x.isFinite && col.y.isFinite && col.z.isFinite else { continue }
+                    n += 1
+                    buf.glyph[i] = g
+                    buf.color[i] = col
 
                 default:
                     if place.resolve(buf, c, r, t: time) { n += 1 }

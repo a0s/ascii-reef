@@ -5,16 +5,17 @@ SWIFTC ?= xcrun swiftc
 else
 SWIFTC ?= swiftc
 endif
-COMMON := $(wildcard Engine/*.swift Kit/*.swift)
+COMMON := $(wildcard Engine/*.swift Kit/*.swift Creatures/*.swift)
+CHECK  := $(wildcard Check/*.swift)
 
 .PHONY: check frames clean
 
 check: build/check
 	build/check
 
-build/check: Check/main.swift $(COMMON)
+build/check: $(CHECK) $(COMMON)
 	@mkdir -p build
-	$(SWIFTC) -O -swift-version 5 -module-name ReefCheck $(COMMON) Check/main.swift -o $@
+	$(SWIFTC) -O -swift-version 5 -module-name ReefCheck $(COMMON) $(CHECK) -o $@
 
 frames: build/check
 	build/check frames

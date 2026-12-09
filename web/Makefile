@@ -15,7 +15,7 @@ SWIFTC   ?= swiftc
 PORT     ?= 8731
 OPT      := -O -wmo -enforce-exclusivity=unchecked
 # the settings file and the processor's rasterizer have no place on a page
-COMMON   := $(filter-out %/SettingsFile.swift %/Raster.swift,$(wildcard ../common/Engine/*.swift ../common/Kit/*.swift))
+COMMON   := $(filter-out %/SettingsFile.swift %/Raster.swift,$(wildcard ../common/Engine/*.swift ../common/Kit/*.swift ../common/Creatures/*.swift))
 WASM_SDK ?= $(firstword $(wildcard $(HOME)/.swiftpm/swift-sdks/*_wasm.artifactbundle/*/wasm32-unknown-wasip1))
 RUNTIME  := $(WASM_SDK)/swift.xctoolchain/usr/lib/swift_static
 TARGET   := -target wasm32-unknown-wasip1 -sdk $(WASM_SDK)/WASI.sdk -resource-dir $(RUNTIME)

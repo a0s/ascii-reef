@@ -13,6 +13,7 @@ final class Aquarium: Habitat {
     var school: [Fish] = []
     var crabs: [Crab] = []
     var drifters: [Jellyfish] = []
+    var guests: [Mover] = []
     let crabStart: V3
     let fishStart: V3
     let fishSize: Float = 0.52
@@ -196,6 +197,7 @@ final class Aquarium: Habitat {
         movers += school as [Mover]
         movers += crabs as [Mover]
         movers += drifters as [Mover]
+        movers += guests
         weed.step(dt: dt, t: t, movers: movers)
         seabed.relax(dt)
         if let clam = clam, clam.step(dt: dt, t: t, near: movers.map { $0.pos }, rng: &rng) {
@@ -464,7 +466,8 @@ final class Aquarium: Habitat {
                 if m != Mat.wall && m != Mat.sand && m != Mat.empty && buf.glyph[i] != 0 {
                     let d = buf.depth[i]
                     let wx = cam.pos.x + (Float(c) + 0.5 - cam.cx) * d / (cam.focal * cam.aspect), wz = cam.pos.z - d
-                    let cast = m == Mat.shell || m == Mat.limb || m == Mat.body || m == Mat.direct || m == Mat.bell || m == Mat.frill
+                    let built = m == Mat.shell || m == Mat.limb || m == Mat.body || m == Mat.direct || m == Mat.bell || m == Mat.frill
+                    let cast = built || m == Mat.creature
                     let far = smooth(zF - 0.6, zB, wz) * (cast ? 0.3 : 1)
                     var col = cast ? buf.color[i] : buf.color[i] * (0.86 + 0.6 * (lamp(wx, wz) - 0.68))
                     let grey = (col.x + col.y + col.z) / 3

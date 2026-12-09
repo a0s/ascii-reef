@@ -142,11 +142,28 @@ struct SceneOptions: Equatable {
     var weight: Float = 0
     /// what stands or grows there that is left out
     var hidden: Set<Scenery> = []
+    /// the added species (common/Creatures), by key: only those not as `SpeciesOptions()` has them
+    private(set) var cast: [String: SpeciesOptions] = [:]
 
     private static let spread = "How far they are from one another in this, either way: 0 all alike, 0.5 the most."
     private static let size = "Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice."
+    static let sizes: ClosedRange<Float> = -0.95...2
+    static let spreads: ClosedRange<Float> = 0...0.5
 
-    static let fields: [Field<SceneOptions>] = [
+    func options(for species: Species) -> SpeciesOptions { cast[species.key] ?? SpeciesOptions() }
+
+    /// Kept as the species allows, and not at all when it is all as by default.
+    mutating func set(_ options: SpeciesOptions, for species: Species) {
+        let o = options.allowed(for: species)
+        cast[species.key] = o == SpeciesOptions() ? nil : o
+    }
+
+    /// The options of the scenes that are the same for every scene, then those of each added species.
+    static var fields: [Field<SceneOptions>] {
+        Creatures.all.isEmpty ? builtIn : builtIn + Creatures.all.flatMap { fields(of: $0.species) }
+    }
+
+    static let builtIn: [Field<SceneOptions>] = [
         .flag("fish", "The clownfish.", \.fish),
         .whole("fishCount", "How many clownfish.", 1...5, \.fishCount),
         .number("fishSize", size, -0.95...2, \.fishSize),
@@ -191,6 +208,21 @@ struct SceneOptions: Equatable {
     }
 
     func apply(to scene: ReefScene) {
+        for type in Creatures.all {
+            let s = type.species
+            guard let t = scene.troupe(s.key) else { continue }
+            let o = options(for: s)
+            t.shown = o.on
+            t.count = o.count
+            if t.scale != 1 + o.size { t.scale = 1 + o.size }
+            if t.spread != o.spread { t.spread = o.spread }
+            for k in s.knobs {
+                switch k.kind {
+                case .amount: t.set(k.key, amount: o.amounts[k.key] ?? 0, spread: o.spreads[k.key] ?? 0)
+                case .choice(let words): t.set(k.key, choice: o.choices[k.key] ?? words.first ?? "")
+                }
+            }
+        }
         scene.lowest = lowest
         scene.showFish = fish
         scene.showCrab = crab
@@ -213,6 +245,91 @@ struct SceneOptions: Equatable {
         if scene.mouthArmsSpread != armsSpread { scene.mouthArmsSpread = armsSpread }
         if scene.jellyWeight != 1 + weight { scene.jellyWeight = 1 + weight }
         if scene.jellyWeightSpread != weightSpread { scene.jellyWeightSpread = weightSpread }
+    }
+}
+
+/// What one scene has of an added species: as the user has set it, 0 being the usual in each amount.
+struct SpeciesOptions: Equatable {
+    var on = false
+    var count = 1
+    var size: Float = 0
+    var spread: Float = 0
+    /// by the knob's key
+    var amounts: [String: Float] = [:]
+    var spreads: [String: Float] = [:]
+    var choices: [String: String] = [:]
+
+    /// Within the ranges the species gives, with nothing kept that is as by default.
+    func allowed(for s: Species) -> SpeciesOptions {
+        func within(_ x: Float, _ r: ClosedRange<Float>) -> Float { x.isFinite ? min(max(x, r.lowerBound), r.upperBound) : 0 }
+        var o = SpeciesOptions(on: on, count: min(max(count, 1), max(s.most, 1)), size: within(size, SceneOptions.sizes),
+                               spread: within(spread, SceneOptions.spreads))
+        for k in s.knobs {
+            switch k.kind {
+            case .amount(let r):
+                if let v = amounts[k.key].map({ within($0, r) }), v != 0 { o.amounts[k.key] = v }
+                if let v = spreads[k.key].map({ within($0, SceneOptions.spreads) }), v != 0 { o.spreads[k.key] = v }
+            case .choice(let words):
+                if let w = choices[k.key], words.contains(w), w != words.first { o.choices[k.key] = w }
+            }
+        }
+        return o
+    }
+}
+
+extension SceneOptions {
+    /// What a species' options are called where they are kept: its key, then the option's name with a capital.
+    static func key(_ species: Species, _ what: String = "") -> String {
+        species.key + what.prefix(1).uppercased() + what.dropFirst()
+    }
+
+    private static func field(_ key: String, _ doc: String, _ kind: Field<SceneOptions>.Kind, _ s: Species,
+                              get: @escaping (SpeciesOptions) -> Stored,
+                              put: @escaping (inout SpeciesOptions, Stored) -> Void) -> Field<SceneOptions> {
+        Field(key: key, doc: doc, kind: kind, get: { get($0.options(for: s)) }) { root, v in
+            var o = root.options(for: s)
+            put(&o, v)
+            root.set(o, for: s)
+        }
+    }
+
+    private static func range(_ r: ClosedRange<Float>) -> Field<SceneOptions>.Kind {
+        .number(Double(r.lowerBound)...Double(r.upperBound))
+    }
+
+    /// Every option of an added species, made from what it says about itself.
+    static func fields(of s: Species) -> [Field<SceneOptions>] {
+        var all: [Field<SceneOptions>] = [
+            field(key(s), s.about, .flag, s, get: { .flag($0.on) }) { o, v in
+                if case .flag(let b) = v { o.on = b }
+            },
+            field(key(s, "count"), "How many \(s.names).", .whole(1...max(s.most, 1)), s, get: { .whole($0.count) }) { o, v in
+                if let d = v.double { o.count = Int(min(max(d.rounded(), 0), 99)) }
+            },
+            field(key(s, "size"), size, range(sizes), s, get: { .number(Double($0.size)) }) { o, v in
+                if let d = v.double { o.size = Float(d) }
+            },
+            field(key(s, "spread"), spread, range(spreads), s, get: { .number(Double($0.spread)) }) { o, v in
+                if let d = v.double { o.spread = Float(d) }
+            },
+        ]
+        for k in s.knobs {
+            switch k.kind {
+            case .amount(let r):
+                all.append(field(key(s, k.key), k.about, range(r), s, get: { .number(Double($0.amounts[k.key] ?? 0)) }) { o, v in
+                    if let d = v.double { o.amounts[k.key] = Float(d) }
+                })
+                all.append(field(key(s, k.key + "Spread"), spread, range(spreads), s,
+                                 get: { .number(Double($0.spreads[k.key] ?? 0)) }) { o, v in
+                    if let d = v.double { o.spreads[k.key] = Float(d) }
+                })
+            case .choice(let words):
+                all.append(field(key(s, k.key), k.about, .word(words), s, get: { .word($0.choices[k.key] ?? words.first ?? "") }) { o, v in
+                    if case .word(let w) = v { o.choices[k.key] = w }
+                })
+            }
+        }
+        return all
     }
 }
 

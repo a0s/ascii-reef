@@ -8,7 +8,7 @@ OPT       := -O -wmo -enforce-exclusivity=unchecked
 SWIFTFLAGS := $(OPT) -swift-version 5 -parse-as-library -module-name $(NAME)
 
 # the scenes and what every platform shares, then what is the Mac's own
-COMMON    := $(wildcard common/Engine/*.swift common/Kit/*.swift)
+COMMON    := $(wildcard common/Engine/*.swift common/Kit/*.swift common/Creatures/*.swift)
 CORE      := $(COMMON) macos/Sources/Renderer.swift
 SOURCES   := $(COMMON) $(wildcard macos/Sources/*.swift)
 INSTALL_DIR := $(HOME)/Library/Screen Savers
