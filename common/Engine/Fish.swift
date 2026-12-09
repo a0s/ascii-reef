@@ -167,10 +167,10 @@ final class Fish {
     var pect: Float = 0
     var F = V3(-1, 0, 0), U = V3(0, 1, 0), S = V3(0, 0, -1)
 
-    private enum Leg { case cruise, toRest, resting, approach, gazing, visit, peering }
+    private enum Leg: String { case cruise, toRest, resting, approach, gazing, visit, peering }
 
     private var target = V3(-0.8, 1.2, 0.3)
-    var mood: String { "\(leg)" }
+    var mood: String { leg.rawValue }
     private var leg = Leg.cruise
     private var legCount = 0
     private var sinceApproach = 0

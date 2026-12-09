@@ -11,7 +11,6 @@ final class Forest: Habitat {
     private(set) var cam = Camera()
     var school: [Fish] = []
     var crabs: [Crab] = []
-    var drifters: [Jellyfish] = []
     var guests: [Mover] = []
     let crabStart = V3.zero
     let fishStart: V3
@@ -84,7 +83,6 @@ final class Forest: Habitat {
     func step(dt: Float, t: Float, rng: inout RNG) {
         var movers: [Mover] = []
         movers += school as [Mover]
-        movers += drifters as [Mover]
         movers += guests
         kelp.step(dt: dt, t: t, movers: movers)
         for i in specks.indices {

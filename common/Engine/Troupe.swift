@@ -1,30 +1,34 @@
 import Foundation
 
-/// The animals of one added species in a scene, and what the options have set for them.
+/// The animals of one species in a scene, and what the options have set for them.
 final class Troupe {
     /// the object ids of the added species begin here
     static let firstOid: UInt16 = 2000
     /// and their `Body.id`s here
     static let firstId = 1000
+    /// the most object ids one animal may have
+    static let mostParts = 64
 
     let species: Species
+    /// what it still gets as one of the species that came with the project
+    let veteran: Veteran.Type?
     let animals: [Creature]
     let firstOid: UInt16
     let firstId: Int
     /// whether the place can hold them: a walker needs a floor
     let fits: Bool
-    var shown = false
+    var shown = false { didSet { if shown && !oldValue { wake() } } }
     var count = 1 { didSet { count = min(max(count, 1), animals.count) } }
     /// next to the size the place gives them, 1 as it is
     var scale: Float = 1 { didSet { if scale != oldValue { refresh() } } }
     /// how far they are from one size, 0...1 either way
     var spread: Float = 0 { didSet { if spread != oldValue { refresh() } } }
-    /// the amount knobs as the options have them, 0 the usual, and how far the animals are from one another in each
-    private(set) var amounts: [String: Float] = [:]
-    private(set) var amountSpreads: [String: Float] = [:]
+    /// the amount and level knobs as the options have them, and how far the animals are from one another in each
+    private(set) var values: [String: Float] = [:]
+    private(set) var spreads: [String: Float] = [:]
     private(set) var choices: [String: String] = [:]
 
-    /// the size of one on the reef, made to fit this place
+    /// the size of one in this place
     private let usual: Float
     private let sizeAt: [Float]
     private var knobAt: [String: [Float]] = [:]
@@ -32,30 +36,45 @@ final class Troupe {
     private var sizes: [Float]
     private var given: [[String: Float]]
     private var told: [[String: String]]
+    private let world: () -> World
 
     /// who is in the water now
     var active: ArraySlice<Creature> { shown && fits ? animals.prefix(count) : [] }
 
-    init(_ type: Creature.Type, place: Habitat, seed: UInt64, firstOid: UInt16, firstId: Int, world: World) {
+    /// `world` is the scene as it is now, for those that are made and those that are woken.
+    init(_ type: Creature.Type, place: Habitat, commons: Commons, seed: UInt64, firstOid: UInt16, firstId: Int,
+         scattered: Bool, world: @escaping () -> World) {
         let s = type.species
+        let veteran = type as? Veteran.Type
         species = s
+        self.veteran = veteran
         self.firstOid = firstOid
         self.firstId = firstId
+        self.world = world
         fits = s.realm != .floor || place.walkable
-        usual = s.size * place.scale
+        usual = veteran?.usualSize(in: place) ?? s.size * place.scale
         let most = min(max(s.most, 1), 9)
+        let parts = min(max(s.parts, 1), Troupe.mostParts)
         let stem = Troupe.hash(s.key)
-        sizeAt = Troupe.order("size")
+        sizeAt = veteran?.spreadOrder("size") ?? Troupe.order("size")
         let born = usual
-        animals = (0..<most).map { i in
-            let dice = RNG(seed ^ stem ^ (UInt64(i + 1) &* 0x9E37_79B9_7F4A_7C15))
-            let oid = firstOid + UInt16(i * min(max(s.parts, 1), 32))
-            return type.init(Birth(index: i, id: firstId + i, oid: oid, dice: dice, size: born, world: world))
+        let now = world()
+        var made: [Creature] = []
+        for i in 0..<most {
+            let dice = veteran?.dice(seed: seed, index: i) ?? RNG(seed ^ stem ^ (UInt64(i + 1) &* 0x9E37_79B9_7F4A_7C15))
+            let birth = Birth(index: i, id: firstId + i, oid: firstOid + UInt16(i * parts), dice: dice, size: born, world: now,
+                              kin: made, scattered: scattered)
+            made.append(veteran.map { $0.init(birth, commons: commons) } ?? type.init(birth))
         }
+        animals = made
         sizes = [Float](repeating: born, count: most)
         given = [[String: Float]](repeating: [:], count: most)
         told = [[String: String]](repeating: [:], count: most)
         for k in s.knobs {
+            if let at = veteran?.spreadOrder(k.key) {
+                knobAt[k.key] = at
+                continue
+            }
             var at = Troupe.order(k.key)
             // the largest is not also the one that has the most of this
             if at.firstIndex(of: 1) == sizeAt.firstIndex(of: 1) {
@@ -64,16 +83,23 @@ final class Troupe {
             }
             knobAt[k.key] = at
         }
+        shown = veteran?.shownWhileSettling(in: now.scene) ?? false
         refresh()
     }
 
     /// how many object ids each animal has
-    var parts: Int { min(max(species.parts, 1), 32) }
+    var parts: Int { min(max(species.parts, 1), Troupe.mostParts) }
 
-    func set(_ knob: String, amount: Float, spread: Float) {
-        guard amounts[knob, default: 0] != amount || amountSpreads[knob, default: 0] != spread else { return }
-        amounts[knob] = amount
-        amountSpreads[knob] = spread
+    /// An amount knob, 0 the usual, or a level knob as it is.
+    func set(_ knob: String, to value: Float) {
+        guard values[knob] != value else { return }
+        values[knob] = value
+        refresh()
+    }
+
+    func set(_ knob: String, spread: Float) {
+        guard spreads[knob, default: 0] != spread else { return }
+        spreads[knob] = spread
         refresh()
     }
 
@@ -81,6 +107,11 @@ final class Troupe {
         guard choices[knob] != choice else { return }
         choices[knob] = choice
         refresh()
+    }
+
+    private func wake() {
+        let now = world()
+        for a in animals { a.wake(world: now) }
     }
 
     /// Gives each animal what the options make of it, where that is not what it has.
@@ -95,11 +126,10 @@ final class Troupe {
                 switch k.kind {
                 case .amount:
                     let at = knobAt[k.key]?[i] ?? 0
-                    let v = (1 + amounts[k.key, default: 0]) * (1 + amountSpreads[k.key, default: 0] * at)
-                    if given[i][k.key] != v {
-                        given[i][k.key] = v
-                        a.set(k.key, to: v)
-                    }
+                    give(a, i, k.key, (1 + values[k.key, default: 0]) * (1 + spreads[k.key, default: 0] * at))
+                case .level(let r, let usual):
+                    let at = knobAt[k.key]?[i] ?? 0
+                    give(a, i, k.key, clampf(values[k.key, default: usual] + spreads[k.key, default: 0] * at, r.lowerBound, r.upperBound))
                 case .choice(let words):
                     let w = choices[k.key] ?? words.first ?? ""
                     if told[i][k.key] != w {
@@ -109,6 +139,12 @@ final class Troupe {
                 }
             }
         }
+    }
+
+    private func give(_ a: Creature, _ i: Int, _ key: String, _ v: Float) {
+        guard given[i][key] != v else { return }
+        given[i][key] = v
+        a.set(key, to: v)
     }
 
     /// How far each of a kind is from the middle, as a share of the spread: the first in the middle, the others in an

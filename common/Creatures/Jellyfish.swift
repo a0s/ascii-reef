@@ -6,11 +6,23 @@ import simd
 /// A moon jellyfish, Aurelia aurita. Its bell is a sheet the ring muscle pulls in and the jelly springs back;
 /// the water its walls sweep aside is what moves and turns it. The tentacles round its edge and the four
 /// arms round its mouth are chains the water takes along.
-final class Jellyfish: Mover {
-    /// across the bell at rest, in world units
-    static let baseSize: Float = 0.7
+final class Jellyfish: Veteran {
+    static let species = Species(
+        key: "jelly", name: "jellyfish", names: "jellyfish", about: "The moon jellyfish.",
+        realm: .water, home: [.reef, .forest, .stage, .water], size: 0.7, most: 5, parts: 40, heft: 0.4,
+        knobs: [
+            Species.Knob(key: "tentacles", title: "Tentacles",
+                         about: "How long a jellyfish's tentacles are next to the usual: 0 the usual, -0.9 short, 3 long.",
+                         kind: .amount(-0.9...3), storedKey: "tentacles"),
+            Species.Knob(key: "arms", title: "Mouth arms",
+                         about: "How large the arms round its mouth are next to the usual: 0 the usual, -0.9 small, 2 large.",
+                         kind: .amount(-0.9...2), storedKey: "arms"),
+            Species.Knob(key: "weight", title: "Weight",
+                         about: "How much heavier than the water it is next to the usual: -0.8 light, 0 the usual, 1 heavy.",
+                         kind: .amount(-0.8...1), storedKey: "weight"),
+        ])
     static let firstOid: UInt16 = 600
-    static let oids: UInt16 = 40
+    static let firstId = 200
     static let tentacleCount = 12
     static let fill: [UInt8] = Array(".:;~=oO0".utf8)
     static let dense: [UInt8] = Array("o08@".utf8)
@@ -88,9 +100,10 @@ final class Jellyfish: Mover {
 
     let oid: UInt16
     let look: Look
+    private let commons: Commons
     var size: Float { didSet { if size != oldValue { rig() } } }
     /// how long the tentacles are next to the usual
-    var reach: Float = 1 { didSet { if reach != oldValue { rig() } } }
+    var tentacleScale: Float = 1 { didSet { if tentacleScale != oldValue { rig() } } }
     /// how large the arms round the mouth are next to the usual
     var armScale: Float = 1 { didSet { if armScale != oldValue { rig() } } }
     /// how much heavier than the water it is next to the usual
@@ -138,7 +151,7 @@ final class Jellyfish: Mover {
     private var cavity: Float = 0
     /// the water going out through the mouth of the bell, and the ring of it left turning under the bell after a refill
     private var jet: Float = 0
-    private var wake: Float = 0
+    private var eddy: Float = 0
 
     private var tentacles: [Strand] = []
     private var arms: [Strand] = []
@@ -148,21 +161,112 @@ final class Jellyfish: Mover {
     private var age: Float = 0
 
     var mood: String { hush ? "hush" : "swim" }
+    var facing: V3 { axis }
+    var radius: Float { 0.42 * size }
     var beatHz: Float { 1 / period }
     var pulledIn: Float { around.c[Jellyfish.rings / 2] }
 
-    init(index: Int, size: Float, at p: V3, seed: UInt64) {
-        oid = Jellyfish.firstOid + UInt16(index) * Jellyfish.oids
-        look = Jellyfish.looks[index % Jellyfish.looks.count]
-        self.size = size
+    init(_ birth: Birth, commons: Commons) {
+        self.commons = commons
+        oid = birth.oid
+        look = Jellyfish.looks[birth.index % Jellyfish.looks.count]
+        size = birth.size
+        let p = Jellyfish.start(birth.index, in: commons.place)
         pos = p
         goal = p
-        rng = RNG(seed ^ (0x1E11F &+ UInt64(index) &* 7919))
+        rng = birth.dice
         since = rng.range(0, 2)
         rig()
+        if birth.scattered { scatter(bounds: commons.place.bounds, others: birth.kin.compactMap { $0 as? Jellyfish }) }
     }
 
-    private var tentacleLength: Float { 0.5 * size * reach }
+    /// Each begins in a part of the water of its own, further back than the fish.
+    private static func start(_ index: Int, in place: Habitat) -> V3 {
+        let spots: [V3] = [V3(-0.55, 0.8, -0.5), V3(0.6, 0.55, -1.5), V3(0.1, 0.9, -1.0), V3(-0.8, 0.5, -1.9), V3(0.85, 0.85, 0.2)]
+        let at = spots[index % spots.count]
+        let room = place.bounds
+        let z = room.wall != nil ? lerp(room.zLo, room.zHi, 0.5 + 0.25 * at.z) : at.z
+        let wide = room.wall ?? room.halfW * max(room.eye.z - z, 1) / room.eye.z
+        let low = room.bed(at.x * wide, z)
+        return V3(at.x * wide, lerp(low, room.ceiling(z) + 0.3 * place.fishSize, at.y), z)
+    }
+
+    static func dice(seed: UInt64, index: Int) -> RNG? { RNG(seed ^ (0x1E11F &+ UInt64(index) &* 7919)) }
+
+    /// across the bell at rest: smaller in the tank
+    static func usualSize(in place: Habitat) -> Float { place is Aquarium ? 0.36 : species.size }
+
+    static func spreadOrder(_ what: String) -> [Float]? {
+        switch what {
+        case "size": return [0, 1, -1, 0.5, -0.5]
+        case "tentacles": return [0, -1, 1, 0.5, -0.5]
+        case "arms": return [0, 0.5, -0.5, -1, 1]
+        case "weight": return [0, -0.5, 0.5, 1, -1]
+        default: return nil
+        }
+    }
+
+    static func defaults(in kind: SceneKind) -> SpeciesOptions {
+        var o = species.defaults(in: kind)
+        if kind == .forest {
+            o.count = 3
+            o.spread = 0.25
+        }
+        return o
+    }
+
+    /// In open water it is the one to look at: there from the first frame.
+    static func settled(_ troupe: Troupe, in kind: SceneKind) {
+        if kind == .water { troupe.shown = true }
+    }
+
+    func set(_ knob: String, to value: Float) {
+        switch knob {
+        case "tentacles": tentacleScale = value
+        case "arms": armScale = value
+        case "weight": weight = value
+        default: break
+        }
+    }
+
+    /// What hangs from it comes to hang the way it is going.
+    func wake(world: World) {
+        for _ in 0..<120 { update(dt: 1 / 60, bounds: commons.place.bounds, current: .zero, movers: [], others: []) }
+    }
+
+    func step(dt: Float, world: World) {
+        var movers: [Mover] = []
+        var others: [Jellyfish] = []
+        for b in world.bodies {
+            if let j = b.mover as? Jellyfish {
+                if j !== self { others.append(j) }
+            } else {
+                movers.append(b.mover)
+            }
+        }
+        update(dt: dt, bounds: commons.place.bounds, current: world.current, movers: movers, others: others)
+    }
+
+    /// Bells make room for each other, and a fish and a bell for one another: the bell gives more.
+    static func makeRoom(_ troupe: Troupe, world: World) {
+        let all = troupe.active.compactMap { $0 as? Jellyfish }
+        let swimmers = world.bodies.compactMap { $0.mover as? Fish }
+        for (i, a) in all.enumerated() {
+            for b in all[(i + 1)...] { a.keepClear(of: b) }
+            for f in swimmers {
+                let reach = f.F * (0.45 * f.size)
+                let along = clampf(simd_dot(a.pos - f.pos, reach) / simd_length_squared(reach), -1, 1)
+                let d = a.pos - (f.pos + reach * along), dist = simd_length(d)
+                let room = 0.2 * f.size + 0.42 * a.size
+                guard dist < room else { continue }
+                let push = (dist > 1e-4 ? d / dist : V3(0, 1, 0)) * (room - dist)
+                a.pos += push * 0.7
+                f.pos -= push * 0.3
+            }
+        }
+    }
+
+    private var tentacleLength: Float { 0.5 * size * tentacleScale }
     private var armLength: Float { 0.35 * size * armScale }
 
     /// Chains of the right length for its size. Ones it already has keep the way they hang.
@@ -202,7 +306,7 @@ final class Jellyfish: Mover {
     }
 
     /// Put anywhere in its water, at any moment of a beat, tipped a little any way.
-    func scatter(bounds b: SwimBounds, others: [Jellyfish]) {
+    private func scatter(bounds b: SwimBounds, others: [Jellyfish]) {
         self.others = others
         pickGoal(b)
         pos = goal
@@ -401,7 +505,7 @@ final class Jellyfish: Mover {
         period = max(min(period, 0.85 * tempo + max(pos.y - lo, 0) / (0.2 * size * weight.squareRoot())), 0.85 * tempo)
     }
 
-    func update(dt: Float, bounds b: SwimBounds, current: V3, movers: [Mover], others: [Jellyfish]) {
+    private func update(dt: Float, bounds b: SwimBounds, current: V3, movers: [Mover], others: [Jellyfish]) {
         self.others = others
         since += dt
         if since >= period { beginBeat(b) }
@@ -464,12 +568,12 @@ final class Jellyfish: Mover {
         hasWalls = true
         jet = -flux / max(mouth, 1e-5)
         // the ring of water a refill leaves turning under the bell goes on pushing it for a while
-        if flux > 0 { wake += flux * dt }
-        wake *= exp(-dt / (0.22 * tempo))
+        if flux > 0 { eddy += flux * dt }
+        eddy *= exp(-dt / (0.22 * tempo))
 
         let mass = Jellyfish.massShare * size * size * size
         var acc = force / mass
-        acc += axis * (5 * wake / mass * size / (tempo * tempo))
+        acc += axis * (5 * eddy / mass * size / (tempo * tempo))
         acc -= rel * 0.1
         // a very little heavier than the water
         acc.y -= 0.04 * size * weight
@@ -511,7 +615,7 @@ final class Jellyfish: Mover {
     }
 
     /// Two bells cannot be in one place.
-    func keepClear(of o: Jellyfish) {
+    private func keepClear(of o: Jellyfish) {
         let d = o.pos - pos, dist = simd_length(d)
         let room = 0.5 * (size + o.size)
         guard dist < room else { return }
@@ -653,7 +757,7 @@ final class Jellyfish: Mover {
         }
     }
 
-    func pushOutOfBell(_ p: V3, margin: Float) -> V3? {
+    private func pushOutOfBell(_ p: V3, margin: Float) -> V3? {
         let M = Jellyfish.rings
         let top = 0.12 * size, bottom = around.y[M]
         let centre = pos + axis * ((top + bottom) / 2)
@@ -683,7 +787,9 @@ final class Jellyfish: Mover {
 
     // MARK: drawing
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, time: Float) {
+    func draw(_ buf: CellBuffer, _ cam: Camera, world: World) { draw(buf, cam, time: world.time) }
+
+    private func draw(_ buf: CellBuffer, _ cam: Camera, time: Float) {
         let M = Jellyfish.rings, NT = 32
         let blank = Vtx(s: .zero, lum: 0, p: .zero)
         var outer = [Vtx](repeating: blank, count: (M + 1) * NT)
@@ -716,10 +822,10 @@ final class Jellyfish: Mover {
         for i in 0..<M {
             for j in 0..<NT {
                 let jb = (j + 1) % NT
-                buf.tri(outer[i * NT + j], outer[(i + 1) * NT + j], outer[i * NT + jb], mat: Mat.bell, oid: oid)
-                buf.tri(outer[i * NT + jb], outer[(i + 1) * NT + j], outer[(i + 1) * NT + jb], mat: Mat.bell, oid: oid)
-                buf.tri(inner[i * NT + j], inner[(i + 1) * NT + j], inner[i * NT + jb], mat: Mat.bell, oid: oid + 1)
-                buf.tri(inner[i * NT + jb], inner[(i + 1) * NT + j], inner[(i + 1) * NT + jb], mat: Mat.bell, oid: oid + 1)
+                buf.tri(outer[i * NT + j], outer[(i + 1) * NT + j], outer[i * NT + jb], mat: Mat.creature, oid: oid)
+                buf.tri(outer[i * NT + jb], outer[(i + 1) * NT + j], outer[(i + 1) * NT + jb], mat: Mat.creature, oid: oid)
+                buf.tri(inner[i * NT + j], inner[(i + 1) * NT + j], inner[i * NT + jb], mat: Mat.creature, oid: oid + 1)
+                buf.tri(inner[i * NT + jb], inner[(i + 1) * NT + j], inner[(i + 1) * NT + jb], mat: Mat.creature, oid: oid + 1)
             }
         }
         // the lip joins the two faces
@@ -728,8 +834,8 @@ final class Jellyfish: Mover {
             var a = inner[M * NT + j], b = inner[M * NT + jb]
             a.p.x = 1
             b.p.x = 1
-            buf.tri(outer[M * NT + j], a, outer[M * NT + jb], mat: Mat.bell, oid: oid)
-            buf.tri(outer[M * NT + jb], a, b, mat: Mat.bell, oid: oid)
+            buf.tri(outer[M * NT + j], a, outer[M * NT + jb], mat: Mat.creature, oid: oid)
+            buf.tri(outer[M * NT + jb], a, b, mat: Mat.creature, oid: oid)
         }
 
         // the short stalk the mouth is on, and the four arms round it
@@ -782,13 +888,13 @@ final class Jellyfish: Mover {
         for k in 0..<(n - 1) {
             for j in 0..<2 {
                 let v0 = edge[k * 3 + j], v1 = edge[k * 3 + j + 1], v2 = edge[k * 3 + 3 + j], v3 = edge[k * 3 + 4 + j]
-                buf.tri(v0, v2, v1, mat: Mat.frill, oid: id)
-                buf.tri(v1, v2, v3, mat: Mat.frill, oid: id)
+                buf.tri(v0, v2, v1, mat: Mat.creature, oid: id)
+                buf.tri(v1, v2, v3, mat: Mat.creature, oid: id)
             }
             var p0 = sc[k], p1 = sc[k + 1]
             p0.z += 0.004
             p1.z += 0.004
-            buf.thread(p0, p1, mat: Mat.frill, oid: id, lumA: mid[k] * 0.8, lumB: mid[k + 1] * 0.8,
+            buf.thread(p0, p1, mat: Mat.creature, oid: id, lumA: mid[k] * 0.8, lumB: mid[k + 1] * 0.8,
                        par: (edge[k * 3].p + edge[k * 3 + 3].p) / 2)
         }
     }
@@ -826,21 +932,26 @@ final class Jellyfish: Mover {
                 let v1 = Vtx(s: ring[(k + 1) * K + j].s, lum: ring[(k + 1) * K + j].lum, p: pb)
                 let v2 = Vtx(s: ring[k * K + jb].s, lum: ring[k * K + jb].lum, p: pa)
                 let v3 = Vtx(s: ring[(k + 1) * K + jb].s, lum: ring[(k + 1) * K + jb].lum, p: pb)
-                buf.tri(v0, v1, v2, mat: Mat.frill, oid: id)
-                buf.tri(v2, v1, v3, mat: Mat.frill, oid: id)
+                buf.tri(v0, v1, v2, mat: Mat.creature, oid: id)
+                buf.tri(v2, v1, v3, mat: Mat.creature, oid: id)
             }
             var p0 = sc[k], p1 = sc[k + 1]
             p0.z += 0.006
             p1.z += 0.006
-            buf.thread(p0, p1, mat: Mat.frill, oid: id, lumA: mid[k], lumB: mid[k + 1], par: (pa + pb) / 2)
+            buf.thread(p0, p1, mat: Mat.creature, oid: id, lumA: mid[k], lumB: mid[k + 1], par: (pa + pb) / 2)
         }
     }
 
     // MARK: characters
 
+    /// The bell is its first two object ids, what hangs from it the others.
+    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3) {
+        Int(buf.oid[r * buf.cols + c]) - Int(oid) < 2 ? bellCell(buf, c, r) : strandCell(buf, c, r)
+    }
+
     /// The character and colour of a cell of the bell: its rim, the four rings of the gonads showing
     /// through, on top the canals that run out to the edge, and the jelly between them.
-    func bellCell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (UInt8, V3) {
+    private func bellCell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (UInt8, V3) {
         let cols = buf.cols
         let i = r * cols + c
         let p = buf.par[i], l = buf.lum[i]
@@ -854,7 +965,7 @@ final class Jellyfish: Mover {
             let cc = c + dc, rr = r + dr
             guard cc >= 0, rr >= 0, cc < cols, rr < buf.rows else { return p }
             let j = rr * cols + cc
-            return buf.oid[j] == buf.oid[i] && buf.mat[j] == Mat.bell ? buf.par[j] : p
+            return buf.oid[j] == buf.oid[i] && buf.mat[j] == Mat.creature ? buf.par[j] : p
         }
         let lf = near(-1, 0), rt = near(1, 0), up = near(0, -1), dn = near(0, 1)
         // how the angle round the bell and the way down it change from cell to cell
@@ -894,7 +1005,7 @@ final class Jellyfish: Mover {
     }
 
     /// The character and colour of a cell of a tentacle, or of an arm round the mouth.
-    func strandCell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (UInt8, V3) {
+    private func strandCell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (UInt8, V3) {
         let i = r * buf.cols + c
         let p = buf.par[i], l = buf.lum[i]
         if p.x < 1.5 {

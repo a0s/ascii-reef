@@ -37,14 +37,11 @@ extension SceneKind {
         var o: SceneOptions
         switch self {
         case .aquarium: o = SceneOptions(fish: false, crab: true)
-        case .forest: o = SceneOptions(fish: false, crab: false, jelly: true, jellyCount: 3, jellySpread: 0.25)
-        default: o = SceneOptions(fish: true, crab: true, jelly: true)
+        case .forest: o = SceneOptions(fish: false, crab: false)
+        default: o = SceneOptions(fish: true, crab: true)
         }
-        // the added species whose home this is
-        for type in Creatures.all where type.species.home.contains(self) {
-            var mine = SpeciesOptions()
-            mine.on = true
-            o.set(mine, for: type.species)
+        for type in Creatures.all {
+            o.set((type as? Veteran.Type)?.defaults(in: self) ?? type.species.defaults(in: self), for: type.species)
         }
         return o
     }

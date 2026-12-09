@@ -15,10 +15,8 @@ enum Mat {
     static let stone: UInt8 = 9   // a stone that is part of the floor
     static let clam: UInt8 = 10   // a giant clam: its valves and the mantle between them
     static let weed: UInt8 = 11   // a blade of sea grass
-    static let bell: UInt8 = 12   // the bell of a jellyfish, both its faces
-    static let frill: UInt8 = 13  // what hangs from the bell: tentacles, and the arms round the mouth
     static let kelp: UInt8 = 14   // giant kelp: its stems, floats and leaves
-    static let creature: UInt8 = 15  // an animal of an added species: it says itself what each of its cells is
+    static let creature: UInt8 = 15  // an animal of a species in common/Creatures: it says itself what each of its cells is
 }
 
 struct Vtx {

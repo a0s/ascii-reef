@@ -58,11 +58,11 @@ func printFrames() {
 let arguments = Array(CommandLine.arguments.dropFirst())
 if arguments.first == "frames" {
     // `frames probe`: the same with a species added and left off, which must change nothing
-    if arguments.dropFirst().first == "probe" { Creatures.all = [Probe.self] }
+    if arguments.dropFirst().first == "probe" { Creatures.all.append(Probe.self) }
     printFrames()
     exit(0)
 }
-Creatures.all = [Probe.self]
+Creatures.all.append(Probe.self)
 
 var failures = 0
 func expect(_ ok: Bool, _ what: @autoclosure () -> String) {
@@ -111,6 +111,33 @@ let back = SettingsFile.parse(SettingsFile.render(changed))
 expect(back.problems.isEmpty && back.values == changed, "changed settings do not read back: \(back.problems)")
 let text = SettingsFile.render(Preferences())
 checkSpeciesOptions()
+
+// a whole number far out of its range, or no number at all, does not stop the program
+for f in SceneOptions.fields {
+    guard case .whole(let r) = f.kind else { continue }
+    for v in [1e300, -1e300, Double.nan, Double.infinity] {
+        var o = SceneKind.reef.defaults
+        f.put(&o, .number(v))
+        guard case .whole(let n) = f.get(o) else { continue }
+        expect(r.contains(n), "\(f.key) set to \(v) is \(n)")
+    }
+}
+for f in Preferences.fields {
+    for v in [1e300, -1e300, Double.nan, Double.infinity] {
+        var p = Preferences()
+        f.put(&p, .number(v))
+        switch (f.kind, f.get(p)) {
+        case (.whole(let r), .whole(let n)): expect(r.contains(n), "\(f.key) set to \(v) is \(n)")
+        case (.wholes(let all), .whole(let n)): expect(all.contains(n), "\(f.key) set to \(v) is \(n)")
+        default: break
+        }
+    }
+}
+let huge = SettingsFile.parse("fps = 1e30\nidleMinutes = -1e30\n[reef]\nfishCount = 1e30\njellyCount = 1e30\nprobeCount = -1e30\n")
+let hugeReef = huge.values.options(for: .reef)
+expect(huge.problems.count == 5 && huge.values.fps == Preferences().fps && huge.values.idleMinutes == 0 && hugeReef.fishCount == 5
+       && hugeReef.jellyCount == 5 && hugeReef.options(for: Probe.species).count == 1,
+       "whole numbers far out of range are not read as the nearest they can be: \(huge.problems)")
 for kind in SceneKind.shown { expect(text.contains("[\(kind.rawValue)]"), "the settings file has no [\(kind.rawValue)]") }
 
 // every scene draws, with its own defaults, at a few sizes of character
@@ -131,12 +158,17 @@ for kind in SceneKind.shown {
 
 let probes = checkProbes()
 checkKeepingApart()
+checkTelling()
 
 if failures > 0 {
     print("\(failures) failed")
     exit(1)
 }
+let veterans = Creatures.veterans.count
 print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) options each and \(Preferences.fields.count) "
-      + "for all of them agree, the settings file reads back, every scene draws; "
-      + "\(Creatures.all.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
-      + "reads back, draws \(probes) cells or more in every scene, keeps to its room and out of the others")
+      + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
+      + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface "
+      + "and \(veterans == 1 ? "keeps its" : "keep their") keys; "
+      + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
+      + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
+      + "draws \(probes) cells or more in every scene, keeps to its room and out of the others")

@@ -12,7 +12,6 @@ final class Reef: Habitat {
     private(set) var cam = Camera()
     var school: [Fish] = []
     var crabs: [Crab] = []
-    var drifters: [Jellyfish] = []
     var guests: [Mover] = []
     let crabStart: V3
     let fishStart: V3
@@ -115,7 +114,6 @@ final class Reef: Habitat {
         var movers: [Mover] = []
         movers += school as [Mover]
         movers += crabs as [Mover]
-        movers += drifters as [Mover]
         movers += guests
         anemone.step(dt: h, t: time, movers: movers)
         seabed.relax(h)

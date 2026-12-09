@@ -12,12 +12,10 @@ final class Aquarium: Habitat {
     private(set) var cam = Camera()
     var school: [Fish] = []
     var crabs: [Crab] = []
-    var drifters: [Jellyfish] = []
     var guests: [Mover] = []
     let crabStart: V3
     let fishStart: V3
     let fishSize: Float = 0.52
-    let jellySize: Float = 0.36
     /// everything is said in characters on dark water, as on the reef: no light behind them
     let water = (top: V3(0.006, 0.016, 0.044), deep: V3(0.002, 0.005, 0.014))
 
@@ -196,7 +194,6 @@ final class Aquarium: Habitat {
         var movers: [Mover] = []
         movers += school as [Mover]
         movers += crabs as [Mover]
-        movers += drifters as [Mover]
         movers += guests
         weed.step(dt: dt, t: t, movers: movers)
         seabed.relax(dt)
@@ -466,7 +463,7 @@ final class Aquarium: Habitat {
                 if m != Mat.wall && m != Mat.sand && m != Mat.empty && buf.glyph[i] != 0 {
                     let d = buf.depth[i]
                     let wx = cam.pos.x + (Float(c) + 0.5 - cam.cx) * d / (cam.focal * cam.aspect), wz = cam.pos.z - d
-                    let built = m == Mat.shell || m == Mat.limb || m == Mat.body || m == Mat.direct || m == Mat.bell || m == Mat.frill
+                    let built = m == Mat.shell || m == Mat.limb || m == Mat.body || m == Mat.direct
                     let cast = built || m == Mat.creature
                     let far = smooth(zF - 0.6, zB, wz) * (cast ? 0.3 : 1)
                     var col = cast ? buf.color[i] : buf.color[i] * (0.86 + 0.6 * (lamp(wx, wz) - 0.68))

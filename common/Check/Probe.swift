@@ -16,6 +16,8 @@ final class Probe: Creature {
                  kind: .amount(-0.5...1)),
             Species.Knob(key: "gait", title: "Gait", about: "How it goes about: drifting slowly, or in quick darts.",
                  kind: .choice(["drift", "dart"])),
+            Species.Knob(key: "shade", title: "Shade", about: "How dark its skin is: 0 pale, 0.5 the usual, 1 dark.",
+                 kind: .level(0...1, usual: 0.5)),
         ])
     static let ramp: [UInt8] = Array(".:-=+*#%@".utf8)
     static let skin = rgb(250, 214, 110)
@@ -37,6 +39,14 @@ final class Probe: Creature {
     private var met: Set<Int> = []
     private var fleeing: Float = 0
     private var beat: Float
+    private var shade: Float = 0.5
+    /// for the check: how often it has been woken, what it was told when it was made, how far any other's body it
+    /// was shown has been from where that animal was, and how many such bodies it has been shown
+    private(set) var wakes = 0
+    let kin: [Creature]
+    let bornScattered: Bool
+    private(set) var lag: Float = 0
+    private(set) var othersSeen = 0
 
     var radius: Float { 0.3 * size }
     var reach: Float { 0.2 * size }
@@ -52,13 +62,24 @@ final class Probe: Creature {
         goalLeft = dice.range(4, 10)
         beat = dice.range(0, TAU)
         self.dice = dice
+        kin = birth.kin
+        bornScattered = birth.scattered
     }
 
-    func set(_ knob: String, to value: Float) { if knob == "tail" { tail = value } }
+    func set(_ knob: String, to value: Float) {
+        if knob == "tail" { tail = value }
+        if knob == "shade" { shade = value }
+    }
+
+    func wake(world: World) { wakes += 1 }
 
     func set(_ knob: String, to word: String) { if knob == "gait" { gait = word } }
 
     func step(dt: Float, world: World) {
+        for b in world.bodies where b.species != Probe.species.key {
+            lag = max(lag, simd_length(b.pos - b.mover.pos))
+            othersSeen += 1
+        }
         let room = world.room
         let night = world.clock.night
         let darting = gait == "dart"
@@ -184,7 +205,7 @@ final class Probe: Creature {
         let i = r * buf.cols + c
         let l = buf.lum[i].isFinite ? clamp01(buf.lum[i]) : 0
         let isFin = buf.oid[i] != oid
-        let base = isFin ? Probe.fin : Probe.skin
+        let base = (isFin ? Probe.fin : Probe.skin) * (1.5 - shade)
         let e = buf.rim(c, r)
         if e.edge { return (rimGlyph(e.gx, e.gy, round: !isFin), base * (0.35 + 0.55 * l)) }
         let k = min(Int(l * Float(Probe.ramp.count)), Probe.ramp.count - 1)

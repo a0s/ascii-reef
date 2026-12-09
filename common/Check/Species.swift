@@ -8,39 +8,89 @@ func allOf(_ s: String, _ allowed: (Unicode.Scalar) -> Bool) -> Bool { s.unicode
 func lowerLetter(_ c: Unicode.Scalar) -> Bool { c >= "a" && c <= "z" }
 func lowerOrDigit(_ c: Unicode.Scalar) -> Bool { lowerLetter(c) || (c >= "0" && c <= "9") }
 
-/// Each species' keys are well formed and its options' keys are nobody else's.
-func checkSpecies() {
-    var keys = Set(SceneOptions.builtIn.map(\.key))
-    var species = Set<String>()
-    for type in Creatures.all {
-        let s = type.species
-        expect((3...16).contains(s.key.count) && allOf(s.key, lowerOrDigit),
-               "species key \(s.key): 3 to 16 lower-case letters and digits")
-        expect(species.insert(s.key).inserted, "two species are called \(s.key)")
-        expect(!s.name.isEmpty && !s.names.isEmpty && !s.title.isEmpty, "\(s.key) has no name")
-        expect(s.about.count > 5, "\(s.key) says nothing about itself")
-        expect((1...9).contains(s.most), "\(s.key): most is \(s.most), not 1...9")
-        expect((1...32).contains(s.parts), "\(s.key): parts is \(s.parts), not 1...32")
-        expect(s.size.isFinite && s.size > 0, "\(s.key) has no size")
-        expect(s.heft.isFinite && s.heft > 0, "\(s.key) has no heft")
-        var knobs = Set<String>()
-        for k in s.knobs {
-            expect((3...12).contains(k.key.count) && allOf(k.key, lowerLetter), "\(s.key) knob \(k.key): 3 to 12 lower-case letters")
-            expect(knobs.insert(k.key).inserted, "\(s.key) has two knobs called \(k.key)")
-            expect(!k.title.isEmpty && k.about.count > 5, "\(s.key) knob \(k.key) says nothing about itself")
-            switch k.kind {
-            case .amount(let r):
-                expect(r.contains(0) && r.lowerBound.isFinite && r.upperBound.isFinite, "\(s.key) knob \(k.key): its range must hold 0")
-            case .choice(let words):
-                expect(!words.isEmpty && Set(words).count == words.count && !words.contains(""),
-                       "\(s.key) knob \(k.key): its words must be there and differ")
-            }
+/// Every option every scene has, in the order the site counts them by.
+let builtInKeys = ["fish", "fishCount", "fishSize", "fishSpread", "lowest", "lowestSpread",
+                   "crab", "crabCount", "crabSize", "crabSpread", "outline",
+                   "jelly", "jellyCount", "jellySize", "jellySpread", "tentacles", "tentaclesSpread", "arms", "armsSpread",
+                   "weight", "weightSpread", "hidden"]
+/// the species that came with the project: only they may keep keys older than the scheme
+let olderSpecies = ["fish", "crab", "jelly"]
+
+/// What is wrong with what a species says about itself.
+func speciesProblems(_ type: Creature.Type) -> [String] {
+    var wrong: [String] = []
+    func expect(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { wrong.append(what()) } }
+    let s = type.species
+    let older = type is Veteran.Type && olderSpecies.contains(s.key)
+    expect((3...16).contains(s.key.count) && allOf(s.key, lowerOrDigit), "species key \(s.key): 3 to 16 lower-case letters and digits")
+    expect(!(type is Veteran.Type) || older, "\(s.key) is not one of the species that came with the project: it cannot be a Veteran")
+    expect(!s.name.isEmpty && !s.names.isEmpty && !s.title.isEmpty, "\(s.key) has no name")
+    expect(s.about.count > 5, "\(s.key) says nothing about itself")
+    expect((1...9).contains(s.most), "\(s.key): most is \(s.most), not 1...9")
+    expect((1...Troupe.mostParts).contains(s.parts), "\(s.key): parts is \(s.parts), not 1...\(Troupe.mostParts)")
+    expect(s.size.isFinite && s.size > 0, "\(s.key) has no size")
+    expect(s.heft.isFinite && s.heft > 0, "\(s.key) has no heft")
+    var knobs = Set<String>()
+    for k in s.knobs {
+        expect((3...12).contains(k.key.count) && allOf(k.key, lowerLetter), "\(s.key) knob \(k.key): 3 to 12 lower-case letters")
+        expect(knobs.insert(k.key).inserted, "\(s.key) has two knobs called \(k.key)")
+        expect(!k.title.isEmpty && k.about.count > 5, "\(s.key) knob \(k.key) says nothing about itself")
+        expect(older || (k.storedKey == nil && !k.storedAsFlag),
+               "\(s.key) knob \(k.key): only the species that came with the project keep their options under older keys")
+        switch k.kind {
+        case .amount(let r):
+            expect(r.contains(0) && r.lowerBound.isFinite && r.upperBound.isFinite, "\(s.key) knob \(k.key): its range must hold 0")
+        case .level(let r, let usual):
+            expect(r.contains(usual) && r.lowerBound.isFinite && r.upperBound.isFinite,
+                   "\(s.key) knob \(k.key): its range must hold its usual value")
+        case .choice(let words):
+            expect(!words.isEmpty && Set(words).count == words.count && !words.contains(""),
+                   "\(s.key) knob \(k.key): its words must be there and differ")
         }
-        for f in SceneOptions.fields(of: s) {
-            expect(keys.insert(f.key).inserted, "\(s.key): the option \(f.key) has a key that is already used")
-            expect(f.doc.count > 5, "\(f.key) says nothing about itself")
+        if k.storedAsFlag, case .choice(let words) = k.kind {
+            expect(words.count == 2, "\(s.key) knob \(k.key): only a choice of two words can be kept as a flag")
+        } else {
+            expect(!k.storedAsFlag, "\(s.key) knob \(k.key): only a choice can be kept as a flag")
         }
     }
+    for f in SceneOptions.fields(of: s) { expect(f.doc.count > 5, "\(f.key) says nothing about itself") }
+    return wrong
+}
+
+/// A species that takes a key of the old scheme for itself, which the check must refuse.
+final class Impostor: Creature {
+    static let species = Species(
+        key: "impostor", name: "impostor", names: "impostors", about: "A species that keeps an option under an older key.",
+        realm: .water, size: 0.5,
+        knobs: [Species.Knob(key: "tentacles", title: "Tentacles", about: "Borrowed from the jellyfish.", kind: .amount(-0.5...1),
+                             storedKey: "tentacles")])
+    var pos = V3.zero
+    let vel = V3.zero
+    let facing = V3(1, 0, 0)
+    var size: Float = 0.5
+    init(_ birth: Birth) {}
+    func step(dt: Float, world: World) {}
+    func pushOut(_ p: V3, margin: Float) -> V3? { nil }
+    func draw(_ buf: CellBuffer, _ cam: Camera, world: World) {}
+    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3) { (0, .zero) }
+}
+
+/// Each species' keys are well formed and its options' keys are nobody else's; the options every scene has are
+/// where they always were.
+func checkSpecies() {
+    var species = Set<String>()
+    for type in Creatures.all {
+        expect(species.insert(type.species.key).inserted, "two species are called \(type.species.key)")
+        for p in speciesProblems(type) { expect(false, p) }
+    }
+    expect(!speciesProblems(Impostor.self).isEmpty, "an added species may keep an option under an older key")
+    var keys = Set<String>()
+    for f in SceneOptions.fields { expect(keys.insert(f.key).inserted, "the option \(f.key) has a key that is already used") }
+    expect(SceneOptions.builtIn.map(\.key) == builtInKeys, "the options every scene has are \(SceneOptions.builtIn.map(\.key))")
+    expect(SceneOptions.fields.prefix(builtInKeys.count).map(\.key) == builtInKeys,
+           "the options every scene has are not the first ones: the site counts them by their place")
+    expect(SceneOptions.fields(of: Jellyfish.species).map(\.key) == Array(builtInKeys[11..<21]),
+           "the jellyfish's options are \(SceneOptions.fields(of: Jellyfish.species).map(\.key))")
     // the macOS property list keeps every scene's options in one place, the scene's prefix in front (Settings.key)
     var plist = Set(Preferences.fields.map(\.key))
     for kind in SceneKind.shown {
@@ -63,6 +113,8 @@ func checkSpeciesOptions() {
     p.amounts["tail"] = 0.75
     p.spreads["tail"] = 0.5
     p.choices["gait"] = "dart"
+    p.amounts["shade"] = 0.25
+    p.spreads["shade"] = 0.125
     var prefs = Preferences()
     for kind in SceneKind.shown {
         var o = prefs.options(for: kind)
@@ -76,7 +128,7 @@ func checkSpeciesOptions() {
     }
 
     for type in Creatures.all {
-        for kind in SceneKind.shown {
+        for kind in SceneKind.shown + [.stage, .water] {
             expect(kind.defaults.options(for: type.species).on == type.species.home.contains(kind),
                    "\(type.species.key) is in \(kind) by default, or not, against its home")
         }
@@ -118,6 +170,7 @@ func checkSpeciesOptions() {
     wild.size = .nan
     wild.amounts["tail"] = 7
     wild.amounts["nothing"] = 1
+    wild.amounts["shade"] = .nan
     wild.choices["gait"] = "fly"
     var w = start
     w.set(wild, for: s)
@@ -126,7 +179,7 @@ func checkSpeciesOptions() {
            "the probe's options are not kept within their ranges: \(kept)")
 }
 
-/// Fish, crab and jellyfish as the scene has them in the water, for the check of who is in whom.
+/// Everyone as the scene has them in the water, for the check of who is in whom.
 func rods(_ scene: ReefScene) -> [(id: String, pos: V3, facing: V3, radius: Float, reach: Float)] {
     var all: [(id: String, pos: V3, facing: V3, radius: Float, reach: Float)] = []
     if scene.showFish {
@@ -134,9 +187,6 @@ func rods(_ scene: ReefScene) -> [(id: String, pos: V3, facing: V3, radius: Floa
     }
     if scene.showCrab && scene.place.walkable {
         for (i, c) in scene.crabs.prefix(scene.crabCount).enumerated() { all.append(("crab \(i)", c.pos, c.F, 0.62 * c.W, 0)) }
-    }
-    if scene.showJelly {
-        for (i, j) in scene.bloom.prefix(scene.jellyCount).enumerated() { all.append(("jelly \(i)", j.pos, j.axis, 0.42 * j.size, 0)) }
     }
     for t in scene.troupes {
         for (i, a) in t.active.enumerated() { all.append(("\(t.species.key) \(i)", a.pos, a.facing, a.radius, a.reach)) }
@@ -249,5 +299,51 @@ func checkKeepingApart() {
         }
         expect(deepest < 0.02, "\(kind): \(who) by \(deepest)")
         if arguments.contains("--verbose") { print("\(kind): deepest \(deepest) (\(who))") }
+    }
+}
+
+/// A species is woken once each time it is switched on, is told at its birth who of its kind came before it and
+/// whether the scene was scattered, and on each step is shown everyone where they are now, those of a species
+/// that stepped before it in this tick among them.
+func checkTelling() {
+    guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
+    for scattered in [false, true] {
+        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: .reef,
+                              density: layout.density, scattered: scattered)
+        guard let t = scene.troupe("probe") else { expect(false, "the reef has no probes"); continue }
+        let probes = t.animals.compactMap { $0 as? Probe }
+        for (i, p) in probes.enumerated() {
+            expect(p.bornScattered == scattered, "probe \(i) was not told whether the scene was scattered")
+            expect(p.kin.count == i && zip(p.kin, t.animals).allSatisfy { $0 === $1 }, "probe \(i) was not told who came before it")
+        }
+        func wakes() -> [Int] { probes.map(\.wakes) }
+        expect(wakes().allSatisfy { $0 == 0 }, "the probes were woken before they were switched on")
+        var o = SceneKind.reef.defaults
+        o.jelly = true
+        o.jellyCount = 3
+        var p = SpeciesOptions()
+        p.on = true
+        p.count = 2
+        o.set(p, for: Probe.species)
+        o.apply(to: scene)
+        expect(wakes().allSatisfy { $0 == 1 }, "switched on, the probes were woken \(wakes()) times")
+        for _ in 0..<30 {
+            o.apply(to: scene)
+            scene.advance(1 / 30)
+        }
+        expect(wakes().allSatisfy { $0 == 1 }, "left on, the probes were woken \(wakes()) times")
+        p.on = false
+        o.set(p, for: Probe.species)
+        o.apply(to: scene)
+        scene.advance(1 / 30)
+        p.on = true
+        o.set(p, for: Probe.species)
+        o.apply(to: scene)
+        expect(wakes().allSatisfy { $0 == 2 }, "switched off and on again, the probes were woken \(wakes()) times")
+        for _ in 0..<60 { scene.advance(1 / 60) }
+        let shown = probes.prefix(2)
+        expect(shown.allSatisfy { $0.othersSeen > 0 }, "the probes were shown nobody")
+        let lag = shown.map(\.lag).max() ?? 0
+        expect(lag == 0, "a probe was shown another animal \(lag) from where it was")
     }
 }

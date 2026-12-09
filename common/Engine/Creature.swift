@@ -36,7 +36,7 @@ struct Species {
     let size: Float
     /// how many there can be at most, 1...9
     let most: Int
-    /// how many object ids one animal draws with, 1...32: parts with their own outline need ids of their own
+    /// how many object ids one animal draws with, 1...64: parts with their own outline need ids of their own
     let parts: Int
     /// how hard it is to push aside when it is in another's way: a fish is 1, a crab 3, a jellyfish 0.4
     let heft: Float
@@ -61,11 +61,21 @@ struct Species {
     /// its name with a capital, for a menu
     var title: String { name.prefix(1).uppercased() + name.dropFirst() }
 
+    /// What a scene has of it until the user says otherwise: one, of one size, in each of its homes.
+    func defaults(in kind: SceneKind) -> SpeciesOptions {
+        var o = SpeciesOptions()
+        o.on = home.contains(kind)
+        return o
+    }
+
     /// One thing about a species the user can turn. Nested, because the options windows have sliders of that name.
     struct Knob {
         enum Kind {
             /// Next to the usual: 0 is the usual, and the range must hold 0. The animal is given 1 + the value, after the spread.
             case amount(ClosedRange<Float>)
+            /// A value of its own, `usual` until the user says otherwise. The animal is given it as it is, the spread
+            /// added to it and the sum kept in the range.
+            case level(ClosedRange<Float>, usual: Float)
             /// one of these words; the first is the default
             case choice([String])
         }
@@ -77,6 +87,20 @@ struct Species {
         /// one sentence about what it does
         let about: String
         let kind: Kind
+        /// For the species that came with the project, whose keys are older than this scheme: the key it is stored
+        /// under in place of the one `SceneOptions.key` makes. Refused for any other species.
+        let storedKey: String?
+        /// For the same: a choice of two words stored as a flag, false for the first and true for the second.
+        let storedAsFlag: Bool
+
+        init(key: String, title: String, about: String, kind: Kind, storedKey: String? = nil, storedAsFlag: Bool = false) {
+            self.key = key
+            self.title = title
+            self.about = about
+            self.kind = kind
+            self.storedKey = storedKey
+            self.storedAsFlag = storedAsFlag
+        }
     }
 }
 
@@ -104,6 +128,8 @@ struct Body {
     let vel: V3
     /// a unit vector: where its front points
     let facing: V3
+    /// across its body, as its species means it
+    let size: Float
     /// how thick its trunk is, from the line through its middle
     let radius: Float
     /// half its length along `facing`, the rounded ends not counted: 0 for something round
@@ -221,7 +247,8 @@ struct World {
     let room: Room
     /// which way the water as a whole is going, and how fast
     let current: V3
-    /// every animal in the water now, the three built in among them, the same order on every step
+    /// every animal in the water now, the three built in among them, the same order on every step: where each is
+    /// now, those that have had their step in this tick among them
     let bodies: [Body]
     /// the way the light comes from: a unit vector towards it
     let light: V3
@@ -262,6 +289,10 @@ struct Birth {
     let size: Float
     /// the scene as it is when the animal is made
     let world: World
+    /// those of its kind already made, in order
+    let kin: [Creature]
+    /// whether the scene was asked to begin with everyone anywhere they might be, not where it puts each
+    let scattered: Bool
 }
 
 /// An animal: one class for each species, in common/Creatures. One is made for each that may be shown and lives as
@@ -283,12 +314,14 @@ protocol Creature: Mover {
     var alarm: Float { get }
     /// a word for what it is doing now, for others to read
     var mood: String { get }
-    /// An amount knob: 1 is the usual.
+    /// An amount knob, 1 the usual; or a level knob, as it is.
     func set(_ knob: String, to value: Float)
     /// A choice knob: one of its words.
     func set(_ knob: String, to word: String)
     /// 1/60 s of its life.
     func step(dt: Float, world: World)
+    /// Its kind has just been switched on: every one of them, in the water or not, is told once.
+    func wake(world: World)
     /// Moved out of something it ran into, or back into the room.
     func shove(_ by: V3)
     /// Draws it with `Mat.creature` and its own object ids.
@@ -304,5 +337,6 @@ extension Creature {
     var mood: String { "" }
     func set(_ knob: String, to value: Float) {}
     func set(_ knob: String, to word: String) {}
+    func wake(world: World) {}
     func shove(_ by: V3) { pos += by }
 }
