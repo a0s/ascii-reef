@@ -200,22 +200,27 @@ struct Room {
 
     /// The nearest point to `p` where a ball of this radius is wholly in the room.
     func fit(_ p: V3, radius: Float) -> V3 {
+        let radius = Room.measure(radius)
         let zLo = depth.lowerBound + radius, zHi = depth.upperBound - radius
         let z = zLo <= zHi ? clampf(p.z, zLo, zHi) : (depth.lowerBound + depth.upperBound) / 2
         let w = max(halfWidth(z) - radius, 0)
         let x = clampf(p.x, -w, w)
         let low = floor(x, z) + radius
         let high = ceiling(z) - radius
-        return V3(x, max(min(p.y, high), low), z)
+        return V3(x, p.y.isNaN ? low : max(min(p.y, high), low), z)
     }
 
     /// The point on the sand nearest to `p` where a walker of this radius is still in the picture.
     func stand(_ p: V3, radius: Float = 0) -> V3 {
+        let radius = Room.measure(radius)
         let z = clampf(p.z, floorDepth.lowerBound, floorDepth.upperBound)
         let w = max(groundHalfW * max(groundEyeZ - z, 1e-3) / groundEyeZ - radius, 0)
         let x = clampf(p.x, -w, w)
         return V3(x, seabed.height(x, z), z)
     }
+
+    /// a radius that is not a number, below nothing or out of all measure is none
+    private static func measure(_ r: Float) -> Float { r >= 0 && r < 100 ? r : 0 }
 
     /// Anywhere a ball of this radius may be.
     func somewhere(radius: Float, _ dice: inout RNG) -> V3 {
@@ -255,7 +260,10 @@ struct World {
     let stirred: Stirred
 
     /// Raises silt from the sand under this place, 0...1 how much; nothing where there is no bare sand.
-    func stir(at p: V3, force: Float) { stirred.list.append((p, clampf(force, 0, 1))) }
+    func stir(at p: V3, force: Float) {
+        guard p.x.isFinite, p.z.isFinite, !force.isNaN, stirred.list.count < 64 else { return }
+        stirred.list.append((p, clampf(force, 0, 1)))
+    }
 
     /// every animal but this one
     func others(than id: Int) -> [Body] { bodies.filter { $0.id != id } }

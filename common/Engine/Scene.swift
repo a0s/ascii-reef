@@ -59,10 +59,13 @@ final class ReefScene {
     private let commons: Commons
     /// who of them is in the water now, and what is not theirs to say about themselves
     private var guests: [Creature] = []
-    private var guestTags: [(key: String, id: Int, heft: Float, onFloor: Bool, veteran: Bool)] = []
+    private var guestTags: [(key: String, id: Int, heft: Float, onFloor: Bool, veteran: Bool, k: Int)] = []
     /// who draws with each object id: an index into `owners`, -1 for nobody
     private var ownerAt: [Int32] = []
     private var owners: [Creature] = []
+    /// each of `owners` as the scene keeps an eye on it, and where in `owners` each troupe's animals begin
+    private var kept: [Kept] = []
+    private var ownerFrom: [Int] = []
     private var nextOid = Int(Troupe.firstOid)
     private var nextId = Troupe.firstId
     private let stirred = Stirred()
@@ -129,6 +132,7 @@ final class ReefScene {
     private func makeTroupes(_ types: [Creature.Type], scattered: Bool) {
         guard !types.isEmpty else { return }
         for type in types {
+            ownerFrom.append(owners.count)
             let veteran = type as? Veteran.Type
             let t = Troupe(type, place: place, commons: commons, seed: seed, firstOid: nextOid,
                            firstId: veteran?.firstId ?? nextId, scattered: scattered) { [unowned self] in self.makeWorld() }
@@ -143,6 +147,7 @@ final class ReefScene {
                     if veteran == nil { nextOid = max(nextOid, ids.upperBound) }
                 }
                 owners.append(a)
+                kept.append(Kept(a, room: room))
             }
             if veteran == nil { nextId += t.animals.count }
             troupes.append(t)
@@ -170,15 +175,18 @@ final class ReefScene {
         guestTags.removeAll(keepingCapacity: true)
         var dragging: [(pos: V3, vel: V3)] = []
         var shadows: [V3] = []
-        for t in troupes {
+        var movers: [Mover] = []
+        for (n, t) in troupes.enumerated() {
             for (i, a) in t.active.enumerated() {
+                let k = ownerFrom[n] + i
                 guests.append(a)
-                guestTags.append((t.species.key, t.firstId + i, t.species.heft, t.species.realm == .floor, t.veteran != nil))
-                if t.veteran?.dragsFans == true { dragging.append((a.pos, a.vel)) }
-                if t.veteran?.shadesSand == true { shadows.append(a.pos) }
+                guestTags.append((t.species.key, t.firstId + i, t.species.heft, t.species.realm == .floor, t.veteran != nil, k))
+                movers.append(t.veteran != nil ? a : kept[k])
+                if t.veteran?.dragsFans == true { dragging.append((kept[k].pos, kept[k].vel)) }
+                if t.veteran?.shadesSand == true { shadows.append(kept[k].pos) }
             }
         }
-        place.movers = guests.map { $0 as Mover }
+        place.movers = movers
         place.dragging = dragging
         place.shadows = shadows
     }
@@ -200,8 +208,10 @@ final class ReefScene {
         var bodies: [Body] = []
         bodies.reserveCapacity(guests.count)
         for (g, tag) in zip(guests, guestTags) {
-            bodies.append(Body(species: tag.key, id: tag.id, pos: g.pos, vel: g.vel, facing: g.facing, size: g.size, radius: g.radius,
-                               reach: g.reach, heft: tag.heft, onFloor: tag.onFloor, alarm: g.alarm, mood: g.mood, mover: g))
+            let k = kept[tag.k]
+            bodies.append(Body(species: tag.key, id: tag.id, pos: k.pos, vel: k.vel, facing: Kept.unit(g.facing), size: Kept.measure(g.size),
+                               radius: Kept.measure(g.radius), reach: Kept.measure(g.reach), heft: tag.heft, onFloor: tag.onFloor,
+                               alarm: clamp01(g.alarm), mood: g.mood, mover: tag.veteran ? g : k))
         }
         return World(time: time, clock: clock, scene: kind, room: room, current: place.current(time), bodies: bodies,
                      light: lightDir, stirred: stirred)
@@ -215,6 +225,7 @@ final class ReefScene {
         let world = makeWorld()
         for a in active { a.step(dt: h, world: world) }
         t.veteran?.makeRoom(t, world: world)
+        for tag in guestTags { kept[tag.k].check() }
     }
 
     /// Once everyone has stepped: the added ones are kept out of everyone, and the silt they raised goes up.
@@ -242,24 +253,28 @@ final class ReefScene {
                 }
             }
             for (k, g) in guests.enumerated() where !guestTags[k].veteran {
+                let at = kept[guestTags[k].k].pos, radius = Kept.measure(g.radius)
                 let to: V3
                 if guestTags[k].onFloor {
-                    let s = room.stand(g.pos, radius: g.radius)
-                    to = V3(s.x, g.pos.y, s.z)
+                    let s = room.stand(at, radius: radius)
+                    to = V3(s.x, at.y, s.z)
                 } else {
-                    to = room.fit(g.pos, radius: g.radius)
+                    to = room.fit(at, radius: radius)
                 }
-                if to != g.pos { g.shove(to - g.pos) }
+                if to != at { g.shove(to - at) }
             }
             if !pushed { break }
         }
+        for tag in guestTags { kept[tag.k].check() }
     }
 
     /// Pushes two apart if they are in one another; true if they were.
     private func part(_ i: Int, _ j: Int) -> Bool {
         let ga = guests[i], gb = guests[j], ta = guestTags[i], tb = guestTags[j]
-        let a = (pos: ga.pos, facing: ga.facing, radius: ga.radius, reach: ga.reach, heft: ta.heft, onFloor: ta.onFloor)
-        let b = (pos: gb.pos, facing: gb.facing, radius: gb.radius, reach: gb.reach, heft: tb.heft, onFloor: tb.onFloor)
+        let a = (pos: kept[ta.k].pos, facing: Kept.unit(ga.facing), radius: Kept.measure(ga.radius), reach: Kept.measure(ga.reach),
+                 heft: ta.heft, onFloor: ta.onFloor)
+        let b = (pos: kept[tb.k].pos, facing: Kept.unit(gb.facing), radius: Kept.measure(gb.radius), reach: Kept.measure(gb.reach),
+                 heft: tb.heft, onFloor: tb.onFloor)
         let (pa, pb) = ReefScene.nearest(a.pos + a.facing * a.reach, a.pos - a.facing * a.reach,
                                          b.pos + b.facing * b.reach, b.pos - b.facing * b.reach)
         var d = pb - pa
@@ -406,9 +421,20 @@ final class ReefScene {
                 let i = r * cols + c
                 switch buf.mat[i] {
                 case Mat.direct:
+                    // a colour that is not a number would spread over its row and column in the glow
+                    let col = buf.color[i]
+                    guard col.x.isFinite && col.y.isFinite && col.z.isFinite else {
+                        buf.glyph[i] = 0
+                        buf.color[i] = .zero
+                        continue
+                    }
                     n += 1
 
+                case Mat.empty:
+                    if place.resolve(buf, c, r, t: time) { n += 1 }
+
                 case Mat.creature:
+                    saneLight(i)
                     let k = Int(buf.oid[i])
                     if k != lastOid {
                         lastOid = k
@@ -422,11 +448,17 @@ final class ReefScene {
                     buf.color[i] = col
 
                 default:
+                    saneLight(i)
                     if place.resolve(buf, c, r, t: time) { n += 1 }
                 }
             }
         }
         charCount = n
+    }
+
+    /// A light that is not a number, below nothing or out of all measure is none: a ramp would stop at it.
+    @inline(__always) private func saneLight(_ i: Int) {
+        if !(buf.lum[i] >= 0 && buf.lum[i] < 1e6) { buf.lum[i] = 0 }
     }
 
     private func drawHUD() {
@@ -534,5 +566,48 @@ final class ReefScene {
             out += String(decoding: line, as: UTF8.self) + "\n"
         }
         return out
+    }
+}
+
+/// An animal as the scene keeps an eye on it: the last place it was that was a place at all, and, for an added
+/// species, how the others and the place see it move: never a number that is not one, or out of all measure.
+private final class Kept: Mover {
+    let animal: Creature
+    private var last: V3
+
+    init(_ animal: Creature, room: Room) {
+        self.animal = animal
+        let p = animal.pos
+        last = Kept.placed(p) ? p : room.fit(room.eye, radius: 0)
+    }
+
+    /// in or near the room: no animal is a hundred units from it
+    static func placed(_ p: V3) -> Bool { abs(p.x) < 100 && abs(p.y) < 100 && abs(p.z) < 100 }
+    static func measure(_ x: Float) -> Float { x >= 0 && x < 100 ? x : 0 }
+    static func unit(_ f: V3) -> V3 {
+        let l2 = simd_length_squared(f)
+        if l2 > 0.25 && l2 < 4 { return f }
+        return l2 > 1e-12 && l2 < .infinity ? f / l2.squareRoot() : V3(1, 0, 0)
+    }
+
+    var pos: V3 {
+        let p = animal.pos
+        return Kept.placed(p) ? p : last
+    }
+
+    var vel: V3 {
+        let v = animal.vel
+        return simd_length_squared(v) < 1e4 ? v : .zero
+    }
+
+    func pushOut(_ p: V3, margin: Float) -> V3? {
+        guard let q = animal.pushOut(p, margin: margin), simd_length_squared(q - p) < 16 else { return nil }
+        return q
+    }
+
+    /// Once it has moved: where it is now if that is a place, or back where it last was.
+    func check() {
+        let p = animal.pos
+        if Kept.placed(p) { last = p } else { animal.pos = last }
     }
 }

@@ -7,8 +7,9 @@ typealias V3 = SIMD3<Float>
 
 let TAU: Float = 2 * .pi
 
-@inline(__always) func clamp01(_ x: Float) -> Float { min(max(x, 0), 1) }
-@inline(__always) func clampf(_ x: Float, _ a: Float, _ b: Float) -> Float { min(max(x, a), b) }
+// What is not a number comes out as the low end, where `max` would pass it on.
+@inline(__always) func clamp01(_ x: Float) -> Float { min(x > 0 ? x : 0, 1) }
+@inline(__always) func clampf(_ x: Float, _ a: Float, _ b: Float) -> Float { min(x > a ? x : a, b) }
 @inline(__always) func lerp(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
 @inline(__always) func lerp(_ a: V3, _ b: V3, _ t: Float) -> V3 { a + (b - a) * t }
 /// Division that rounds down for negative numbers too, as `>>` does.
@@ -75,6 +76,8 @@ struct RNG {
 
 /// Value noise in [0, 1].
 func vnoise(_ x: Float, _ y: Float) -> Float {
+    // far out, or not a number, it is the middle: Int() would stop the program
+    guard abs(x) < 1e9, abs(y) < 1e9 else { return 0.5 }
     let xi = x.rounded(.down), yi = y.rounded(.down)
     let fx = x - xi, fy = y - yi
     let ix = Int(xi), iy = Int(yi)

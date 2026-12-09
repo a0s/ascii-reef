@@ -526,8 +526,14 @@ final class Jellyfish: Veteran {
         let aside = rel - axis * ahead
         let girth = around.r.max() ?? 0.5 * size
         var force = axis * (-0.5 * (ahead < 0 ? Jellyfish.cupDrag : Jellyfish.domeDrag) * .pi * girth * girth * abs(ahead) * ahead)
-        force -= aside * (0.5 * Jellyfish.sideDrag * 0.6 * size * girth * simd_length(aside))
+        let sideRate = 0.5 * Jellyfish.sideDrag * 0.6 * size * girth * simd_length(aside)
+        force -= aside * sideRate
         var torque = V3.zero
+        // what the strokes alone would do in water going along with the bell
+        var still: Float = 0
+        var stillTorque = V3.zero
+        // a heavier one has the muscle to carry itself
+        let gripIn = Jellyfish.powerStroke * pow(weight, 1.15)
 
         // Its own stroke: every patch of the wall pushes on the water squarely, as hard as the square of
         // how much faster it swings than the water it is in already. The edge swinging in drives the bell,
@@ -535,6 +541,7 @@ final class Jellyfish: Veteran {
         for j in 0..<S {
             let az = (Float(j) + 0.5) / Float(S) * TAU, ca = cos(az), sa = sin(az)
             let out = e1 * ca + e2 * sa
+            let turnOut = simd_cross(out, axis)
             shape(lean.x * ca + lean.y * sa, first.x * ca + first.y * sa, into: &scratch)
             let o = j * (M + 1)
             for i in 1...M where hasWalls {
@@ -543,11 +550,13 @@ final class Jellyfish: Veteran {
                 let ur = (scratch.r[i] - wallR[o + i]) / dt, uy = (scratch.y[i] - wallY[o + i]) / dt
                 let stroke = ur * sin(phi) + uy * cos(phi)
                 let slip = stroke + ahead * cos(phi)
-                guard slip * stroke > 0 else { continue }
                 let dr = scratch.r[i] - scratch.r[i - 1], dy = scratch.y[i] - scratch.y[i - 1]
                 let patch = TAU / Float(S) * r * (dr * dr + dy * dy).squareRoot()
-                // a heavier one has the muscle to carry itself
-                let grip = stroke < 0 ? Jellyfish.powerStroke * pow(weight, 1.15) : Jellyfish.recoveryStroke
+                let grip = stroke < 0 ? gripIn : Jellyfish.recoveryStroke
+                let push = cos(phi) * -0.5 * grip * abs(stroke) * stroke * patch
+                still += push
+                stillTorque += turnOut * (r * push)
+                guard slip * stroke > 0 else { continue }
                 // across the bell the water inside presses on both walls alike: what is left is along the axis
                 let f = axis * (cos(phi) * -0.5 * grip * abs(slip) * slip * patch)
                 force += f
@@ -576,6 +585,15 @@ final class Jellyfish: Veteran {
         eddy *= exp(-dt / (0.22 * tempo))
 
         let mass = Jellyfish.massShare * size * size * size
+        // What the water gives back for the bell's own way through it can at most stop that within a step. A step
+        // that turned it round would, for the smallest bells, send them back faster each time.
+        let back = simd_dot(force, axis) - still
+        let along = abs(back) * dt > max(abs(ahead), 1e-3 * size) * mass
+        if along || sideRate * dt > mass {
+            let keep = along ? max(-ahead * mass / (back * dt), 0) : 1
+            force = axis * (still + back * keep) - aside * min(sideRate, mass / dt)
+            torque = stillTorque + (torque - stillTorque) * keep
+        }
         var acc = force / mass
         acc += axis * (5 * eddy / mass * size / (tempo * tempo))
         acc -= rel * 0.1
@@ -587,7 +605,9 @@ final class Jellyfish: Veteran {
         // what hangs under the bell weighs it upright
         var turn = torque / (0.05 * mass * size * size)
         turn += simd_cross(axis, V3(0, 1, 0)) * (0.1 * weight)
-        turn -= spin * (0.15 + 2 * simd_length(spin))
+        // and the water stops a turn at most
+        let resist = 0.15 + 2 * simd_length(spin)
+        turn -= spin * min(resist, 1 / dt)
         spin += turn * dt
         axis = norm(axis + simd_cross(spin, axis) * dt)
         frame()

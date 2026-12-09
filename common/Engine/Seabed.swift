@@ -116,7 +116,7 @@ final class Seabed {
 
     /// Something pokes into the sand here.
     func press(_ x: Float, _ z: Float, radius: Float, depth: Float) {
-        guard stone(x, z) == 0 else { return }
+        guard x.isFinite, z.isFinite, radius > 0, radius < .infinity, depth.isFinite, stone(x, z) == 0 else { return }
         if let k = dents.firstIndex(where: { abs($0.x - x) < radius * 0.5 && abs($0.z - z) < radius * 0.5 }) {
             dents[k].depth = min(dents[k].depth + depth * 0.6, depth * 2.5)
         } else {

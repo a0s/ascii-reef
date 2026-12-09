@@ -605,7 +605,8 @@ final class Fish: Veteran {
             let u = Float(i) / Float(nd - 1)
             let s = 0.24 + 0.57 * u
             let l1: Float = u < 0.52 ? pow(sin(.pi * u / 0.52), 0.55) * 0.12 : 0
-            let l2: Float = u > 0.42 ? pow(sin(.pi * (u - 0.42) / 0.58), 0.6) * 0.15 : 0
+            // the sine at the last ray is a hair below 0
+            let l2: Float = u > 0.42 ? pow(max(sin(.pi * (u - 0.42) / 0.58), 0), 0.6) * 0.15 : 0
             let h = max(max(l1, l2), 0.03)
             let lean = 0.03 + 0.2 * u * u
             let y0 = Fish.halfHeight(s) * 0.9

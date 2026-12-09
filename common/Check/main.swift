@@ -112,14 +112,17 @@ expect(back.problems.isEmpty && back.values == changed, "changed settings do not
 let text = SettingsFile.render(Preferences())
 checkSpeciesOptions()
 
-// a whole number far out of its range, or no number at all, does not stop the program
+// a whole number far out of its range, or no number at all, does not stop the program; nor is a number that is
+// not one kept, to be handed to a scene
 for f in SceneOptions.fields {
-    guard case .whole(let r) = f.kind else { continue }
-    for v in [1e300, -1e300, Double.nan, Double.infinity] {
+    for v in [1e300, -1e300, Double.nan, Double.infinity, -Double.infinity] {
         var o = SceneKind.reef.defaults
         f.put(&o, .number(v))
-        guard case .whole(let n) = f.get(o) else { continue }
-        expect(r.contains(n), "\(f.key) set to \(v) is \(n)")
+        switch (f.kind, f.get(o)) {
+        case (.whole(let r), .whole(let n)): expect(r.contains(n), "\(f.key) set to \(v) is \(n)")
+        case (.number, .number(let d)): expect(d.isFinite && f.accepts(.number(d)), "\(f.key) set to \(v) is \(d)")
+        default: break
+        }
     }
 }
 for f in Preferences.fields {
@@ -129,6 +132,7 @@ for f in Preferences.fields {
         switch (f.kind, f.get(p)) {
         case (.whole(let r), .whole(let n)): expect(r.contains(n), "\(f.key) set to \(v) is \(n)")
         case (.wholes(let all), .whole(let n)): expect(all.contains(n), "\(f.key) set to \(v) is \(n)")
+        case (.number, .number(let d)): expect(d.isFinite && f.accepts(.number(d)), "\(f.key) set to \(v) is \(d)")
         default: break
         }
     }
@@ -160,6 +164,10 @@ let probes = checkProbes()
 checkKeepingApart()
 checkTelling()
 checkVeterans()
+Creatures.all.append(Rogue.self)
+let faults = checkRogue()
+Creatures.all.removeLast()
+let pace = checkSmallJellyfish()
 
 if failures > 0 {
     print("\(failures) failed")
@@ -173,4 +181,7 @@ print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) op
       + "gives (the start when scattered, the sea fans, the shadows, the silt and the sounds of the crabs); "
       + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
       + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
-      + "draws \(probes) cells or more in every scene, keeps to its room and out of the others")
+      + "draws \(probes) cells or more in every scene, keeps to its room and out of the others; "
+      + "nothing an animal hands the scene that is not a number, or is out of all measure, in any of \(faults) places it can, "
+      + "stops it, dims the glow or reaches another animal; the smallest jellyfish swim at \(String(format: "%.2f", pace.small)) "
+      + "at most, those of the usual size at \(String(format: "%.2f", pace.usual))")

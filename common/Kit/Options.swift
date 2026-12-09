@@ -92,7 +92,7 @@ struct Field<Root> {
     static func number(_ key: String, _ doc: String, _ range: ClosedRange<Float>, _ at: WritableKeyPath<Root, Float>) -> Field {
         Field(key: key, doc: doc, kind: .number(Double(range.lowerBound)...Double(range.upperBound)),
               get: { .number(Double($0[keyPath: at])) }) { root, v in
-            if let d = v.double { root[keyPath: at] = min(max(Float(d), range.lowerBound), range.upperBound) }
+            if let d = v.double, !d.isNaN { root[keyPath: at] = min(max(Float(d), range.lowerBound), range.upperBound) }
         }
     }
 
