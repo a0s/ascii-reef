@@ -1,0 +1,103 @@
+# Protected paths keeps a pull request from outside the maintainer from changing
+# what the site and the pipeline are built from: web/, .github/, and the few
+# files the site serves from main. Such a pull request gets a failing check, and
+# the ruleset on main keeps it from being merged. The maintainer's own pull
+# requests pass.
+#
+# Nothing from the pull request is checked out or run here. The workflow only
+# asks GitHub which files the pull request changes. It runs as
+# pull_request_target, so GitHub takes this file from main, not from the pull
+# request: a pull request cannot switch the check off by editing it.
+name: Protected paths
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+concurrency:
+  group: protected-paths-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Protected paths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check the changed files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+
+          # Paths only the maintainer changes. An entry ending in "/" covers
+          # everything under that directory; any other entry must match exactly.
+          protected=(
+            "web/"
+            ".github/"
+            # the site serves this file
+            "macos/Resources/ambient.m4a"
+            # the site shows this file from the main branch
+            "docs/crab.gif"
+            # the site shows this file from the main branch
+            "docs/jelly.gif"
+          )
+
+          is_protected() {
+            local path="$1" entry
+            for entry in "${protected[@]}"; do
+              case "$entry" in
+                */) [[ "$path" == "$entry"* ]] && return 0 ;;
+                *) [[ "$path" == "$entry" ]] && return 0 ;;
+              esac
+            done
+            return 1
+          }
+
+          # Characters that would break the "file=" property of a workflow command.
+          escape_property() {
+            local value="$1"
+            value="${value//%/%25}"
+            value="${value//:/%3A}"
+            value="${value//,/%2C}"
+            printf '%s' "$value"
+          }
+
+          if [[ "$AUTHOR" == "$OWNER" ]]; then
+            echo "the owner's own pull request: nothing is protected from it"
+            exit 0
+          fi
+
+          # One line per file: status, name, previous name (empty unless renamed).
+          files="$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | [.status, .filename, (.previous_filename // "")] | @tsv')"
+
+          count=0
+          hits=0
+          while IFS=$'\t' read -r _status name previous; do
+            [[ -n "$name" ]] || continue
+            count=$((count + 1))
+            # a rename counts under both its new and its previous name
+            for path in "$name" "$previous"; do
+              [[ -n "$path" ]] || continue
+              if is_protected "$path"; then
+                echo "::error file=$(escape_property "$path")::$path is kept by the maintainer: a pull request from outside cannot change it"
+                hits=$((hits + 1))
+              fi
+            done
+          done <<< "$files"
+
+          if (( hits > 0 )); then
+            echo "the site and the workflows are changed only by the maintainer: take the protected changes out of this pull request"
+            exit 1
+          fi
+          echo "nothing protected is touched ($count files)"
