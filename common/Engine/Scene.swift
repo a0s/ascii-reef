@@ -158,6 +158,14 @@ final class ReefScene {
     /// The troupe of a species, by its key.
     func troupe(_ key: String) -> Troupe? { troupes.first { $0.species.key == key } }
 
+    /// The index in `Creatures.all` of the species whose animal owns the object id drawn at cell `i`, or nil.
+    func speciesIndex(ofCell i: Int) -> Int? {
+        let k = Int(buf.oid[i])
+        guard k < ownerAt.count, ownerAt[k] >= 0 else { return nil }
+        let key = type(of: owners[Int(ownerAt[k])]).species.key
+        return Creatures.all.firstIndex { $0.species.key == key }
+    }
+
     // MARK: simulation
 
     func advance(_ dt: Float) {

@@ -9,29 +9,34 @@ func fnv1a(_ bytes: [UInt8]) -> String {
     return String(repeating: "0", count: 16 - hex.count) + hex
 }
 
+// the option sets of a scene, as `frames` and `cells` draw it
+func optionSets(of kind: SceneKind) -> [(name: String, options: SceneOptions, hidden: Set<Scenery>)] {
+    let hiddenHere = Set(Scenery.allCases.filter { $0.scene == kind })
+    let fromDefaults = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions(fish: true, crab: true, jelly: true)
+    var full = fromDefaults
+    full.fish = true; full.crab = true; full.jelly = true
+    full.fishCount = 5; full.crabCount = 5; full.jellyCount = 5
+    full.fishSize = 0.3; full.crabSize = -0.2; full.jellySize = 0.4
+    full.fishSpread = 0.5; full.crabSpread = 0.5; full.jellySpread = 0.5
+    full.lowest = 0.3; full.lowestSpread = 0.4; full.outline = true
+    full.tentacles = 1.5; full.tentaclesSpread = 0.5
+    full.arms = 0.8; full.armsSpread = 0.5
+    full.weight = 0.5; full.weightSpread = 0.5
+    var bare = fromDefaults
+    bare.hidden = hiddenHere
+    return [
+        ("defaults", fromDefaults, []),
+        ("full", full, []),
+        ("bare", bare, hiddenHere),
+    ]
+}
+
 // `frames`: every scene, option set and character size drawn at three moments, one line each
 func printFrames() {
     for kind in SceneKind.allCases {
         for seed: UInt64 in [7, 1234] {
             for scattered in [false, true] {
-                let hiddenHere = Set(Scenery.allCases.filter { $0.scene == kind })
-                let fromDefaults = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions(fish: true, crab: true, jelly: true)
-                var full = fromDefaults
-                full.fish = true; full.crab = true; full.jelly = true
-                full.fishCount = 5; full.crabCount = 5; full.jellyCount = 5
-                full.fishSize = 0.3; full.crabSize = -0.2; full.jellySize = 0.4
-                full.fishSpread = 0.5; full.crabSpread = 0.5; full.jellySpread = 0.5
-                full.lowest = 0.3; full.lowestSpread = 0.4; full.outline = true
-                full.tentacles = 1.5; full.tentaclesSpread = 0.5
-                full.arms = 0.8; full.armsSpread = 0.5
-                full.weight = 0.5; full.weightSpread = 0.5
-                var bare = fromDefaults
-                bare.hidden = hiddenHere
-                let sets: [(name: String, options: SceneOptions, hidden: Set<Scenery>)] = [
-                    ("defaults", fromDefaults, []),
-                    ("full", full, []),
-                    ("bare", bare, hiddenHere),
-                ]
+                let sets = optionSets(of: kind)
                 for pick in sets {
                     let sizes: [Double] = seed == 7 && !scattered && pick.name == "full" ? [1.0, 0.5] : [1.0]
                     for charSize in sizes {
@@ -61,6 +66,18 @@ if arguments.first == "frames" {
     if arguments.dropFirst().first == "probe" { Creatures.all.append(Probe.self) }
     printFrames()
     exit(0)
+}
+switch arguments.first {
+case "cells" where arguments.count == 2:
+    writeCells(arguments[1])
+    exit(0)
+case "celldiff" where arguments.count == 3:
+    exit(compareCells(arguments[1], arguments[2]))
+case "cells", "celldiff":
+    FileHandle.standardError.write("usage: build/check cells DIR | build/check celldiff DIR_A DIR_B\n".data(using: .utf8)!)
+    exit(2)
+default:
+    break
 }
 Creatures.all.append(Probe.self)
 
