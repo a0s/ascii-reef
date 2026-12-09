@@ -118,11 +118,6 @@ final class ReefScene {
         stirRng = RNG(seed ^ 0x5717)
         placeDice = rng
         commons = Commons(place: place)
-        commons.raise = { [unowned self] at, force, dug in self.raise(at: at, force: force, dig: dug, dice: &self.stirRng) }
-        commons.heard = { [unowned self] what, at, force in
-            guard self.keepsCues else { return }
-            self.cues.append((self.time, what, force, clampf(self.cam.project(at).x / Float(self.cols) * 2 - 1, -1, 1)))
-        }
         makeTroupes(scattered: scattered)
         // let everything settle before the first frame
         for _ in 0..<90 { tick(1 / 60) }
@@ -148,7 +143,8 @@ final class ReefScene {
             nextId += t.animals.count
             troupes.append(t)
         }
-        stirred.drain { _, _ in }
+        stirred.drain { _, _, _ in }
+        stirred.hear { _, _, _ in }
     }
 
     /// The troupe of a species, by its key.
@@ -229,13 +225,20 @@ final class ReefScene {
         for tag in guestTags { kept[tag.k].check() }
     }
 
-    /// Once everyone has stepped: the added ones are kept out of everyone, and the silt they raised goes up.
+    /// Once everyone has stepped: the added ones are kept out of everyone, the silt they raised goes up, the sand gives
+    /// where it was dug into, and what they did is heard.
     private func afterGuests() {
         keepGuestsApart()
-        stirred.drain { at, force in
+        stirred.drain { at, force, dig in
             let x = at.x, z = at.z
-            guard place.walkable, seabed.stone(x, z) == 0, seabed.bare || seabed.spread(x, z) > 1.05 else { return }
-            raise(at: V3(x, seabed.height(x, z), z), force: force, dig: false, dice: &stirRng)
+            guard place.walkable, seabed.bare || seabed.spread(x, z) > 1.05 else { return }
+            let y = seabed.height(x, z)
+            if dig { seabed.press(x, z, radius: 0.055, depth: 0.014) }
+            raise(at: V3(x, y, z), force: force, dig: dig, dice: &stirRng)
+        }
+        stirred.hear { what, at, force in
+            guard keepsCues else { return }
+            cues.append((time, what, force, clampf(cam.project(at).x / Float(cols) * 2 - 1, -1, 1)))
         }
     }
 

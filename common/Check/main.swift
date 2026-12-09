@@ -197,6 +197,7 @@ Creatures.with([Probe.self]) {
     checkKeepingApart()
     checkTelling()
     checkVeterans()
+    checkStirsAndSounds()
     checkStarts()
     checkFansChangeNobody()
     let alone = checkNewcomersChangeNobody()
@@ -214,7 +215,8 @@ Creatures.with([Probe.self]) {
           + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
           + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface, "
           + "\(veterans == 1 ? "keeps its" : "keep their") keys and still \(veterans == 1 ? "gets" : "get") what the seam "
-          + "gives (the sea fans, the silt and the sounds of the crabs); each animal draws from dice of its own: with the sea fans "
+          + "gives (the sea fans), and what they stir up and what is heard of them goes through the world; each animal draws "
+          + "from dice of its own: with the sea fans "
           + "hidden every fish and jellyfish goes the same way, and a jellyfish or a probe come to fish and crabs change nothing "
           + "they do before they come near them, for as long as \(String(format: "%.1f", alone)) s; every animal draws with object "
           + "ids the scene gives it, above those of every place, and its size in each scene, the order it is spread in and whether "

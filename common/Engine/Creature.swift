@@ -256,14 +256,22 @@ struct Room {
     }
 }
 
-/// Where in the sand silt is to be raised; the scene raises it once every animal has had its step.
+/// Where in the sand silt is to be raised, and what could be heard; the scene takes them once every animal has had its
+/// step.
 final class Stirred {
-    fileprivate(set) var list: [(at: V3, force: Float)] = []
+    fileprivate(set) var list: [(at: V3, force: Float, dig: Bool)] = []
+    fileprivate(set) var sounds: [(kind: String, at: V3, force: Float)] = []
 
     /// Hands over each place stirred since the last time, and forgets them.
-    func drain(_ each: (_ at: V3, _ force: Float) -> Void) {
-        for s in list { each(s.at, s.force) }
+    func drain(_ each: (_ at: V3, _ force: Float, _ dig: Bool) -> Void) {
+        for s in list { each(s.at, s.force, s.dig) }
         list.removeAll(keepingCapacity: true)
+    }
+
+    /// And each sound.
+    func hear(_ each: (_ kind: String, _ at: V3, _ force: Float) -> Void) {
+        for s in sounds { each(s.kind, s.at, s.force) }
+        sounds.removeAll(keepingCapacity: true)
     }
 }
 
@@ -294,10 +302,17 @@ struct World {
         self.stirred = stirred
     }
 
-    /// Raises silt from the sand under this place, 0...1 how much; nothing where there is no bare sand.
-    func stir(at p: V3, force: Float) {
+    /// Raises silt from the sand under this place, 0...1 how much, and where it is dug into, grains too and a hollow
+    /// that slowly fills in again; nothing where there is no bare sand.
+    func stir(at p: V3, force: Float, dig: Bool = false) {
         guard p.x.isFinite, p.z.isFinite, !force.isNaN, stirred.list.count < 64 else { return }
-        stirred.list.append((p, clampf(force, 0, 1)))
+        stirred.list.append((p, clampf(force, 0, 1), dig))
+    }
+
+    /// Something that could be heard, for the sound put to a recording: a word for what, where and how hard, 0...1.
+    func sound(_ kind: String, at p: V3, force: Float) {
+        guard p.x.isFinite, p.y.isFinite, p.z.isFinite, !force.isNaN, stirred.sounds.count < 64 else { return }
+        stirred.sounds.append((String(kind.prefix(16)), p, clampf(force, 0, 1)))
     }
 
     /// every animal but this one

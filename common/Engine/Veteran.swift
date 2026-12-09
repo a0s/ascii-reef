@@ -8,10 +8,6 @@ import Foundation
 final class Commons {
     /// the place itself, where an added species has its `Room`
     unowned let place: Habitat
-    /// Raises silt at once, grains too where `dug`, where `World.stir` waits for the end of the tick
-    var raise: (_ at: V3, _ force: Float, _ dug: Bool) -> Void = { _, _, _ in }
-    /// Something that could be heard, for the sound put to a recording: what, where and how hard
-    var heard: (_ what: String, _ at: V3, _ force: Float) -> Void = { _, _, _ in }
 
     init(place: Habitat) { self.place = place }
 }

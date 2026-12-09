@@ -11,7 +11,7 @@ final class Rogue: Creature {
                                  realm: .water, size: 0.5, most: 2, parts: 2, heft: 1)
     /// what of it can go wrong; each in a few ways, which take turns a second each
     static let all = ["color", "lum", "pos", "posget", "vel", "facing", "radius", "reach", "size", "alarm", "stir", "push",
-                      "draw", "room", "part", "dot", "species"]
+                      "draw", "room", "part", "dot", "species", "sound"]
     static var faults: Set<String> = []
     static var from: Float = 1
     /// how many bodies it has been shown with a number in them that is not one, or out of all measure
@@ -87,6 +87,13 @@ final class Rogue: Creature {
         if let w = wrong("stir", 3) {
             world.stir(at: V3(Rogue.wild[w], 0, -Rogue.wild[w]), force: Rogue.wild[w])
             world.stir(at: at, force: .nan)
+        }
+        if let w = wrong("sound", 3) {
+            // heard from nowhere, as loud as anything can be, a million times a tick, and with a name of no end
+            world.sound("rogue", at: V3(Rogue.wild[w], 0, -Rogue.wild[w]), force: Rogue.wild[w])
+            world.sound(String(repeating: "x", count: 100_000), at: at, force: 1e30)
+            for _ in 0..<1_000_000 { world.sound("rogue", at: at, force: .infinity) }
+            world.stir(at: at, force: 1, dig: true)
         }
         if wrong("room") != nil {
             // what the room makes of places and sizes that are none: it must answer, whatever it answers

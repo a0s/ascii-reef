@@ -346,8 +346,7 @@ func checkTelling() {
     }
 }
 
-/// What the veterans still get beyond the interface: the sea fans that go along with the fish, and the silt and the
-/// sounds the crabs make.
+/// What the veterans still get beyond the interface: the sea fans that go along with the fish.
 func checkVeterans() {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false) -> ReefScene {
@@ -385,10 +384,20 @@ func checkVeterans() {
         }
         expect(drawn > 100, "the crabs drew only \(drawn) cells")
     }
+}
 
-    // a crab digging raises silt from the sand, and what it does is heard when the scene is asked to keep it
+/// What an animal stirs up and what could be heard of it go through the world: a crab digging raises silt from the
+/// sand, and what it does is heard when the scene is asked to keep it, and listening changes nothing it does.
+func checkStirsAndSounds() {
+    guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     func stage(cues: Bool) -> (scene: ReefScene, silt: Int) {
-        let s = scene(.stage, scattered: false, steps: 0, cues: cues)
+        let s = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: .stage,
+                          density: layout.density)
+        s.keepsCues = cues
+        var o = SceneOptions(fish: false, crab: true)
+        o.crabCount = 5
+        o.jelly = false
+        o.apply(to: s)
         var most = 0
         for _ in 0..<3600 {
             s.advance(1 / 60)

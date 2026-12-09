@@ -255,14 +255,14 @@ final class Crab: Veteran {
         }
         update(dt: dt, t: world.time, rng: &dice, ground: ground, world: world)
         for s in stirs {
-            commons.heard(s.kind.rawValue, s.at, s.force)
-            stir(s)
+            world.sound(s.kind.rawValue, at: s.at, force: s.force)
+            stir(s, world)
         }
         stirs.removeAll(keepingCapacity: true)
     }
 
-    /// The sand gives where it is dug into, and what was lying loose on it goes up into the water.
-    private func stir(_ s: Stir) {
+    /// What was lying loose on the sand goes up into the water, and the sand gives where it is dug into.
+    private func stir(_ s: Stir, _ world: World) {
         let seabed = commons.place.seabed
         guard s.kind != .snap, seabed.bare || seabed.spread(s.at.x, s.at.z) > 1.05 else { return }
         var force = s.force
@@ -271,9 +271,7 @@ final class Crab: Veteran {
             guard force > 0.33, dice.uni() < 0.35 else { return }
             force = 0.15 + 0.3 * force
         }
-        let dig = s.kind == .dig
-        if dig { seabed.press(s.at.x, s.at.z, radius: 0.055, depth: 0.014) }
-        commons.raise(s.at, force, dig)
+        world.stir(at: s.at, force: force, dig: s.kind == .dig)
     }
 
     /// Two shells cannot be in one place.
