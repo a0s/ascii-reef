@@ -70,7 +70,7 @@ final class ReefScene {
     /// each of `owners` as the scene keeps an eye on it, and where in `owners` each troupe's animals begin
     private var kept: [Kept] = []
     private var ownerFrom: [Int] = []
-    private var nextOid = Int(Troupe.firstOid)
+    private var nextOid = Troupe.firstOid
     private var nextId = Troupe.firstId
     private let stirred = Stirred()
     /// the day outside, as whoever shows the scene says
@@ -140,24 +140,19 @@ final class ReefScene {
         guard !types.isEmpty else { return }
         for type in types {
             ownerFrom.append(owners.count)
-            let veteran = type as? Veteran.Type
-            let t = Troupe(type, place: place, commons: commons, seed: seed, firstOid: nextOid,
-                           firstId: veteran?.firstId ?? nextId, scattered: scattered) { [unowned self] in self.makeWorld() }
+            let t = Troupe(type, place: place, commons: commons, seed: seed, firstOid: nextOid, firstId: nextId,
+                           scattered: scattered) { [unowned self] in self.makeWorld() }
             for (i, a) in t.animals.enumerated() {
-                for ids in t.oids[i] {
-                    precondition(ids.lowerBound >= 0 && ids.upperBound <= Int(UInt16.max), "the species have more parts than there are object ids")
-                    if ownerAt.count < ids.upperBound { ownerAt += [Int32](repeating: -1, count: ids.upperBound - ownerAt.count) }
-                    for k in ids {
-                        precondition(ownerAt[k] < 0, "two species draw with one object id")
-                        ownerAt[k] = Int32(owners.count)
-                    }
-                    if veteran == nil { nextOid = max(nextOid, ids.upperBound) }
-                }
+                let ids = t.oids[i]
+                precondition(ids.upperBound <= Int(UInt16.max), "the species have more parts than there are object ids")
+                if ownerAt.count < ids.upperBound { ownerAt += [Int32](repeating: -1, count: ids.upperBound - ownerAt.count) }
+                for k in ids { ownerAt[k] = Int32(owners.count) }
+                nextOid = ids.upperBound
                 owners.append(a)
-                idsOf.append(Pen.Ids(t.oids[i]))
+                idsOf.append(Pen.Ids(ids))
                 kept.append(Kept(a, room: room))
             }
-            if veteran == nil { nextId += t.animals.count }
+            nextId += t.animals.count
             troupes.append(t)
         }
         stirred.drain { _, _ in }
@@ -450,7 +445,7 @@ final class ReefScene {
 
     private func resolve() {
         var n = 0
-        var last = (oid: -1, owner: Creature?.none, ids: Pen.Ids([0..<1]))
+        var last = (oid: -1, owner: Creature?.none, ids: Pen.Ids(0..<1))
         var patch = Patch.Cursor(buf)
         for r in 0..<rows {
             for c in 0..<cols {

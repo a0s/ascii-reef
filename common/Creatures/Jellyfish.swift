@@ -21,7 +21,6 @@ final class Jellyfish: Veteran {
                          about: "How much heavier than the water it is next to the usual: -0.8 light, 0 the usual, 1 heavy.",
                          kind: .amount(-0.8...1), storedKey: "weight"),
         ])
-    static let firstId = 200
     static let tentacleCount = 12
     static let fill: [UInt8] = Array(".:;~=oO0".utf8)
     static let dense: [UInt8] = Array("o08@".utf8)
@@ -186,11 +185,6 @@ final class Jellyfish: Veteran {
         let wide = room.wall ?? room.halfW * max(room.eye.z - z, 1) / room.eye.z
         let low = room.bed(at.x * wide, z)
         return V3(at.x * wide, lerp(low, room.ceiling(z) + 0.3 * place.fishSize, at.y), z)
-    }
-
-    static func oids(_ index: Int) -> [Range<Int>] {
-        let from = 600 + index * species.parts
-        return [from..<(from + species.parts)]
     }
 
     static func dice(seed: UInt64, index: Int) -> RNG? { RNG(seed ^ (0x1E11F &+ UInt64(index) &* 7919)) }

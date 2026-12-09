@@ -14,13 +14,12 @@ final class Crab: Veteran {
                          about: "The crab's legs outlined and filled (true) or drawn as strokes (false).",
                          kind: .choice(["strokes", "outlined"]), storedKey: "outline", storedAsFlag: true),
         ])
-    static let firstId = 100
     /// shell width in world units
     static let baseW: Float = 0.28
     private(set) var W = Crab.baseW
     /// its parts: the shell, the two eyes, then the legs, claws, stalks and mouth plates, each at its place from `limb`
     static let shell = 0, eye = 1, limb = 3
-    static let ramp: [UInt8] = Array(":=+x#%@".utf8)
+    static let ramp = shellRamp
 
     static let red = rgb(236, 62, 46)
     static let deep = rgb(150, 34, 48)
@@ -235,12 +234,6 @@ final class Crab: Veteran {
             scatter(&dice, ground: g)
             if !before.contains(where: { simd_length($0.pos - pos) < 2.6 * Crab.baseW }) { break }
         }
-    }
-
-    /// The first has the numbers the one crab always had; each other a run of its own.
-    static func oids(_ index: Int) -> [Range<Int>] {
-        let from = index == 0 ? 2 : 800 + 64 * index
-        return [from..<(from + 3), (from + 8)..<(from + 58)]
     }
 
     static func dice(seed: UInt64, index: Int) -> RNG? {

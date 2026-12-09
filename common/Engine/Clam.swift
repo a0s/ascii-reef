@@ -174,7 +174,7 @@ final class Clam {
         let i = r * buf.cols + c
         let p = buf.par[i], l = buf.lum[i]
         let grain = 0.8 + 0.4 * hash01(c * 7 + 3, r * 13 + 1)
-        let ramp = Crab.ramp
+        let ramp = shellRamp
         func fill(_ v: Float) -> UInt8 { ramp[min(max(Int(pow(v, 0.85) * Float(ramp.count)), 0), ramp.count - 1)] }
         if p.x >= 2 {
             // the mantle: sea-green with blue spots along it and a pale edge

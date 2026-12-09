@@ -32,31 +32,23 @@ struct Pen {
         buf.dot(s, mat: Mat.creature, oid: ids.oid(part), lum: lum, par: par)
     }
 
-    /// The object ids of one animal: its parts in order, in one run, or in two for the crab and the fish.
+    /// The object ids of one animal: its parts in order, in one run.
     struct Ids {
         private let first: Int
-        private let split: Int
-        private let gap: Int
         private let last: Int
 
-        init(_ runs: [Range<Int>]) {
-            precondition((1...2).contains(runs.count) && !runs[0].isEmpty, "an animal's object ids are one run or two")
-            first = runs[0].lowerBound
-            split = runs[0].count
-            gap = runs.count == 2 ? runs[1].lowerBound - runs[0].upperBound : 0
-            last = runs.reduce(0) { $0 + $1.count } - 1
+        init(_ run: Range<Int>) {
+            precondition(!run.isEmpty, "an animal has an object id at least")
+            first = run.lowerBound
+            last = run.count - 1
         }
 
         /// a part out of range is the nearest there is
         @inline(__always) func oid(_ part: Int) -> UInt16 {
-            let p = min(max(part, 0), last)
-            return UInt16(truncatingIfNeeded: first + p + (p >= split ? gap : 0))
+            UInt16(truncatingIfNeeded: first + min(max(part, 0), last))
         }
 
-        @inline(__always) func part(_ oid: UInt16) -> Int {
-            let k = Int(oid) - first
-            return k >= split ? k - gap : k
-        }
+        @inline(__always) func part(_ oid: UInt16) -> Int { Int(oid) - first }
     }
 }
 
@@ -99,7 +91,7 @@ struct Patch {
     struct Cursor {
         private var patch: Patch
 
-        init(_ buf: CellBuffer) { patch = Patch(buf, 0, 0, ids: Pen.Ids([0..<1])) }
+        init(_ buf: CellBuffer) { patch = Patch(buf, 0, 0, ids: Pen.Ids(0..<1)) }
 
         @inline(__always) mutating func cell(_ owner: Creature, _ c: Int, _ r: Int, _ i: Int, ids: Pen.Ids) -> (glyph: UInt8, color: V3) {
             patch.col = c

@@ -2,10 +2,10 @@ import Foundation
 
 /// The animals of one species in a scene, and what the options have set for them.
 final class Troupe {
-    /// the object ids of the added species begin here
-    static let firstOid = 2000
+    /// the object ids of the animals begin here, above every one a place draws with
+    static let firstOid = 2048
     /// and their `Body.id`s here
-    static let firstId = 1000
+    static let firstId = 1
     /// the most object ids one animal may have
     static let mostParts = 64
 
@@ -13,8 +13,8 @@ final class Troupe {
     /// what it still gets as one of the species that came with the project
     let veteran: Veteran.Type?
     let animals: [Creature]
-    /// the object ids each animal draws with
-    let oids: [[Range<Int>]]
+    /// the object ids each animal draws with: its parts in order
+    let oids: [Range<Int>]
     let firstId: Int
     /// whether the place can hold them: a walker needs a floor
     let fits: Bool
@@ -60,11 +60,10 @@ final class Troupe {
         let born = usual
         let now = world()
         var made: [Creature] = []
-        var ids: [[Range<Int>]] = []
+        var ids: [Range<Int>] = []
         for i in 0..<most {
             let dice = veteran?.dice(seed: seed, index: i) ?? RNG(seed ^ stem ^ (UInt64(i + 1) &* 0x9E37_79B9_7F4A_7C15))
-            let own = veteran?.oids(i) ?? [(firstOid + i * parts)..<(firstOid + (i + 1) * parts)]
-            ids.append(own)
+            ids.append((firstOid + i * parts)..<(firstOid + (i + 1) * parts))
             let birth = Birth(index: i, id: firstId + i, dice: dice, size: born, world: now, kin: made, scattered: scattered)
             made.append(veteran.map { $0.init(birth, commons: commons) } ?? type.init(birth))
         }

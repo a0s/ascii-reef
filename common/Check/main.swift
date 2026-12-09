@@ -191,6 +191,7 @@ Creatures.with([Probe.self]) {
     }
 
     checkPen()
+    checkIds()
     let probes = checkProbes()
     checkKeepingApart()
     checkTelling()
@@ -207,8 +208,9 @@ Creatures.with([Probe.self]) {
     print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) options each and \(Preferences.fields.count) "
           + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
           + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface, "
-          + "\(veterans == 1 ? "keeps its" : "keep their") keys and object ids and still \(veterans == 1 ? "gets" : "get") what the seam "
-          + "gives (the start when scattered, the sea fans, the silt and the sounds of the crabs); "
+          + "\(veterans == 1 ? "keeps its" : "keep their") keys and still \(veterans == 1 ? "gets" : "get") what the seam "
+          + "gives (the start when scattered, the sea fans, the silt and the sounds of the crabs); every animal draws with object "
+          + "ids the scene gives it, above those of every place; "
           + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
           + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
           + "draws \(probes) cells or more in every scene, keeps to its room and out of the others; "
