@@ -33,9 +33,15 @@ func checkSiltHaze() -> (hazed: Int, behind: Int) {
     for q in scene.thinSilt {
         let p = scene.cam.project(q)
         guard p.z >= 0.6, p.x >= 0, p.y >= 0, p.x < Float(scene.cols), p.y < Float(scene.rows) else { continue }
-        let i = Int(p.y) * scene.cols + Int(p.x)
-        guard body(mat[i]) else { continue }
-        if p.z < buf.depth[i] { front.insert(i) } else { behind.insert(i) }
+        let c = Int(p.x), r = Int(p.y)
+        // a thin speck is a small cloud, two columns to a row on either side and a row above and below
+        for dr in -1...1 {
+            for dc in -2...2 where c + dc >= 0 && c + dc < scene.cols && r + dr >= 0 && r + dr < scene.rows {
+                let j = (r + dr) * scene.cols + c + dc
+                guard body(mat[j]) else { continue }
+                if p.z < buf.depth[j] { front.insert(j) } else if dc == 0 && dr == 0 { behind.insert(j) }
+            }
+        }
     }
     behind.subtract(front)
 

@@ -53,10 +53,24 @@ final class ReefScene {
     private var hazeAmount: [Float]
     private var hazeColor: [V3]
     private var hazed: [Int] = []
-    /// how far towards the dust colour one thin speck takes what is behind it, when only just thinned out
-    private static let hazeOfSpeck: Float = 0.35
-    /// and all of them together: a body never goes to dust
-    private static let hazeMost: Float = 0.6
+    /// how far towards the dust one thin speck takes the body cell it is in front of, while it is still dense
+    private static let hazeOfSpeck: Float = 1.0
+    /// and all of them together: a body never goes to dust, its characters stay readable
+    private static let hazeMost: Float = 0.8
+    /// how much brighter than the body behind it the veil is at least
+    private static let hazeLift: Float = 1.4
+    /// A thin speck is a small cloud: the cells round its own, nearer ones more, two columns to a row as cells are tall.
+    private static let hazeSpread: [(dc: Int, dr: Int, w: Float)] = {
+        var out: [(Int, Int, Float)] = []
+        for dr in -1...1 {
+            for dc in -2...2 {
+                let d = (Float(dc * dc) / 4 + Float(dr * dr)).squareRoot()
+                let w = 1 - d / 1.6
+                if w > 0 { out.append((dc, dr, w)) }
+            }
+        }
+        return out
+    }()
     /// For the checks: where the silt that has thinned out is, and whether it hazes the bodies behind it.
     var thinSilt: [V3] { silt.filter { !$0.grain && $0.age > 0.5 * $0.life }.map(\.p) }
     var hazes = true
@@ -440,7 +454,7 @@ final class ReefScene {
         }
     }
 
-    private func drawSilt(_ cam: Camera) {
+    @inline(never) private func drawSilt(_ cam: Camera) {
         let dust = rgb(226, 204, 164)
         for s in silt {
             let p = cam.project(s.p)
@@ -449,38 +463,54 @@ final class ReefScene {
                 buf.plot(p, s.v.y > 0 ? ch("'") : ch(","), dust * (0.9 * cam.fog(p.z)))
                 continue
             }
-            // thick at first and hiding what is behind it; thinned out, a haze over a body behind it
+            // thick at first and hiding what is behind it; thinned out, a veil over the bodies behind it
             let f = 1 - s.age / s.life
             if f < 0.5 {
                 guard p.x >= 0, p.y >= 0, p.x < Float(cols), p.y < Float(rows) else { continue }
-                let i = Int(p.y) * cols + Int(p.x)
-                let m = buf.mat[i]
-                if m != Mat.empty && m != Mat.sand && m != Mat.direct {
-                    let a = ReefScene.hazeOfSpeck * 2 * f
-                    guard p.z < buf.depth[i], a > 0 else { continue }
-                    if hazeAmount[i] == 0 { hazed.append(i) }
-                    hazeAmount[i] += a
-                    hazeColor[i] += dust * (0.7 * cam.fog(p.z) * a)
-                    continue
+                let c = Int(p.x), r = Int(p.y)
+                // dense still when it has just thinned out, and gone only at the very end
+                let a = ReefScene.hazeOfSpeck * smooth(0, 0.25, f)
+                if a > 0 {
+                    let pale = dust * cam.fog(p.z)
+                    for o in ReefScene.hazeSpread {
+                        let cc = c + o.dc, rr = r + o.dr
+                        guard cc >= 0, rr >= 0, cc < cols, rr < rows else { continue }
+                        let j = rr * cols + cc
+                        let m = buf.mat[j]
+                        guard m != Mat.empty && m != Mat.sand && m != Mat.direct && p.z < buf.depth[j] else { continue }
+                        if hazeAmount[j] == 0 { hazed.append(j) }
+                        hazeAmount[j] += a * o.w
+                        hazeColor[j] += pale * (a * o.w)
+                    }
                 }
+                let m = buf.mat[r * cols + c]
+                if m != Mat.empty && m != Mat.sand && m != Mat.direct { continue }
             }
             buf.plot(p, f > 0.5 ? ch(":") : ch("."), dust * ((0.4 + 0.6 * f) * cam.fog(p.z)))
         }
     }
 
-    /// Each body cell with thin silt in front of it keeps its character and goes towards the colour of the dust.
-    private func haze() {
+    /// Each body cell with thin silt in front of it keeps its character and goes paler, towards the colour of the dust;
+    /// more silt adds up, and never past `hazeMost`.
+    @inline(never) private func haze() {
         for i in hazed {
             let a = hazeAmount[i]
             let m = buf.mat[i]
             if hazes && m != Mat.empty && m != Mat.sand && m != Mat.direct && buf.glyph[i] != 0 {
-                buf.color[i] = lerp(buf.color[i], hazeColor[i] / a, min(a, ReefScene.hazeMost))
+                let most = ReefScene.hazeMost, body = buf.color[i]
+                var veil = hazeColor[i] / a
+                // the dust is lit by the same light as the body behind it, so the veil is paler than the body, never darker
+                let lift = ReefScene.hazeLift * luma(body) / max(luma(veil), 1e-4)
+                if lift > 1 { veil *= lift }
+                buf.color[i] = lerp(body, veil, most * (1 - exp(-a / most)))
             }
             hazeAmount[i] = 0
             hazeColor[i] = .zero
         }
         hazed.removeAll(keepingCapacity: true)
     }
+
+    @inline(__always) private func luma(_ c: V3) -> Float { 0.3 * c.x + 0.59 * c.y + 0.11 * c.z }
 
     private func resolve() {
         var n = 0
