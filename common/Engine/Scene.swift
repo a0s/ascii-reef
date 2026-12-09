@@ -48,6 +48,18 @@ final class ReefScene {
     private var silt: [Silt] = []
     /// how many specks of it there are now
     var siltCount: Int { silt.count }
+    /// How much of the dust colour each body cell takes from the thin silt in front of it, the colour it takes, and
+    /// which cells those are in this frame.
+    private var hazeAmount: [Float]
+    private var hazeColor: [V3]
+    private var hazed: [Int] = []
+    /// how far towards the dust colour one thin speck takes what is behind it, when only just thinned out
+    private static let hazeOfSpeck: Float = 0.35
+    /// and all of them together: a body never goes to dust
+    private static let hazeMost: Float = 0.6
+    /// For the checks: where the silt that has thinned out is, and whether it hazes the bodies behind it.
+    var thinSilt: [V3] { silt.filter { !$0.grain && $0.age > 0.5 * $0.life }.map(\.p) }
+    var hazes = true
     private var acc: Float = 0
     /// dice for the silt the added species raise
     private var stirRng: RNG
@@ -104,6 +116,8 @@ final class ReefScene {
         glowA = [V3](repeating: .zero, count: self.cols * self.rows)
         glowB = glowA
         lit = glowA
+        hazeAmount = [Float](repeating: 0, count: self.cols * self.rows)
+        hazeColor = glowA
 
         let grid = Grid(cols: self.cols, rows: self.rows, cellAspect: cellAspect, density: density)
         switch kind {
@@ -397,6 +411,7 @@ final class ReefScene {
             for (g, tag) in zip(guests, guestTags) { g.draw(Pen(buf, cam, ids: idsOf[tag.k]), world: world) }
         }, silt: drawSilt)
         resolve()
+        haze()
         for i in lit.indices { lit[i] = .zero }
         place.finish(buf, backdrop: &lit, t: time)
         hudLine = nil
@@ -434,15 +449,37 @@ final class ReefScene {
                 buf.plot(p, s.v.y > 0 ? ch("'") : ch(","), dust * (0.9 * cam.fog(p.z)))
                 continue
             }
-            // thick at first and hiding what is behind it; thinned out, it only shows against the sand and the water
+            // thick at first and hiding what is behind it; thinned out, a haze over a body behind it
             let f = 1 - s.age / s.life
             if f < 0.5 {
                 guard p.x >= 0, p.y >= 0, p.x < Float(cols), p.y < Float(rows) else { continue }
-                let m = buf.mat[Int(p.y) * cols + Int(p.x)]
-                if m != Mat.empty && m != Mat.sand && m != Mat.direct && m != Mat.fan { continue }
+                let i = Int(p.y) * cols + Int(p.x)
+                let m = buf.mat[i]
+                if m != Mat.empty && m != Mat.sand && m != Mat.direct {
+                    let a = ReefScene.hazeOfSpeck * 2 * f
+                    guard p.z < buf.depth[i], a > 0 else { continue }
+                    if hazeAmount[i] == 0 { hazed.append(i) }
+                    hazeAmount[i] += a
+                    hazeColor[i] += dust * (0.7 * cam.fog(p.z) * a)
+                    continue
+                }
             }
             buf.plot(p, f > 0.5 ? ch(":") : ch("."), dust * ((0.4 + 0.6 * f) * cam.fog(p.z)))
         }
+    }
+
+    /// Each body cell with thin silt in front of it keeps its character and goes towards the colour of the dust.
+    private func haze() {
+        for i in hazed {
+            let a = hazeAmount[i]
+            let m = buf.mat[i]
+            if hazes && m != Mat.empty && m != Mat.sand && m != Mat.direct && buf.glyph[i] != 0 {
+                buf.color[i] = lerp(buf.color[i], hazeColor[i] / a, min(a, ReefScene.hazeMost))
+            }
+            hazeAmount[i] = 0
+            hazeColor[i] = .zero
+        }
+        hazed.removeAll(keepingCapacity: true)
     }
 
     private func resolve() {
