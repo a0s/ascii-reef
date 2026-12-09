@@ -9,9 +9,8 @@ final class Forest: Habitat {
     private(set) var ground: CrabGround
     var bounds: SwimBounds
     private(set) var cam = Camera()
-    var school: [Fish] = []
+    var movers: [Mover] = []
     var crabs: [Crab] = []
-    var guests: [Mover] = []
     let crabStart = V3.zero
     let fishStart: V3
     /// the floor is too far down to be seen, or walked on
@@ -81,9 +80,6 @@ final class Forest: Habitat {
     func current(_ t: Float) -> V3 { V3(0.008 + 0.005 * sin(t * 0.2), 0, 0) }
 
     func step(dt: Float, t: Float, rng: inout RNG) {
-        var movers: [Mover] = []
-        movers += school as [Mover]
-        movers += guests
         kelp.step(dt: dt, t: t, movers: movers)
         for i in specks.indices {
             var p = specks[i].p

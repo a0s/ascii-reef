@@ -34,12 +34,7 @@ extension SceneKind {
 
     /// who is there until the user says otherwise
     var defaults: SceneOptions {
-        var o: SceneOptions
-        switch self {
-        case .aquarium: o = SceneOptions(fish: false, crab: true)
-        case .forest: o = SceneOptions(fish: false, crab: false)
-        default: o = SceneOptions(fish: true, crab: true)
-        }
+        var o = SceneOptions(crab: self != .forest)
         for type in Creatures.all {
             o.set((type as? Veteran.Type)?.defaults(in: self) ?? type.species.defaults(in: self), for: type.species)
         }

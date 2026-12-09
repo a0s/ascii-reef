@@ -54,11 +54,11 @@ protocol Habitat: AnyObject {
     var ground: CrabGround { get }
     var bounds: SwimBounds { get set }
     var cam: Camera { get }
-    /// who is in the water now
-    var school: [Fish] { get set }
+    /// everyone in the water now, in the order they step
+    var movers: [Mover] { get set }
+    /// where those whose wake the sea fans go along with are, and how fast they go
+    var dragging: [(pos: V3, vel: V3)] { get set }
     var crabs: [Crab] { get set }
-    /// the animals of the species in common/Creatures that are in the water now, in the order of `Creatures.all`
-    var guests: [Mover] { get set }
     var crabStart: V3 { get }
     /// whether there is a floor for the crab
     var walkable: Bool { get }
@@ -80,6 +80,10 @@ protocol Habitat: AnyObject {
 }
 
 extension Habitat {
+    var dragging: [(pos: V3, vel: V3)] {
+        get { [] }
+        set {}
+    }
     var fishSize: Float { 1.2 }
     var walkable: Bool { true }
     func current(_ t: Float) -> V3 { .zero }

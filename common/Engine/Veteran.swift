@@ -8,15 +8,22 @@ import Foundation
 final class Commons {
     /// the place itself, where an added species has its `Room`
     unowned let place: Habitat
+    /// the dice the place was made with: the place and the veterans with no dice of their own draw from them in turn
+    var dice: RNG
 
-    init(place: Habitat) { self.place = place }
+    init(place: Habitat, dice: RNG) {
+        self.place = place
+        self.dice = dice
+    }
 }
 
 protocol Veteran: Creature {
     /// Made with the scene's commons, where an added species has only its `Birth`.
     init(_ birth: Birth, commons: Commons)
-    /// where its object ids and its `Body.id`s begin, as they did before there were troupes
-    static var firstOid: UInt16 { get }
+    /// the object ids the one of this index draws with, as they were before there were troupes; the first is its
+    /// `Birth.oid`
+    static func oids(_ index: Int) -> [Range<Int>]
+    /// where its `Body.id`s begin
     static var firstId: Int { get }
     /// its dice as it had them before there were troupes; nil for the ones a troupe makes
     static func dice(seed: UInt64, index: Int) -> RNG?
@@ -34,6 +41,13 @@ protocol Veteran: Creature {
     /// Its own pass among its kind and with the other veterans, once its kind has stepped. The keeping apart of
     /// the scene leaves every pair of two veterans to these.
     static func makeRoom(_ troupe: Troupe, world: World)
+    /// When the scene begins scattered, once every veteran is made: puts each of its kind anywhere, with the dice they
+    /// all share.
+    static func scatter(_ troupe: Troupe, _ dice: inout RNG)
+    /// its turn at that, the lowest first; those of one turn go in the order of `Creatures.all`
+    static var scatterTurn: Int { get }
+    /// whether the sea fans go along with the water it drags past
+    static var dragsFans: Bool { get }
 }
 
 extension Veteran {
@@ -45,6 +59,9 @@ extension Veteran {
     static func shownWhileSettling(in kind: SceneKind) -> Bool { false }
     static func settled(_ troupe: Troupe, in kind: SceneKind) {}
     static func makeRoom(_ troupe: Troupe, world: World) {}
+    static func scatter(_ troupe: Troupe, _ dice: inout RNG) {}
+    static var scatterTurn: Int { 1 }
+    static var dragsFans: Bool { false }
 }
 
 extension Creatures {
@@ -52,4 +69,7 @@ extension Creatures {
     static var veterans: [Creature.Type] { all.filter { $0 is Veteran.Type } }
     /// and those added since
     static var added: [Creature.Type] { all.filter { !($0 is Veteran.Type) } }
+    /// Where among the veterans the crab, which the scene keeps by hand, takes its turn: it steps, draws, is told
+    /// about and has its options after those before this place.
+    static let crabAt = 1
 }

@@ -113,22 +113,13 @@ struct Field<Root> {
 
 /// What one scene has of its own; each scene keeps its own.
 struct SceneOptions: Equatable {
-    var fish: Bool
     var crab: Bool
-    /// The lowest level the fish swims at, as a share of the highest:
-    /// 0 lets it go all the way down, 1 keeps it at the top.
-    var lowest: Float = 0
     /// The crab's legs drawn with an outline and a filling, not as strokes.
     var outline = false
-    var fishCount = 1
     var crabCount = 1
     /// next to the size the scene gives them: -0.95...2
-    var fishSize: Float = 0
     var crabSize: Float = 0
-    /// How far those of a kind are from one another in something, either way: 0...0.5.
-    /// Of a size and of what is given next to the usual that is a share of it; of the lowest level, of the way up.
-    var fishSpread: Float = 0
-    var lowestSpread: Float = 0
+    /// how far they are from one size, either way: 0...0.5
     var crabSpread: Float = 0
     /// what stands or grows there that is left out
     var hidden: Set<Scenery> = []
@@ -154,17 +145,12 @@ struct SceneOptions: Equatable {
     /// What every scene has whatever has been added: the options of the animals that came with the project, and
     /// what stands or grows there.
     static var builtIn: [Field<SceneOptions>] {
-        fishAndCrab + Creatures.veterans.flatMap { fields(of: $0.species) } + scenery
+        var all = Creatures.veterans.map { fields(of: $0.species) }
+        all.insert(crabs, at: min(Creatures.crabAt, all.count))
+        return all.flatMap { $0 } + scenery
     }
 
-    private static let fishAndCrab: [Field<SceneOptions>] = [
-        .flag("fish", "The clownfish.", \.fish),
-        .whole("fishCount", "How many clownfish.", 1...5, \.fishCount),
-        .number("fishSize", size, -0.95...2, \.fishSize),
-        .number("fishSpread", spread, 0...0.5, \.fishSpread),
-        .number("lowest", "The lowest level the fish swims at, as a share of the highest: 0 all the way down, 1 at the top.",
-                0...1, \.lowest),
-        .number("lowestSpread", spread, 0...0.5, \.lowestSpread),
+    private static let crabs: [Field<SceneOptions>] = [
         .flag("crab", "The crab.", \.crab),
         .whole("crabCount", "How many crabs.", 1...5, \.crabCount),
         .number("crabSize", size, -0.95...2, \.crabSize),
@@ -212,16 +198,10 @@ struct SceneOptions: Equatable {
                 }
             }
         }
-        scene.lowest = lowest
-        scene.showFish = fish
         scene.showCrab = crab
         for c in scene.crabs where c.outlinedLegs != outline { c.outlinedLegs = outline }
-        scene.fishCount = fishCount
         scene.crabCount = crabCount
-        scene.lowestSpread = lowestSpread
         // these rebuild what they size
-        if scene.fishScale != 1 + fishSize { scene.fishScale = 1 + fishSize }
-        if scene.fishSpread != fishSpread { scene.fishSpread = fishSpread }
         if scene.crabScale != 1 + crabSize { scene.crabScale = 1 + crabSize }
         if scene.crabSpread != crabSpread { scene.crabSpread = crabSpread }
     }

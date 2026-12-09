@@ -10,9 +10,9 @@ final class Reef: Habitat {
     private(set) var ground: CrabGround
     var bounds: SwimBounds
     private(set) var cam = Camera()
-    var school: [Fish] = []
+    var movers: [Mover] = []
+    var dragging: [(pos: V3, vel: V3)] = []
     var crabs: [Crab] = []
-    var guests: [Mover] = []
     let crabStart: V3
     let fishStart: V3
 
@@ -111,10 +111,6 @@ final class Reef: Habitat {
     }
 
     func step(dt h: Float, t time: Float, rng: inout RNG) {
-        var movers: [Mover] = []
-        movers += school as [Mover]
-        movers += crabs as [Mover]
-        movers += guests
         anemone.step(dt: h, t: time, movers: movers)
         seabed.relax(h)
 
@@ -184,7 +180,7 @@ final class Reef: Habitat {
         let up = p.y - c.foot
         let q = p + V3(0.05 * up * sin(time * 0.6 + c.ph + up * 2), 0, 0)
         var drag = V3.zero
-        for fish in school { drag += fish.vel * exp(-simd_length_squared(p - fish.pos) / 0.2) }
+        for m in dragging { drag += m.vel * exp(-simd_length_squared(p - m.pos) / 0.2) }
         return q + drag * (0.5 * up)
     }
 

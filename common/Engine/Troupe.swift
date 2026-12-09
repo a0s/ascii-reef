@@ -3,7 +3,7 @@ import Foundation
 /// The animals of one species in a scene, and what the options have set for them.
 final class Troupe {
     /// the object ids of the added species begin here
-    static let firstOid: UInt16 = 2000
+    static let firstOid = 2000
     /// and their `Body.id`s here
     static let firstId = 1000
     /// the most object ids one animal may have
@@ -13,7 +13,8 @@ final class Troupe {
     /// what it still gets as one of the species that came with the project
     let veteran: Veteran.Type?
     let animals: [Creature]
-    let firstOid: UInt16
+    /// the object ids each animal draws with
+    let oids: [[Range<Int>]]
     let firstId: Int
     /// whether the place can hold them: a walker needs a floor
     let fits: Bool
@@ -42,13 +43,12 @@ final class Troupe {
     var active: ArraySlice<Creature> { shown && fits ? animals.prefix(count) : [] }
 
     /// `world` is the scene as it is now, for those that are made and those that are woken.
-    init(_ type: Creature.Type, place: Habitat, commons: Commons, seed: UInt64, firstOid: UInt16, firstId: Int,
+    init(_ type: Creature.Type, place: Habitat, commons: Commons, seed: UInt64, firstOid: Int, firstId: Int,
          scattered: Bool, world: @escaping () -> World) {
         let s = type.species
         let veteran = type as? Veteran.Type
         species = s
         self.veteran = veteran
-        self.firstOid = firstOid
         self.firstId = firstId
         self.world = world
         fits = s.realm != .floor || place.walkable
@@ -60,13 +60,17 @@ final class Troupe {
         let born = usual
         let now = world()
         var made: [Creature] = []
+        var ids: [[Range<Int>]] = []
         for i in 0..<most {
             let dice = veteran?.dice(seed: seed, index: i) ?? RNG(seed ^ stem ^ (UInt64(i + 1) &* 0x9E37_79B9_7F4A_7C15))
-            let birth = Birth(index: i, id: firstId + i, oid: firstOid + UInt16(i * parts), dice: dice, size: born, world: now,
-                              kin: made, scattered: scattered)
+            let own = veteran?.oids(i) ?? [(firstOid + i * parts)..<(firstOid + (i + 1) * parts)]
+            ids.append(own)
+            let birth = Birth(index: i, id: firstId + i, oid: UInt16(truncatingIfNeeded: own.first?.lowerBound ?? 0), dice: dice,
+                              size: born, world: now, kin: made, scattered: scattered)
             made.append(veteran.map { $0.init(birth, commons: commons) } ?? type.init(birth))
         }
         animals = made
+        oids = ids
         sizes = [Float](repeating: born, count: most)
         given = [[String: Float]](repeating: [:], count: most)
         told = [[String: String]](repeating: [:], count: most)
@@ -86,9 +90,6 @@ final class Troupe {
         shown = veteran?.shownWhileSettling(in: now.scene) ?? false
         refresh()
     }
-
-    /// how many object ids each animal has
-    var parts: Int { min(max(species.parts, 1), Troupe.mostParts) }
 
     /// An amount knob, 0 the usual, or a level knob as it is.
     func set(_ knob: String, to value: Float) {

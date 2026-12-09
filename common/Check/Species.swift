@@ -89,6 +89,8 @@ func checkSpecies() {
     expect(SceneOptions.builtIn.map(\.key) == builtInKeys, "the options every scene has are \(SceneOptions.builtIn.map(\.key))")
     expect(SceneOptions.fields.prefix(builtInKeys.count).map(\.key) == builtInKeys,
            "the options every scene has are not the first ones: the site counts them by their place")
+    expect(SceneOptions.fields(of: Fish.species).map(\.key) == Array(builtInKeys[0..<6]),
+           "the fish's options are \(SceneOptions.fields(of: Fish.species).map(\.key))")
     expect(SceneOptions.fields(of: Jellyfish.species).map(\.key) == Array(builtInKeys[11..<21]),
            "the jellyfish's options are \(SceneOptions.fields(of: Jellyfish.species).map(\.key))")
     // the macOS property list keeps every scene's options in one place, the scene's prefix in front (Settings.key)
@@ -182,9 +184,6 @@ func checkSpeciesOptions() {
 /// Everyone as the scene has them in the water, for the check of who is in whom.
 func rods(_ scene: ReefScene) -> [(id: String, pos: V3, facing: V3, radius: Float, reach: Float)] {
     var all: [(id: String, pos: V3, facing: V3, radius: Float, reach: Float)] = []
-    if scene.showFish {
-        for (i, f) in scene.school.prefix(scene.fishCount).enumerated() { all.append(("fish \(i)", f.pos, f.F, 0.27 * f.size, 0.45 * f.size)) }
-    }
     if scene.showCrab && scene.place.walkable {
         for (i, c) in scene.crabs.prefix(scene.crabCount).enumerated() { all.append(("crab \(i)", c.pos, c.F, 0.62 * c.W, 0)) }
     }
@@ -345,5 +344,46 @@ func checkTelling() {
         expect(shown.allSatisfy { $0.othersSeen > 0 }, "the probes were shown nobody")
         let lag = shown.map(\.lag).max() ?? 0
         expect(lag == 0, "a probe was shown another animal \(lag) from where it was")
+    }
+}
+
+/// What the veterans still get beyond the interface: the object ids they always had, their start when the scene is
+/// scattered, and the sea fans that go along with the fish.
+func checkVeterans() {
+    guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
+    func reef(scattered: Bool) -> ReefScene {
+        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: .reef,
+                              density: layout.density, scattered: scattered)
+        var o = SceneKind.reef.defaults
+        o.fishCount = 5
+        o.crabCount = 5
+        o.jelly = false
+        o.apply(to: scene)
+        scene.advance(1 / 30)
+        scene.render()
+        return scene
+    }
+    let scene = reef(scattered: false)
+    guard let fish = scene.troupe(Fish.species.key) else { expect(false, "the reef has no fish"); return }
+    expect(fish.oids == [[1..<2], [301..<302], [302..<303], [303..<304], [304..<305]],
+           "the fish draw with the object ids \(fish.oids)")
+    var taken: [Int: String] = [:]
+    for t in scene.troupes {
+        for (i, ids) in t.oids.enumerated() {
+            for id in ids.joined() {
+                if let other = taken[id] { expect(false, "\(t.species.key) \(i) draws with \(id), which is \(other)'s") }
+                taken[id] = "\(t.species.key) \(i)"
+                expect(!scene.crabs.contains { $0.owns(UInt16(id)) }, "\(t.species.key) \(i) draws with \(id), which is a crab's")
+            }
+        }
+    }
+    expect(scene.place.dragging.count == 5 && zip(scene.place.dragging, fish.active).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
+           "the sea fans go along with \(scene.place.dragging.count) animals, not with the five fish")
+    expect(scene.place.movers.count == 10 && scene.place.movers[5] === scene.crabs[0],
+           "the place is told of its movers in another order")
+    let scattered = reef(scattered: true)
+    guard let spread = scattered.troupe(Fish.species.key) else { return }
+    for (i, (a, b)) in zip(fish.animals, spread.animals).enumerated() {
+        expect(simd_length(a.pos - b.pos) > 1e-3, "fish \(i) begins where it does when the scene is not scattered")
     }
 }

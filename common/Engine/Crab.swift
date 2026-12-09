@@ -3,8 +3,6 @@ import Foundation
 import simd
 #endif
 
-extension Fish: Mover {}
-
 /// Where the crab walks: the sand around the anemone, mostly behind it, and the crown its arms grow from.
 struct CrabGround {
     var seabed: Seabed
@@ -437,12 +435,12 @@ final class Crab: Mover {
     }
 
     /// A fish close by: claws up, a dart sideways away from it, then stock still.
-    private func watch(_ fish: Fish?, _ rng: inout RNG, _ dt: Float, staged: Bool) {
+    private func watch(_ fish: Body?, _ rng: inout RNG, _ dt: Float, staged: Bool) {
         calmFor -= dt
         var near = false
         var from = V3.zero
         if let f = fish {
-            let half = f.F * (0.45 * f.size)
+            let half = f.facing * (0.45 * f.size)
             for p in [f.pos, f.pos + half, f.pos - half] where simd_length(p - pos) < 0.75 * (f.size / 1.2) {
                 near = true
                 from = p
@@ -476,7 +474,10 @@ final class Crab: Mover {
         return norm(tangent * detour + out * (1.45 - here) * 2)
     }
 
-    func update(dt: Float, t: Float, rng: inout RNG, ground g: CrabGround, fish: Fish?) {
+    /// `world`: everyone as they are now; it keeps an eye on the nearest fish.
+    func update(dt: Float, t: Float, rng: inout RNG, ground g: CrabGround, world: World) {
+        let fish = world.bodies.filter { $0.species == Fish.species.key }
+            .min { simd_length($0.pos - pos) < simd_length($1.pos - pos) }
         clock = t
         let before = vel
         // alone, with nobody to be startled by, it shows its claws now and then anyway
@@ -658,7 +659,7 @@ final class Crab: Mover {
     }
 
     /// Each eye looks about on its own; its stalk leans the way it looks and whips when the crab starts or stops.
-    private func moveEyes(_ dt: Float, _ rng: inout RNG, _ fish: Fish?, _ push: V3) {
+    private func moveEyes(_ dt: Float, _ rng: inout RNG, _ fish: Body?, _ push: V3) {
         var prey: V3?
         if let f = fish, simd_length(f.pos - pos) < 1.5 {
             let d = f.pos - pos

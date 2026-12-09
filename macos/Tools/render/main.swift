@@ -106,11 +106,14 @@ for c in scene.crabs {
 }
 scene.crabCount = crabs
 scene.crabSpread = crabSpread
-scene.lowestSpread = spread
 scene.showHUD = hud
-scene.lowest = lowest
+let fish = scene.troupe(Fish.species.key)
+if let t = fish {
+    t.set("lowest", to: lowest)
+    t.set("lowest", spread: spread)
+}
 if kind != .stage && kind != .water {
-    scene.showFish = showFish
+    fish?.shown = showFish
     scene.showCrab = showCrab
 }
 let jelly = scene.troupe(Jellyfish.species.key)
@@ -176,9 +179,10 @@ for (index, t) in times.sorted().enumerated() {
     }
     scene.render()
     if debug {
-        let f = scene.fish
-        FileHandle.standardError.write(String(format: "t=%.1f pos=(%.2f, %.2f, %.2f) yaw=%.0f° pitch=%.0f° speed=%.2f %@\n",
-            t, f.pos.x, f.pos.y, f.pos.z, f.yaw * 180 / .pi, f.pitch * 180 / .pi, f.speed, f.mood).data(using: .utf8)!)
+        if let f = fish?.animals.first as? Fish {
+            FileHandle.standardError.write(String(format: "t=%.1f pos=(%.2f, %.2f, %.2f) yaw=%.0f° pitch=%.0f° speed=%.2f %@\n",
+                t, f.pos.x, f.pos.y, f.pos.z, f.yaw * 180 / .pi, f.pitch * 180 / .pi, f.speed, f.mood).data(using: .utf8)!)
+        }
         let c = scene.crab
         FileHandle.standardError.write(String(format: "       crab=(%.2f, %.2f, %.2f) yaw=%.0f° rear=%.2f\n",
             c.pos.x, c.pos.y, c.pos.z, c.yaw * 180 / .pi, c.rear).data(using: .utf8)!)
