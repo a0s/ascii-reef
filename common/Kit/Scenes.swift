@@ -36,7 +36,7 @@ extension SceneKind {
     var defaults: SceneOptions {
         var o = SceneOptions()
         for type in Creatures.all {
-            o.set((type as? Veteran.Type)?.defaults(in: self) ?? type.species.defaults(in: self), for: type.species)
+            o.set(type.species.defaults(in: self), for: type.species)
         }
         return o
     }

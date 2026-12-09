@@ -55,9 +55,7 @@ final class ReefScene {
     private var stirRng: RNG
     /// the place's own dice, the ones it was made with: nobody else draws from them
     private var placeDice: RNG
-    /// The species in common/Creatures, each with its animals, in the order of `Creatures.all`. Those that came
-    /// with the project are made where they always were; the added ones after everything else, so that nothing
-    /// else begins any differently for them.
+    /// The species in common/Creatures, each with its animals, in the order of `Creatures.all`.
     private(set) var troupes: [Troupe] = []
     /// what the scene shares with those that came with the project
     private let commons: Commons
@@ -125,16 +123,15 @@ final class ReefScene {
             guard self.keepsCues else { return }
             self.cues.append((self.time, what, force, clampf(self.cam.project(at).x / Float(self.cols) * 2 - 1, -1, 1)))
         }
-        makeTroupes(Creatures.veterans, scattered: scattered)
+        makeTroupes(scattered: scattered)
         // let everything settle before the first frame
         for _ in 0..<90 { tick(1 / 60) }
-        for t in troupes { t.veteran?.settled(t, in: kind) }
-        makeTroupes(Creatures.added, scattered: scattered)
     }
 
-    private func makeTroupes(_ types: [Creature.Type], scattered: Bool) {
-        guard !types.isEmpty else { return }
-        for type in types {
+    /// Every species in one pass, each told of those already in the water.
+    private func makeTroupes(scattered: Bool) {
+        for type in Creatures.all {
+            cast()
             ownerFrom.append(owners.count)
             let t = Troupe(type, place: place, commons: commons, seed: seed, firstOid: nextOid, firstId: nextId,
                            scattered: scattered) { [unowned self] in self.makeWorld() }

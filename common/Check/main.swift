@@ -192,6 +192,7 @@ Creatures.with([Probe.self]) {
 
     checkPen()
     checkIds()
+    checkTroupes()
     let probes = checkProbes()
     checkKeepingApart()
     checkTelling()
@@ -216,7 +217,8 @@ Creatures.with([Probe.self]) {
           + "gives (the sea fans, the silt and the sounds of the crabs); each animal draws from dice of its own: with the sea fans "
           + "hidden every fish and jellyfish goes the same way, and a jellyfish or a probe come to fish and crabs change nothing "
           + "they do before they come near them, for as long as \(String(format: "%.1f", alone)) s; every animal draws with object "
-          + "ids the scene gives it, above those of every place; "
+          + "ids the scene gives it, above those of every place, and its size in each scene, the order it is spread in and whether "
+          + "it is in the water while the scene settles come from what its species says of itself; "
           + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
           + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
           + "draws \(probes) cells or more in every scene, keeps to its room and out of the others; "

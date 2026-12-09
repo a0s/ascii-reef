@@ -9,7 +9,8 @@ import simd
 final class Jellyfish: Veteran {
     static let species = Species(
         key: "jelly", name: "jellyfish", names: "jellyfish", about: "The moon jellyfish.",
-        realm: .water, home: [.reef, .forest, .stage, .water], size: 0.7, most: 5, parts: 40, heft: 0.4,
+        realm: .water, home: [.reef, .forest, .stage, .water], size: 0.7, sizes: [.aquarium: 0.36], most: 5, parts: 40,
+        heft: 0.4,
         knobs: [
             Species.Knob(key: "tentacles", title: "Tentacles",
                          about: "How long a jellyfish's tentacles are next to the usual: 0 the usual, -0.9 short, 3 long.",
@@ -20,7 +21,9 @@ final class Jellyfish: Veteran {
             Species.Knob(key: "weight", title: "Weight",
                          about: "How much heavier than the water it is next to the usual: -0.8 light, 0 the usual, 1 heavy.",
                          kind: .amount(-0.8...1), storedKey: "weight"),
-        ])
+        ],
+        // three in the kelp forest, not quite of one size
+        crowds: [.forest: Species.Crowd(count: 3, spread: 0.25)])
     static let tentacleCount = 12
     static let fill: [UInt8] = Array(".:;~=oO0".utf8)
     static let dense: [UInt8] = Array("o08@".utf8)
@@ -197,33 +200,6 @@ final class Jellyfish: Veteran {
         let wide = room.wall ?? room.halfW * max(room.eye.z - z, 1) / room.eye.z
         let low = room.bed(at.x * wide, z)
         return V3(at.x * wide, lerp(low, room.ceiling(z) + 0.3 * place.fishSize, at.y), z)
-    }
-
-    /// across the bell at rest: smaller in the tank
-    static func usualSize(in place: Habitat) -> Float { place is Aquarium ? 0.36 : species.size }
-
-    static func spreadOrder(_ what: String) -> [Float]? {
-        switch what {
-        case "size": return [0, 1, -1, 0.5, -0.5]
-        case "tentacles": return [0, -1, 1, 0.5, -0.5]
-        case "arms": return [0, 0.5, -0.5, -1, 1]
-        case "weight": return [0, -0.5, 0.5, 1, -1]
-        default: return nil
-        }
-    }
-
-    static func defaults(in kind: SceneKind) -> SpeciesOptions {
-        var o = species.defaults(in: kind)
-        if kind == .forest {
-            o.count = 3
-            o.spread = 0.25
-        }
-        return o
-    }
-
-    /// In open water it is the one to look at: there from the first frame.
-    static func settled(_ troupe: Troupe, in kind: SceneKind) {
-        if kind == .water { troupe.shown = true }
     }
 
     func set(_ knob: String, to value: Float) {

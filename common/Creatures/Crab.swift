@@ -8,7 +8,7 @@ import simd
 final class Crab: Veteran {
     static let species = Species(
         key: "crab", name: "crab", names: "crabs", about: "The crab.",
-        realm: .floor, home: [.reef, .aquarium, .stage], size: Crab.baseW, most: 5, parts: 53, heft: 3,
+        realm: .floor, home: [.reef, .aquarium, .stage], size: Crab.baseW, sizes: [.aquarium: Crab.baseW], most: 5, parts: 53, heft: 3,
         knobs: [
             Species.Knob(key: "outline", title: "Legs",
                          about: "The crab's legs outlined and filled (true) or drawn as strokes (false).",
@@ -233,13 +233,6 @@ final class Crab: Veteran {
             if !before.contains(where: { simd_length($0.pos - pos) < 2.6 * Crab.baseW }) { break }
         }
     }
-
-    static func usualSize(in place: Habitat) -> Float { baseW }
-
-    static func spreadOrder(_ what: String) -> [Float]? { what == "size" ? [0, 1, -1, 0.5, -0.5] : nil }
-
-    /// Open water has no floor in sight.
-    static func shownWhileSettling(in kind: SceneKind) -> Bool { kind != .water }
 
     var size: Float {
         get { W }

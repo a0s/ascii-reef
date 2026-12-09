@@ -19,17 +19,6 @@ final class Commons {
 protocol Veteran: Creature {
     /// Made with the scene's commons, where an added species has only its `Birth`.
     init(_ birth: Birth, commons: Commons)
-    /// across one in this place before any option, where an added species is `Species.size` × `Habitat.scale`
-    static func usualSize(in place: Habitat) -> Float
-    /// how far each is from the middle, as a share of the spread, of its size ("size") or of a knob; nil for the
-    /// troupe's own order
-    static func spreadOrder(_ what: String) -> [Float]?
-    /// what a scene has of it until the user says otherwise, where an added species has `Species.defaults(in:)`
-    static func defaults(in kind: SceneKind) -> SpeciesOptions
-    /// whether it is in the water while the scene settles at its start
-    static func shownWhileSettling(in kind: SceneKind) -> Bool
-    /// once the scene has settled at its start, before the first frame
-    static func settled(_ troupe: Troupe, in kind: SceneKind)
     /// Its own pass among its kind and with the other veterans, once its kind has stepped. The keeping apart of
     /// the scene leaves every pair of two veterans to these.
     static func makeRoom(_ troupe: Troupe, world: World)
@@ -39,11 +28,6 @@ protocol Veteran: Creature {
 
 extension Veteran {
     init(_ birth: Birth) { preconditionFailure("\(Self.self) is made with the scene's commons") }
-    static func usualSize(in place: Habitat) -> Float { species.size * place.scale }
-    static func spreadOrder(_ what: String) -> [Float]? { nil }
-    static func defaults(in kind: SceneKind) -> SpeciesOptions { species.defaults(in: kind) }
-    static func shownWhileSettling(in kind: SceneKind) -> Bool { false }
-    static func settled(_ troupe: Troupe, in kind: SceneKind) {}
     static func makeRoom(_ troupe: Troupe, world: World) {}
     static var dragsFans: Bool { false }
 }

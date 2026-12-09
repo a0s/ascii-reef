@@ -34,6 +34,9 @@ struct Species {
     let home: [SceneKind]
     /// across its body in world units, on the reef, before any option
     let size: Float
+    /// across its body before any option in a scene where it is not `size` × how large animals are there next to the
+    /// reef: a crab of the tank is as large as one of the reef, where a fish is smaller
+    let sizes: [SceneKind: Float]
     /// how many there can be at most, 1...9
     let most: Int
     /// how many parts one animal draws with, 1...64: a part gets a rim of its own where it lies on another
@@ -42,9 +45,12 @@ struct Species {
     let heft: Float
     /// what about it the user can turn
     let knobs: [Knob]
+    /// how many of it a scene has until the user says otherwise, and how far from one size, where that is not one
+    let crowds: [SceneKind: Crowd]
 
     init(key: String, name: String, names: String, about: String, realm: Realm, home: [SceneKind] = [], size: Float,
-         most: Int = 5, parts: Int = 8, heft: Float = 1, knobs: [Knob] = []) {
+         sizes: [SceneKind: Float] = [:], most: Int = 5, parts: Int = 8, heft: Float = 1, knobs: [Knob] = [],
+         crowds: [SceneKind: Crowd] = [:]) {
         self.key = key
         self.name = name
         self.names = names
@@ -52,20 +58,32 @@ struct Species {
         self.realm = realm
         self.home = home
         self.size = size
+        self.sizes = sizes
         self.most = most
         self.parts = parts
         self.heft = heft
         self.knobs = knobs
+        self.crowds = crowds
     }
 
     /// its name with a capital, for a menu
     var title: String { name.prefix(1).uppercased() + name.dropFirst() }
 
-    /// What a scene has of it until the user says otherwise: one, of one size, in each of its homes.
+    /// What a scene has of it until the user says otherwise: in each of its homes, its crowd there, or one of one size.
     func defaults(in kind: SceneKind) -> SpeciesOptions {
         var o = SpeciesOptions()
         o.on = home.contains(kind)
+        if let c = crowds[kind] {
+            o.count = c.count
+            o.spread = c.spread
+        }
         return o
+    }
+
+    /// How many there are of a kind, and how far they are from one size, 0...1 either way.
+    struct Crowd {
+        let count: Int
+        let spread: Float
     }
 
     /// One thing about a species the user can turn. Nested, because the options windows have sliders of that name.

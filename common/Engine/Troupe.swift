@@ -52,12 +52,12 @@ final class Troupe {
         self.firstId = firstId
         self.world = world
         fits = s.realm != .floor || place.walkable
-        usual = veteran?.usualSize(in: place) ?? s.size * place.scale
+        let now = world()
+        usual = s.sizes[now.scene] ?? s.size * place.scale
         let most = min(max(s.most, 1), 9)
         let parts = min(max(s.parts, 1), Troupe.mostParts)
-        sizeAt = veteran?.spreadOrder("size") ?? Troupe.order("size")
+        sizeAt = Troupe.order(0, "size")
         let born = usual
-        let now = world()
         var made: [Creature] = []
         var ids: [Range<Int>] = []
         for i in 0..<most {
@@ -71,20 +71,9 @@ final class Troupe {
         sizes = [Float](repeating: born, count: most)
         given = [[String: Float]](repeating: [:], count: most)
         told = [[String: String]](repeating: [:], count: most)
-        for k in s.knobs {
-            if let at = veteran?.spreadOrder(k.key) {
-                knobAt[k.key] = at
-                continue
-            }
-            var at = Troupe.order(k.key)
-            // the largest is not also the one that has the most of this
-            if at.firstIndex(of: 1) == sizeAt.firstIndex(of: 1) {
-                let first = at.remove(at: 1)
-                at.append(first)
-            }
-            knobAt[k.key] = at
-        }
-        shown = veteran?.shownWhileSettling(in: now.scene) ?? false
+        for (j, k) in s.knobs.enumerated() { knobAt[k.key] = Troupe.order(j + 1, k.key) }
+        // in the water from the start where the scene has it until the user says otherwise
+        shown = fits && s.defaults(in: now.scene).on
         refresh()
     }
 
@@ -145,13 +134,19 @@ final class Troupe {
         a.set(key, to: v)
     }
 
-    /// How far each of a kind is from the middle, as a share of the spread: the first in the middle, the others in an
-    /// order of their own for each thing that is spread.
-    private static func order(_ key: String) -> [Float] {
-        var all: [Float] = [1, -1, 0.5, -0.5, 0.75, -0.75, 0.25, -0.25]
-        var dice = RNG(hash(key))
-        for i in stride(from: all.count - 1, to: 0, by: -1) { all.swapAt(i, dice.int(i + 1)) }
-        return [0] + all
+    /// How far each of a kind is from the middle, as a share of the spread, of its size (`place` 0) or of the knob at
+    /// `place` - 1: the first in the middle, the next two at the ends, so that three already span it, then the others in
+    /// pairs. The largest is never the one with the most of a knob, and the pairs come in another order for each knob.
+    static func order(_ place: Int, _ key: String) -> [Float] {
+        var pairs: [Float] = [0.5, 0.75, 0.25]
+        if place > 0 { pairs = Array(pairs[(place % 3)...] + pairs[..<(place % 3)]) }
+        let signs = hash(key)
+        var all: [Float] = place == 0 ? [0, 1, -1] : [0, -1, 1]
+        for (i, p) in pairs.enumerated() {
+            let s: Float = place == 0 || signs >> UInt64(i) & 1 == 0 ? 1 : -1
+            all += [s * p, -s * p]
+        }
+        return all
     }
 
     /// The dice of one animal: its own whatever else is in the scene, from the scene's seed, its species and which one
