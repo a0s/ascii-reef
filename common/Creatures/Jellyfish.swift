@@ -98,7 +98,19 @@ final class Jellyfish: Veteran {
 
     let look: Look
     private let commons: Commons
-    var size: Float { didSet { if size != oldValue { rig() } } }
+    var size: Float {
+        didSet {
+            guard size != oldValue else { return }
+            // made smaller it goes no faster for its size than it did, made larger no faster than it did; and of the water
+            // still turning under the bell, a volume, it keeps as much as fits
+            let k = oldValue > 0 ? size / oldValue : 1
+            if k.isFinite {
+                if k < 1 { vel *= k }
+                eddy *= k * k * k
+            }
+            rig()
+        }
+    }
     /// how long the tentacles are next to the usual
     var tentacleScale: Float = 1 { didSet { if tentacleScale != oldValue { rig() } } }
     /// how large the arms round the mouth are next to the usual

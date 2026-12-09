@@ -199,6 +199,7 @@ Creatures.with([Probe.self]) {
     let (astray, shade) = Creatures.with([Ball.self]) { (checkShadows(), checkFloorShade()) }
     let faults = Creatures.with([Rogue.self]) { checkRogue() }
     let pace = checkSmallJellyfish()
+    let resized = checkJellyfishResize()
 
     if failures > 0 {
         print("\(failures) failed")
@@ -223,5 +224,6 @@ Creatures.with([Probe.self]) {
           + "a pen writes only its own parts' cells, nearer than what is there; "
           + "nothing an animal hands the scene that is not a number, or is out of all measure, in any of \(faults) places it can, "
           + "stops it, dims the glow or reaches another animal; the smallest jellyfish swim at \(String(format: "%.2f", pace.small)) "
-          + "at most, those of the usual size at \(String(format: "%.2f", pace.usual))")
+          + "at most, those of the usual size at \(String(format: "%.2f", pace.usual)), and one made as small or as large as "
+          + "it can be in the middle of a run goes on at \(String(format: "%.2f", resized)) of the pace of its new size at most")
 }
