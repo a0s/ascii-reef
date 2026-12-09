@@ -203,6 +203,7 @@ Creatures.with([Probe.self]) {
     let faults = Creatures.with([Rogue.self]) { checkRogue() }
     let pace = checkSmallJellyfish()
     let resized = checkJellyfishResize()
+    let haze = checkSiltHaze()
 
     if failures > 0 {
         print("\(failures) failed")
@@ -230,5 +231,7 @@ Creatures.with([Probe.self]) {
           + "nothing an animal hands the scene that is not a number, or is out of all measure, in any of \(faults) places it can, "
           + "stops it, dims the glow or reaches another animal; the smallest jellyfish swim at \(String(format: "%.2f", pace.small)) "
           + "at most, those of the usual size at \(String(format: "%.2f", pace.usual)), and one made as small or as large as "
-          + "it can be in the middle of a run goes on at \(String(format: "%.2f", resized)) of the pace of its new size at most")
+          + "it can be in the middle of a run goes on at \(String(format: "%.2f", resized)) of the pace of its new size at most; "
+          + "thinned-out silt in front of a body takes \(haze.hazed) of its cells towards the colour of the dust and leaves "
+          + "their characters, and behind one changes none of \(haze.behind)")
 }
