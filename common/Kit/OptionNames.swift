@@ -1,9 +1,10 @@
-/// The options of the fish and the jellyfish by the names the options windows, the terminal and the site have for
-/// them, until the options windows are made from the species.
+/// The options of the fish, the crab and the jellyfish by the names the options windows, the terminal and the site
+/// have for them, until the options windows are made from the species.
 extension SceneOptions {
     init(fish: Bool, crab: Bool) {
-        self.init(crab: crab)
+        self.init()
         self.fish = fish
+        self.crab = crab
     }
 
     init(fish: Bool, crab: Bool, jelly: Bool, jellyCount: Int = 1, jellySpread: Float = 0) {
@@ -36,6 +37,19 @@ extension SceneOptions {
         set(o, for: s)
     }
 
+    /// a choice of two words, as the flag it is kept as: true for the second
+    private func flag(_ s: Species, _ key: String) -> Bool {
+        guard case .choice(let words)? = s.knobs.first(where: { $0.key == key })?.kind, words.count == 2 else { return false }
+        return options(for: s).choices[key] == words[1]
+    }
+
+    private mutating func flag(_ s: Species, _ key: String, _ value: Bool) {
+        guard case .choice(let words)? = s.knobs.first(where: { $0.key == key })?.kind, words.count == 2 else { return }
+        var o = options(for: s)
+        o.choices[key] = words[value ? 1 : 0]
+        set(o, for: s)
+    }
+
     var fish: Bool {
         get { of(Fish.species, \.on) }
         set { of(Fish.species, \.on, newValue) }
@@ -60,6 +74,28 @@ extension SceneOptions {
     var lowestSpread: Float {
         get { knobSpread(Fish.species, "lowest") }
         set { knobSpread(Fish.species, "lowest", newValue) }
+    }
+
+    var crab: Bool {
+        get { of(Crab.species, \.on) }
+        set { of(Crab.species, \.on, newValue) }
+    }
+    var crabCount: Int {
+        get { of(Crab.species, \.count) }
+        set { of(Crab.species, \.count, newValue) }
+    }
+    var crabSize: Float {
+        get { of(Crab.species, \.size) }
+        set { of(Crab.species, \.size, newValue) }
+    }
+    var crabSpread: Float {
+        get { of(Crab.species, \.spread) }
+        set { of(Crab.species, \.spread, newValue) }
+    }
+    /// The crab's legs drawn with an outline and a filling, not as strokes.
+    var outline: Bool {
+        get { flag(Crab.species, "outline") }
+        set { flag(Crab.species, "outline", newValue) }
     }
 
     var jelly: Bool {

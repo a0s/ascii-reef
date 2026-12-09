@@ -120,7 +120,7 @@ struct Clock: Equatable {
 
 /// What another animal looks like from outside.
 struct Body {
-    /// "fish", "crab" and "jelly" for the three built in; otherwise its `Species.key`
+    /// its `Species.key`
     let species: String
     /// the same for the whole life of the animal, and no other has it
     let id: Int

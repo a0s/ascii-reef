@@ -58,9 +58,10 @@ protocol Habitat: AnyObject {
     var movers: [Mover] { get set }
     /// where those whose wake the sea fans go along with are, and how fast they go
     var dragging: [(pos: V3, vel: V3)] { get set }
-    var crabs: [Crab] { get set }
+    /// where those stand that darken the sand under them
+    var shadows: [V3] { get set }
     var crabStart: V3 { get }
-    /// whether there is a floor for the crab
+    /// whether there is a floor to walk on
     var walkable: Bool { get }
     var fishStart: V3 { get }
     var fishSize: Float { get }
@@ -81,6 +82,10 @@ protocol Habitat: AnyObject {
 
 extension Habitat {
     var dragging: [(pos: V3, vel: V3)] {
+        get { [] }
+        set {}
+    }
+    var shadows: [V3] {
         get { [] }
         set {}
     }

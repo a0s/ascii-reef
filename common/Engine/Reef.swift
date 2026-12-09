@@ -12,7 +12,7 @@ final class Reef: Habitat {
     private(set) var cam = Camera()
     var movers: [Mover] = []
     var dragging: [(pos: V3, vel: V3)] = []
-    var crabs: [Crab] = []
+    var shadows: [V3] = []
     let crabStart: V3
     let fishStart: V3
 
@@ -259,8 +259,8 @@ final class Reef: Habitat {
             let ex = p.x / (anemone.rx * 1.25), ez = p.z / 1.0
             b *= 0.15 + 0.85 * smooth(0.45, 1.25, (ex * ex + ez * ez).squareRoot())
         }
-        for crab in crabs {
-            let dx = p.x - crab.pos.x, dz = (p.z - crab.pos.z) * 1.3
+        for at in shadows {
+            let dx = p.x - at.x, dz = (p.z - at.z) * 1.3
             b *= 0.2 + 0.8 * smooth(0.12, 0.42, (dx * dx + dz * dz).squareRoot())
         }
         if b <= 0.1 { return (0, .zero) }

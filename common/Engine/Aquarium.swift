@@ -11,7 +11,7 @@ final class Aquarium: Habitat {
     var bounds: SwimBounds
     private(set) var cam = Camera()
     var movers: [Mover] = []
-    var crabs: [Crab] = []
+    var shadows: [V3] = []
     let crabStart: V3
     let fishStart: V3
     let fishSize: Float = 0.52
@@ -349,11 +349,11 @@ final class Aquarium: Habitat {
         return 0.68 + 0.5 * exp(-dx * dx - dz * dz)
     }
 
-    /// How much of the lamp's light reaches a place on the floor: less under the crab.
+    /// How much of the lamp's light reaches a place on the floor: less under whoever stands there.
     private func shade(_ x: Float, _ z: Float) -> Float {
         var light: Float = 1
-        for crab in crabs {
-            let dx = x - crab.pos.x, dz = (z - crab.pos.z) * 1.2
+        for at in shadows {
+            let dx = x - at.x, dz = (z - at.z) * 1.2
             light *= 0.3 + 0.7 * smooth(0.1, 0.4, (dx * dx + dz * dz).squareRoot())
         }
         return light
@@ -458,8 +458,7 @@ final class Aquarium: Habitat {
                 if m != Mat.wall && m != Mat.sand && m != Mat.empty && buf.glyph[i] != 0 {
                     let d = buf.depth[i]
                     let wx = cam.pos.x + (Float(c) + 0.5 - cam.cx) * d / (cam.focal * cam.aspect), wz = cam.pos.z - d
-                    let built = m == Mat.shell || m == Mat.limb || m == Mat.direct
-                    let cast = built || m == Mat.creature
+                    let cast = m == Mat.direct || m == Mat.creature
                     let far = smooth(zF - 0.6, zB, wz) * (cast ? 0.3 : 1)
                     var col = cast ? buf.color[i] : buf.color[i] * (0.86 + 0.6 * (lamp(wx, wz) - 0.68))
                     let grey = (col.x + col.y + col.z) / 3

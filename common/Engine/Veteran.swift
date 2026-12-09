@@ -10,6 +10,10 @@ final class Commons {
     unowned let place: Habitat
     /// the dice the place was made with: the place and the veterans with no dice of their own draw from them in turn
     var dice: RNG
+    /// Raises silt at once from these dice, grains too where `dug`, where `World.stir` waits for the end of the tick
+    var raise: (_ at: V3, _ force: Float, _ dug: Bool, _ dice: inout RNG) -> Void = { _, _, _, _ in }
+    /// Something that could be heard, for the sound put to a recording: what, where and how hard
+    var heard: (_ what: String, _ at: V3, _ force: Float) -> Void = { _, _, _ in }
 
     init(place: Habitat, dice: RNG) {
         self.place = place
@@ -48,6 +52,8 @@ protocol Veteran: Creature {
     static var scatterTurn: Int { get }
     /// whether the sea fans go along with the water it drags past
     static var dragsFans: Bool { get }
+    /// whether the sand is darker in a disk under where it stands
+    static var shadesSand: Bool { get }
 }
 
 extension Veteran {
@@ -62,6 +68,7 @@ extension Veteran {
     static func scatter(_ troupe: Troupe, _ dice: inout RNG) {}
     static var scatterTurn: Int { 1 }
     static var dragsFans: Bool { false }
+    static var shadesSand: Bool { false }
 }
 
 extension Creatures {
@@ -69,7 +76,4 @@ extension Creatures {
     static var veterans: [Creature.Type] { all.filter { $0 is Veteran.Type } }
     /// and those added since
     static var added: [Creature.Type] { all.filter { !($0 is Veteran.Type) } }
-    /// Where among the veterans the crab, which the scene keeps by hand, takes its turn: it steps, draws, is told
-    /// about and has its options after those before this place.
-    static let crabAt = 1
 }

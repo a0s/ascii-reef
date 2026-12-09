@@ -100,12 +100,13 @@ let pw = Int(CGFloat(width) * scale), ph = Int(CGFloat(height) * scale)
 renderer.layout(pixels: CGSize(width: pw, height: ph), scale: scale, charSize: charSize)
 let scene = ReefScene(cols: renderer.cols, rows: renderer.rows, cellAspect: renderer.cellAspect, seed: seed, kind: kind,
                       density: renderer.density, scattered: scattered, hidden: hidden)
-for c in scene.crabs {
-    c.outlinedLegs = outline
-    c.lively = fidget
+let crab = scene.troupe(Crab.species.key)
+if let t = crab {
+    t.set("outline", choice: outline ? "outlined" : "strokes")
+    t.count = crabs
+    t.spread = crabSpread
+    for case let c as Crab in t.animals { c.lively = fidget }
 }
-scene.crabCount = crabs
-scene.crabSpread = crabSpread
 scene.showHUD = hud
 let fish = scene.troupe(Fish.species.key)
 if let t = fish {
@@ -114,7 +115,7 @@ if let t = fish {
 }
 if kind != .stage && kind != .water {
     fish?.shown = showFish
-    scene.showCrab = showCrab
+    crab?.shown = showCrab
 }
 let jelly = scene.troupe(Jellyfish.species.key)
 if let t = jelly {
@@ -183,9 +184,10 @@ for (index, t) in times.sorted().enumerated() {
             FileHandle.standardError.write(String(format: "t=%.1f pos=(%.2f, %.2f, %.2f) yaw=%.0f° pitch=%.0f° speed=%.2f %@\n",
                 t, f.pos.x, f.pos.y, f.pos.z, f.yaw * 180 / .pi, f.pitch * 180 / .pi, f.speed, f.mood).data(using: .utf8)!)
         }
-        let c = scene.crab
-        FileHandle.standardError.write(String(format: "       crab=(%.2f, %.2f, %.2f) yaw=%.0f° rear=%.2f\n",
-            c.pos.x, c.pos.y, c.pos.z, c.yaw * 180 / .pi, c.rear).data(using: .utf8)!)
+        if let c = crab?.animals.first as? Crab {
+            FileHandle.standardError.write(String(format: "       crab=(%.2f, %.2f, %.2f) yaw=%.0f° rear=%.2f\n",
+                c.pos.x, c.pos.y, c.pos.z, c.yaw * 180 / .pi, c.rear).data(using: .utf8)!)
+        }
         for (i, j) in (jelly?.active ?? []).compactMap({ $0 as? Jellyfish }).enumerated() {
             FileHandle.standardError.write(String(format: "       jelly %d=(%.2f, %.2f, %.2f) speed=%.3f up=%.2f in=%.2f %.2f Hz %@\n",
                 i, j.pos.x, j.pos.y, j.pos.z, simd_length(j.vel), j.axis.y, j.pulledIn, j.beatHz, j.mood).data(using: .utf8)!)

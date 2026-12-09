@@ -41,8 +41,10 @@ final class CrabView: MTKView, MTKViewDelegate {
         let now = CACurrentMediaTime()
         let dt = last == 0 ? 1.0 / 60 : now - last
         last = now
-        scene.crab.outlinedLegs = outlined
-        scene.crab.lively = lively
+        if let t = scene.troupe(Crab.species.key) {
+            t.set("outline", choice: outlined ? "outlined" : "strokes")
+            for case let c as Crab in t.animals { c.lively = lively }
+        }
         func word(_ on: Bool) -> String { on ? "ON " : "off" }
         scene.hudText = "[1] legs outlined and filled: \(word(outlined))   [2] restless in fits: \(word(lively))   [q] quit"
         scene.advance(Float(dt))

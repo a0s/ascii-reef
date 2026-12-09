@@ -168,8 +168,9 @@ if failures > 0 {
 let veterans = Creatures.veterans.count
 print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) options each and \(Preferences.fields.count) "
       + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
-      + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface "
-      + "and \(veterans == 1 ? "keeps its" : "keep their") keys and object ids; "
+      + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface, "
+      + "\(veterans == 1 ? "keeps its" : "keep their") keys and object ids and still \(veterans == 1 ? "gets" : "get") what the seam "
+      + "gives (the start when scattered, the sea fans, the shadows, the silt and the sounds of the crabs); "
       + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
       + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
       + "draws \(probes) cells or more in every scene, keeps to its room and out of the others")

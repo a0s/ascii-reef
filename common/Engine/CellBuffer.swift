@@ -7,8 +7,6 @@ enum Mat {
     static let empty: UInt8 = 0
     static let direct: UInt8 = 1  // glyph and colour already final
     static let arm: UInt8 = 3     // anemone tentacle
-    static let shell: UInt8 = 4   // crab shell and eyes, shaded later from local coordinates
-    static let limb: UInt8 = 5    // crab legs and claws, outlined like the arms
     static let sand: UInt8 = 6    // the seabed, shaded later from where on it the cell is
     static let wall: UInt8 = 7    // the back of a tank
     static let stone: UInt8 = 9   // a stone that is part of the floor

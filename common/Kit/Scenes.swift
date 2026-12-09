@@ -29,12 +29,12 @@ extension SceneKind {
         }
     }
 
-    /// whether there is a floor to walk on: without one there is no crab
+    /// whether there is a floor to walk on: without one nothing that walks is there
     var hasFloor: Bool { self != .forest && self != .water }
 
     /// who is there until the user says otherwise
     var defaults: SceneOptions {
-        var o = SceneOptions(crab: self != .forest)
+        var o = SceneOptions()
         for type in Creatures.all {
             o.set((type as? Veteran.Type)?.defaults(in: self) ?? type.species.defaults(in: self), for: type.species)
         }

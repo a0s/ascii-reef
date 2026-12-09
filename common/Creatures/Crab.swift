@@ -3,36 +3,18 @@ import Foundation
 import simd
 #endif
 
-/// Where the crab walks: the sand around the anemone, mostly behind it, and the crown its arms grow from.
-struct CrabGround {
-    var seabed: Seabed
-    var halfW: Float
-    var eye: V3
-    var zBack: Float
-    var zFront: Float
-    var home: Float
-    var homeZ: Float
-    /// the feet of the sea fans
-    var posts: [V3] = []
-    /// set to keep the crab to a small patch around this place, for looking at it
-    var stage: V3?
-    /// in a tank: the places it goes between, and how much it likes each
-    var haunts: [(at: V3, spread: Float, liking: Float)] = []
-    /// things too big to climb over, and how far to keep from the middle of each
-    var blocks: [(at: V3, r: Float)] = []
-
-    func spread(_ x: Float, _ z: Float) -> Float { seabed.spread(x, z) }
-    func height(_ x: Float, _ z: Float) -> Float { seabed.height(x, z) }
-
-    /// How far to either side the whole crab is still in view at this depth.
-    func reach(_ z: Float) -> Float {
-        max(halfW * (eye.z - z) / eye.z - 0.42, 0.3)
-    }
-}
-
 /// A Sally Lightfoot crab: a flat shell on eight stepping legs and two claws it feeds with.
 /// Local coordinates are (forward, up, side) in shell widths.
-final class Crab: Mover {
+final class Crab: Veteran {
+    static let species = Species(
+        key: "crab", name: "crab", names: "crabs", about: "The crab.",
+        realm: .floor, home: [.reef, .aquarium, .stage], size: Crab.baseW, most: 5, parts: 53, heft: 3,
+        knobs: [
+            Species.Knob(key: "outline", title: "Legs",
+                         about: "The crab's legs outlined and filled (true) or drawn as strokes (false).",
+                         kind: .choice(["strokes", "outlined"]), storedKey: "outline", storedAsFlag: true),
+        ])
+    static let firstId = 100
     /// shell width in world units
     static let baseW: Float = 0.28
     private(set) var W = Crab.baseW
@@ -138,18 +120,13 @@ final class Crab: Mover {
     /// What it has just done that moves the sand or can be heard: a claw digging in or coming out
     /// of it, a foot coming down, a claw snapping shut.
     struct Stir {
-        enum Kind { case dig, pull, step, snap }
+        enum Kind: String { case dig, pull, step, snap }
         var kind: Kind
         var at: V3
         var force: Float
     }
 
     private var stirs: [Stir] = []
-
-    func takeStirs() -> [Stir] {
-        defer { stirs.removeAll(keepingCapacity: true) }
-        return stirs
-    }
 
     /// Legs drawn with an outline and a filling, like the claws, not as strokes.
     var outlinedLegs = false
@@ -159,7 +136,7 @@ final class Crab: Mover {
     private var fitLeft: Float = 3
     private var inFit = false
 
-    private(set) var pos: V3
+    var pos: V3
     private(set) var vel = V3.zero
     private(set) var F = V3(0, 0, 1), U = V3(0, 1, 0), S = V3(-1, 0, 0)
     private(set) var yaw: Float = .pi / 2
@@ -215,13 +192,23 @@ final class Crab: Mover {
     private var calmFor: Float = 0
     private var chewing = false
     private var clock: Float = 0
+    private let commons: Commons
+    private var dice: RNG
+    private let id: Int
+    /// the first of them, whose dice the silt they raise draws from; nil for the first itself
+    private let first: Crab?
 
-    /// The first has the numbers the one crab always had; each other a run of its own.
-    init(at start: V3, ground g: CrabGround, index: Int = 0) {
-        let run = 800 + 64 * UInt16(index)
-        shellOid = index == 0 ? 2 : run
-        eyeOid = index == 0 ? 3 : run + 1
-        limbOid = index == 0 ? 10 : run + 8
+    /// The first where the place puts it; the others anywhere it goes, clear of those made before.
+    init(_ birth: Birth, commons: Commons) {
+        self.commons = commons
+        let start = commons.place.crabStart, g = commons.place.ground
+        W = birth.size
+        shellOid = birth.oid
+        eyeOid = birth.oid + 1
+        limbOid = birth.oid + 8
+        dice = birth.dice
+        id = birth.id
+        first = birth.kin.first as? Crab
         pos = V3(start.x, g.height(start.x, start.z) + Crab.stance * W, start.z)
         bodyY = pos.y
         target = pos
@@ -246,6 +233,98 @@ final class Crab: Mover {
             eyes.append(Eye(side: side, look: ahead, want: ahead, holdLeft: side > 0 ? 1.2 : 2.1))
         }
         for i in legs.indices { legs[i].foot = home(legs[i], g) }
+        guard birth.index > 0 else { return }
+        let before = birth.kin.compactMap { $0 as? Crab }
+        for _ in 0..<12 {
+            scatter(&dice, ground: g)
+            if !before.contains(where: { simd_length($0.pos - pos) < 2.6 * Crab.baseW }) { break }
+        }
+    }
+
+    /// The first has the numbers the one crab always had; each other a run of its own.
+    static func oids(_ index: Int) -> [Range<Int>] {
+        let from = index == 0 ? 2 : 800 + 64 * index
+        return [from..<(from + 3), (from + 8)..<(from + 58)]
+    }
+
+    static func dice(seed: UInt64, index: Int) -> RNG? {
+        RNG(index == 0 ? seed ^ 0xC4AB : seed ^ 0xC4AB ^ (UInt64(index) &* 0x9E37_79B9_7F4A_7C15))
+    }
+
+    static func usualSize(in place: Habitat) -> Float { baseW }
+
+    static func spreadOrder(_ what: String) -> [Float]? { what == "size" ? [0, 1, -1, 0.5, -0.5] : nil }
+
+    /// Open water has no floor in sight.
+    static func shownWhileSettling(in kind: SceneKind) -> Bool { kind != .water }
+
+    /// The first is put down first, and the fish keep it in mind as they are scattered.
+    static func scatter(_ troupe: Troupe, _ dice: inout RNG) {
+        guard let c = troupe.animals.first as? Crab else { return }
+        let place = c.commons.place
+        c.scatter(&dice, ground: place.ground)
+        place.bounds.crab = c.pos
+    }
+
+    static let scatterTurn = 0
+    static let shadesSand = true
+
+    var size: Float {
+        get { W }
+        set { resize(newValue, ground: commons.place.ground) }
+    }
+    var facing: V3 { F }
+    var radius: Float { 0.62 * W }
+    var alarm: Float { clamp01(rear) }
+
+    func set(_ knob: String, to word: String) {
+        if knob == "outline" { outlinedLegs = word == "outlined" }
+    }
+
+    /// Round the others where they stand now; what it did to the sand is done at once.
+    func step(dt: Float, world: World) {
+        var ground = commons.place.ground
+        let bodies = world.bodies
+        for k in bodies.indices where bodies[k].id != id && bodies[k].species == Crab.species.key {
+            ground.blocks.append((bodies[k].mover.pos, 0.85 * (W + bodies[k].size) + 0.1))
+        }
+        update(dt: dt, t: world.time, rng: &dice, ground: ground, world: world)
+        let shared = first ?? self
+        for s in stirs {
+            commons.heard(s.kind.rawValue, s.at, s.force)
+            stir(s, &shared.dice)
+        }
+        stirs.removeAll(keepingCapacity: true)
+    }
+
+    /// The sand gives where it is dug into, and what was lying loose on it goes up into the water.
+    private func stir(_ s: Stir, _ dice: inout RNG) {
+        let seabed = commons.place.seabed
+        guard s.kind != .snap, seabed.bare || seabed.spread(s.at.x, s.at.z) > 1.05 else { return }
+        var force = s.force
+        if s.kind == .step {
+            // only a foot coming down at a run raises anything, and not every one
+            guard force > 0.33, dice.uni() < 0.35 else { return }
+            force = 0.15 + 0.3 * force
+        }
+        let dig = s.kind == .dig
+        if dig { seabed.press(s.at.x, s.at.z, radius: 0.055, depth: 0.014) }
+        commons.raise(s.at, force, dig, &dice)
+    }
+
+    /// Two shells cannot be in one place.
+    static func makeRoom(_ troupe: Troupe, world: World) {
+        let afoot = troupe.active.compactMap { $0 as? Crab }
+        for (i, a) in afoot.enumerated() {
+            for b in afoot[(i + 1)...] {
+                let d = V3(b.pos.x - a.pos.x, 0, b.pos.z - a.pos.z), dist = simd_length(d)
+                let room = 0.62 * (a.W + b.W)
+                guard dist < room else { continue }
+                let push = (dist > 1e-4 ? d / dist : V3(1, 0, 0)) * ((room - dist) * 0.5)
+                a.shove(-push)
+                b.shove(push)
+            }
+        }
     }
 
     /// Put down at one of the places it goes to, facing any way, with not long to stay there.
@@ -476,8 +555,17 @@ final class Crab: Mover {
 
     /// `world`: everyone as they are now; it keeps an eye on the nearest fish.
     func update(dt: Float, t: Float, rng: inout RNG, ground g: CrabGround, world: World) {
-        let fish = world.bodies.filter { $0.species == Fish.species.key }
-            .min { simd_length($0.pos - pos) < simd_length($1.pos - pos) }
+        let bodies = world.bodies
+        var at = -1
+        var nearest = Float.greatestFiniteMagnitude
+        for k in bodies.indices where bodies[k].species == Fish.species.key {
+            let d = simd_length(bodies[k].pos - pos)
+            if at < 0 || d < nearest {
+                at = k
+                nearest = d
+            }
+        }
+        let fish = at < 0 ? nil : bodies[at]
         clock = t
         let before = vel
         // alone, with nobody to be startled by, it shows its claws now and then anyway
@@ -976,10 +1064,6 @@ final class Crab: Mover {
         }
     }
 
-    func owns(_ id: UInt16) -> Bool {
-        id == shellOid || (id >= eyeOid && id < eyeOid + 2) || (id >= limbOid && id < limbOid + 50)
-    }
-
     /// Moved bodily by another crab that is where it is: its feet catch up.
     func shove(_ by: V3) {
         pos += V3(by.x, 0, by.z)
@@ -1009,7 +1093,7 @@ final class Crab: Mover {
     // MARK: drawing
 
     /// Colour of the shell at a local point, or of an eye. `mark` is 2 on a pupil.
-    func skin(_ p: V3, eye: Bool) -> (color: V3, mark: Int) {
+    private func skin(_ p: V3, eye: Bool) -> (color: V3, mark: Int) {
         if eye { return p.x > 0.82 ? (Crab.pupil, 2) : (Crab.eyeTint, 0) }
         if p.x > 0.12 && p.y < 0.09 { return (Crab.face, 0) }
         if p.y < -0.02 { return (lerp(Crab.deep, Crab.orange, 0.45), 0) }
@@ -1017,9 +1101,34 @@ final class Crab: Mover {
         return (lerp(lerp(Crab.deep, Crab.red, smooth(-0.05, 0.16, p.y)), Crab.orange, 0.5 * smooth(0.55, 0.8, mottle)), 0)
     }
 
+    /// A leg, a claw or a plate of the mouth by its object id, or else the shell or an eye.
+    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3) {
+        let i = r * buf.cols + c
+        let l = buf.lum[i], p = buf.par[i], id = buf.oid[i]
+        let fill = Crab.ramp[min(Int(pow(l, 0.85) * Float(Crab.ramp.count)), Crab.ramp.count - 1)]
+        if id >= limbOid {
+            let base = Crab.limbColor(p.x)
+            let e = buf.rim(c, r)
+            if p.x < 2 && !outlinedLegs {
+                // a leg is a bundle of strokes that run along it, darker at its edges
+                return (strokeGlyph(p.y, p.z), base * ((0.42 + 0.58 * l) * (e.edge ? 0.5 : 1)))
+            }
+            if e.edge { return (rimGlyph(e.gx, e.gy, round: true), base * (0.42 + 0.58 * l)) }
+            return (fill, base * (0.4 + 0.66 * l))
+        }
+        let eye = id != shellOid
+        let (base, mark) = skin(p, eye: eye)
+        if mark == 2 { return (ch("@"), base) }
+        if eye { return (ch("0"), base * min(1, 0.55 + 0.6 * l)) }
+        let e = buf.rim(c, r)
+        // only the sides get an outline: the shell is a few rows high
+        if e.edge && abs(e.gx) > abs(e.gy) { return (e.gx > 0 ? ch("(") : ch(")"), base * (0.4 + 0.6 * l)) }
+        return (fill, base * (0.4 + 0.66 * l))
+    }
+
     /// Colour along a limb: 0...1 runs down a leg to its toe, 2...3 along a claw to the tips of its
     /// fingers, 4...5 down a plate of its mouth.
-    static func limbColor(_ tone: Float) -> V3 {
+    private static func limbColor(_ tone: Float) -> V3 {
         if tone >= 4 { return lerp(face, pale, 0.3 + 0.5 * (tone - 4)) }
         if tone >= 2 { return lerp(red, pale, smooth(2.15, 2.75, tone)) }
         // red thigh, orange shin, a pale last joint with a dark tip, and a light band at each joint
@@ -1071,13 +1180,15 @@ final class Crab: Mover {
                 let jb = (j + 1) % around
                 let a = V[i * around + j], b = V[(i + 1) * around + j]
                 let c = V[i * around + jb], d = V[(i + 1) * around + jb]
-                buf.tri(a, b, c, mat: Mat.shell, oid: oid)
-                buf.tri(c, b, d, mat: Mat.shell, oid: oid)
+                buf.tri(a, b, c, mat: Mat.creature, oid: oid)
+                buf.tri(c, b, d, mat: Mat.creature, oid: oid)
             }
         }
     }
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, time: Float) {
+    func draw(_ buf: CellBuffer, _ cam: Camera, world: World) { draw(buf, cam, time: world.time) }
+
+    private func draw(_ buf: CellBuffer, _ cam: Camera, time: Float) {
 
         // the shell: flat, squarish, higher above than below
         let NA = 10, NT = 20
@@ -1239,14 +1350,14 @@ final class Crab: Mover {
                 let v1 = Vtx(s: ring[(k + 1) * K + j].s, lum: ring[(k + 1) * K + j].lum, p: pb)
                 let v2 = Vtx(s: ring[k * K + jb].s, lum: ring[k * K + jb].lum, p: pa)
                 let v3 = Vtx(s: ring[(k + 1) * K + jb].s, lum: ring[(k + 1) * K + jb].lum, p: pb)
-                buf.tri(v0, v1, v2, mat: Mat.limb, oid: oid)
-                buf.tri(v2, v1, v3, mat: Mat.limb, oid: oid)
+                buf.tri(v0, v1, v2, mat: Mat.creature, oid: oid)
+                buf.tri(v2, v1, v3, mat: Mat.creature, oid: oid)
             }
             // the centre line keeps a limb thinner than a cell from breaking up
             var p0 = sc[k], p1 = sc[k + 1]
             p0.z += 0.01
             p1.z += 0.01
-            buf.thread(p0, p1, mat: Mat.limb, oid: oid, lumA: mid[k], lumB: mid[k + 1], par: (pa + pb) / 2)
+            buf.thread(p0, p1, mat: Mat.creature, oid: oid, lumA: mid[k], lumB: mid[k + 1], par: (pa + pb) / 2)
         }
     }
 }

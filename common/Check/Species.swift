@@ -91,6 +91,8 @@ func checkSpecies() {
            "the options every scene has are not the first ones: the site counts them by their place")
     expect(SceneOptions.fields(of: Fish.species).map(\.key) == Array(builtInKeys[0..<6]),
            "the fish's options are \(SceneOptions.fields(of: Fish.species).map(\.key))")
+    expect(SceneOptions.fields(of: Crab.species).map(\.key) == Array(builtInKeys[6..<11]),
+           "the crab's options are \(SceneOptions.fields(of: Crab.species).map(\.key))")
     expect(SceneOptions.fields(of: Jellyfish.species).map(\.key) == Array(builtInKeys[11..<21]),
            "the jellyfish's options are \(SceneOptions.fields(of: Jellyfish.species).map(\.key))")
     // the macOS property list keeps every scene's options in one place, the scene's prefix in front (Settings.key)
@@ -184,9 +186,6 @@ func checkSpeciesOptions() {
 /// Everyone as the scene has them in the water, for the check of who is in whom.
 func rods(_ scene: ReefScene) -> [(id: String, pos: V3, facing: V3, radius: Float, reach: Float)] {
     var all: [(id: String, pos: V3, facing: V3, radius: Float, reach: Float)] = []
-    if scene.showCrab && scene.place.walkable {
-        for (i, c) in scene.crabs.prefix(scene.crabCount).enumerated() { all.append(("crab \(i)", c.pos, c.F, 0.62 * c.W, 0)) }
-    }
     for t in scene.troupes {
         for (i, a) in t.active.enumerated() { all.append(("\(t.species.key) \(i)", a.pos, a.facing, a.radius, a.reach)) }
     }
@@ -348,42 +347,98 @@ func checkTelling() {
 }
 
 /// What the veterans still get beyond the interface: the object ids they always had, their start when the scene is
-/// scattered, and the sea fans that go along with the fish.
+/// scattered, the sea fans that go along with the fish, the shadows of the crabs, and the silt and the sounds the
+/// crabs make.
 func checkVeterans() {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
-    func reef(scattered: Bool) -> ReefScene {
-        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: .reef,
+    func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false) -> ReefScene {
+        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
                               density: layout.density, scattered: scattered)
-        var o = SceneKind.reef.defaults
+        scene.keepsCues = cues
+        var o = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions(fish: false, crab: true)
         o.fishCount = 5
         o.crabCount = 5
         o.jelly = false
+        o.outline = outline
         o.apply(to: scene)
-        scene.advance(1 / 30)
+        for _ in 0..<steps { scene.advance(1 / 60) }
         scene.render()
         return scene
     }
-    let scene = reef(scattered: false)
-    guard let fish = scene.troupe(Fish.species.key) else { expect(false, "the reef has no fish"); return }
+    let reef = scene(.reef, scattered: false)
+    let keys = Creatures.veterans.map { $0.species.key }
+    expect(keys == olderSpecies, "the species that came with the project are \(keys), in this order")
+    guard let fish = reef.troupe(Fish.species.key), let crab = reef.troupe(Crab.species.key),
+          let jelly = reef.troupe(Jellyfish.species.key) else { expect(false, "the reef has not every veteran"); return }
     expect(fish.oids == [[1..<2], [301..<302], [302..<303], [303..<304], [304..<305]],
            "the fish draw with the object ids \(fish.oids)")
+    expect(crab.oids == [[2..<5, 10..<60]] + (1..<5).map { [(800 + 64 * $0)..<(803 + 64 * $0), (808 + 64 * $0)..<(858 + 64 * $0)] },
+           "the crabs draw with the object ids \(crab.oids)")
+    expect(jelly.oids == (0..<5).map { [(600 + 40 * $0)..<(640 + 40 * $0)] }, "the jellyfish draw with the object ids \(jelly.oids)")
+    expect(crab.firstId == 100 && crab.animals.count == 5, "the crabs are \(crab.animals.count) from \(crab.firstId)")
     var taken: [Int: String] = [:]
-    for t in scene.troupes {
+    for t in reef.troupes {
         for (i, ids) in t.oids.enumerated() {
             for id in ids.joined() {
                 if let other = taken[id] { expect(false, "\(t.species.key) \(i) draws with \(id), which is \(other)'s") }
                 taken[id] = "\(t.species.key) \(i)"
-                expect(!scene.crabs.contains { $0.owns(UInt16(id)) }, "\(t.species.key) \(i) draws with \(id), which is a crab's")
             }
         }
     }
-    expect(scene.place.dragging.count == 5 && zip(scene.place.dragging, fish.active).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
-           "the sea fans go along with \(scene.place.dragging.count) animals, not with the five fish")
-    expect(scene.place.movers.count == 10 && scene.place.movers[5] === scene.crabs[0],
+    expect(reef.place.dragging.count == 5 && zip(reef.place.dragging, fish.active).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
+           "the sea fans go along with \(reef.place.dragging.count) animals, not with the five fish")
+    expect(reef.place.shadows.count == 5 && zip(reef.place.shadows, crab.active).allSatisfy { $0 == $1.pos },
+           "the sand is darker under \(reef.place.shadows.count) places, not under the five crabs")
+    expect(reef.place.movers.count == 10 && reef.place.movers[5] === crab.animals[0],
            "the place is told of its movers in another order")
-    let scattered = reef(scattered: true)
+
+    // every cell of a crab is a character, its legs drawn either way
+    let crabIds = Set(crab.oids.flatMap { $0.joined() })
+    for outline in [false, true] {
+        let s = scene(.reef, scattered: true, steps: 600, outline: outline)
+        var drawn = 0
+        for i in 0..<s.buf.count where s.buf.mat[i] == Mat.creature && crabIds.contains(Int(s.buf.oid[i])) {
+            drawn += 1
+            expect(s.buf.glyph[i] != 0, "a crab's cell at \(i) has no character")
+        }
+        expect(drawn > 100, "the crabs drew only \(drawn) cells")
+    }
+
+    let scattered = scene(.reef, scattered: true)
     guard let spread = scattered.troupe(Fish.species.key) else { return }
     for (i, (a, b)) in zip(fish.animals, spread.animals).enumerated() {
         expect(simd_length(a.pos - b.pos) > 1e-3, "fish \(i) begins where it does when the scene is not scattered")
     }
+    // the first crab is put down before the fish whenever the scene begins scattered: in the forest too, where it is
+    // never in the water and stays where it was put
+    expect(Crab.scatterTurn < Fish.scatterTurn, "the fish are scattered before the crab they keep in mind")
+    for kind in SceneKind.shown {
+        let s = scene(kind, scattered: true), still = scene(kind, scattered: false)
+        guard let a = s.troupe(Crab.species.key)?.animals.first, let b = still.troupe(Crab.species.key)?.animals.first else {
+            expect(false, "\(kind) has no crabs")
+            continue
+        }
+        expect(s.place.bounds.crab != nil && still.place.bounds.crab == nil, "\(kind): the first crab was not put down for the fish")
+        if kind == .forest {
+            expect(s.place.bounds.crab == a.pos && simd_length(a.pos - b.pos) > 1e-3, "the forest's first crab was not put down")
+        }
+    }
+
+    // a crab digging raises silt from the sand, and what it does is heard when the scene is asked to keep it
+    func stage(cues: Bool) -> (scene: ReefScene, silt: Int) {
+        let s = scene(.stage, scattered: false, steps: 0, cues: cues)
+        var most = 0
+        for _ in 0..<3600 {
+            s.advance(1 / 60)
+            most = max(most, s.siltCount)
+        }
+        s.render()
+        return (s, most)
+    }
+    let quiet = stage(cues: false), heard = stage(cues: true)
+    let kinds = Set(heard.scene.cues.map(\.kind))
+    expect(quiet.scene.cues.isEmpty, "the crab was heard though nobody asked")
+    expect(kinds.contains("dig") && kinds.contains("step") && kinds.contains("snap"), "the crab was heard doing only \(kinds.sorted())")
+    expect(heard.silt > 20, "the crab raised no more than \(heard.silt) specks of silt at once")
+    expect(quiet.silt == heard.silt && fnv1a(quiet.scene.cells) == fnv1a(heard.scene.cells), "listening to the crab changed what it did")
 }

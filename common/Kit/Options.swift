@@ -113,14 +113,6 @@ struct Field<Root> {
 
 /// What one scene has of its own; each scene keeps its own.
 struct SceneOptions: Equatable {
-    var crab: Bool
-    /// The crab's legs drawn with an outline and a filling, not as strokes.
-    var outline = false
-    var crabCount = 1
-    /// next to the size the scene gives them: -0.95...2
-    var crabSize: Float = 0
-    /// how far they are from one size, either way: 0...0.5
-    var crabSpread: Float = 0
     /// what stands or grows there that is left out
     var hidden: Set<Scenery> = []
     /// the species in common/Creatures, by key: only those not as `SpeciesOptions()` has them
@@ -145,18 +137,8 @@ struct SceneOptions: Equatable {
     /// What every scene has whatever has been added: the options of the animals that came with the project, and
     /// what stands or grows there.
     static var builtIn: [Field<SceneOptions>] {
-        var all = Creatures.veterans.map { fields(of: $0.species) }
-        all.insert(crabs, at: min(Creatures.crabAt, all.count))
-        return all.flatMap { $0 } + scenery
+        Creatures.veterans.flatMap { fields(of: $0.species) } + scenery
     }
-
-    private static let crabs: [Field<SceneOptions>] = [
-        .flag("crab", "The crab.", \.crab),
-        .whole("crabCount", "How many crabs.", 1...5, \.crabCount),
-        .number("crabSize", size, -0.95...2, \.crabSize),
-        .number("crabSpread", spread, 0...0.5, \.crabSpread),
-        .flag("outline", "The crab's legs outlined and filled (true) or drawn as strokes (false).", \.outline),
-    ]
 
     private static let scenery: [Field<SceneOptions>] = [
         Field(key: "hidden", doc: "What stands or grows there that is left out.",
@@ -198,12 +180,6 @@ struct SceneOptions: Equatable {
                 }
             }
         }
-        scene.showCrab = crab
-        for c in scene.crabs where c.outlinedLegs != outline { c.outlinedLegs = outline }
-        scene.crabCount = crabCount
-        // these rebuild what they size
-        if scene.crabScale != 1 + crabSize { scene.crabScale = 1 + crabSize }
-        if scene.crabSpread != crabSpread { scene.crabSpread = crabSpread }
     }
 }
 

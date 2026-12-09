@@ -10,7 +10,6 @@ final class Forest: Habitat {
     var bounds: SwimBounds
     private(set) var cam = Camera()
     var movers: [Mover] = []
-    var crabs: [Crab] = []
     let crabStart = V3.zero
     let fishStart: V3
     /// the floor is too far down to be seen, or walked on
