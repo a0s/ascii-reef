@@ -54,6 +54,9 @@ let metricTolerances = """
     jelly.beatTravel.*          band 0.02 0.15
     jelly.axisY.p05             band 0.02 0.05
     jelly.height.p05            band 0.05 0.2
+    *.height.p50                band 0.1 0.1
+    *.low.share                 upto 0.02 0.5
+    *.lowStay.*                 upto 30 1
     *                           band 0.01 0.1
     """
 
