@@ -346,8 +346,8 @@ func checkTelling() {
     }
 }
 
-/// What the veterans still get beyond the interface: their start when the scene is scattered, the sea fans that go
-/// along with the fish, and the silt and the sounds the crabs make.
+/// What the veterans still get beyond the interface: the sea fans that go along with the fish, and the silt and the
+/// sounds the crabs make.
 func checkVeterans() {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false) -> ReefScene {
@@ -384,26 +384,6 @@ func checkVeterans() {
             expect(s.buf.glyph[i] != 0, "a crab's cell at \(i) has no character")
         }
         expect(drawn > 100, "the crabs drew only \(drawn) cells")
-    }
-
-    let scattered = scene(.reef, scattered: true)
-    guard let spread = scattered.troupe(Fish.species.key) else { return }
-    for (i, (a, b)) in zip(fish.animals, spread.animals).enumerated() {
-        expect(simd_length(a.pos - b.pos) > 1e-3, "fish \(i) begins where it does when the scene is not scattered")
-    }
-    // the first crab is put down before the fish whenever the scene begins scattered: in the forest too, where it is
-    // never in the water and stays where it was put
-    expect(Crab.scatterTurn < Fish.scatterTurn, "the fish are scattered before the crab they keep in mind")
-    for kind in SceneKind.shown {
-        let s = scene(kind, scattered: true), still = scene(kind, scattered: false)
-        guard let a = s.troupe(Crab.species.key)?.animals.first, let b = still.troupe(Crab.species.key)?.animals.first else {
-            expect(false, "\(kind) has no crabs")
-            continue
-        }
-        expect(s.place.bounds.crab != nil && still.place.bounds.crab == nil, "\(kind): the first crab was not put down for the fish")
-        if kind == .forest {
-            expect(s.place.bounds.crab == a.pos && simd_length(a.pos - b.pos) > 1e-3, "the forest's first crab was not put down")
-        }
     }
 
     // a crab digging raises silt from the sand, and what it does is heard when the scene is asked to keep it

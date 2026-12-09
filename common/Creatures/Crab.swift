@@ -193,17 +193,15 @@ final class Crab: Veteran {
     private let commons: Commons
     private var dice: RNG
     private let id: Int
-    /// the first of them, whose dice the silt they raise draws from; nil for the first itself
-    private let first: Crab?
 
-    /// The first where the place puts it; the others anywhere it goes, clear of those made before.
+    /// The first where the place puts it, the others anywhere it goes, clear of those made before; every one of them so
+    /// when the scene begins scattered.
     init(_ birth: Birth, commons: Commons) {
         self.commons = commons
         let start = commons.place.crabStart, g = commons.place.ground
         W = birth.size
         dice = birth.dice
         id = birth.id
-        first = birth.kin.first as? Crab
         pos = V3(start.x, g.height(start.x, start.z) + Crab.stance * W, start.z)
         bodyY = pos.y
         target = pos
@@ -228,16 +226,12 @@ final class Crab: Veteran {
             eyes.append(Eye(side: side, look: ahead, want: ahead, holdLeft: side > 0 ? 1.2 : 2.1))
         }
         for i in legs.indices { legs[i].foot = home(legs[i], g) }
-        guard birth.index > 0 else { return }
+        guard birth.index > 0 || birth.scattered else { return }
         let before = birth.kin.compactMap { $0 as? Crab }
         for _ in 0..<12 {
             scatter(&dice, ground: g)
             if !before.contains(where: { simd_length($0.pos - pos) < 2.6 * Crab.baseW }) { break }
         }
-    }
-
-    static func dice(seed: UInt64, index: Int) -> RNG? {
-        RNG(index == 0 ? seed ^ 0xC4AB : seed ^ 0xC4AB ^ (UInt64(index) &* 0x9E37_79B9_7F4A_7C15))
     }
 
     static func usualSize(in place: Habitat) -> Float { baseW }
@@ -246,16 +240,6 @@ final class Crab: Veteran {
 
     /// Open water has no floor in sight.
     static func shownWhileSettling(in kind: SceneKind) -> Bool { kind != .water }
-
-    /// The first is put down first, and the fish keep it in mind as they are scattered.
-    static func scatter(_ troupe: Troupe, _ dice: inout RNG) {
-        guard let c = troupe.animals.first as? Crab else { return }
-        let place = c.commons.place
-        c.scatter(&dice, ground: place.ground)
-        place.bounds.crab = c.pos
-    }
-
-    static let scatterTurn = 0
 
     var size: Float {
         get { W }
@@ -277,16 +261,15 @@ final class Crab: Veteran {
             ground.blocks.append((bodies[k].mover.pos, 0.85 * (W + bodies[k].size) + 0.1))
         }
         update(dt: dt, t: world.time, rng: &dice, ground: ground, world: world)
-        let shared = first ?? self
         for s in stirs {
             commons.heard(s.kind.rawValue, s.at, s.force)
-            stir(s, &shared.dice)
+            stir(s)
         }
         stirs.removeAll(keepingCapacity: true)
     }
 
     /// The sand gives where it is dug into, and what was lying loose on it goes up into the water.
-    private func stir(_ s: Stir, _ dice: inout RNG) {
+    private func stir(_ s: Stir) {
         let seabed = commons.place.seabed
         guard s.kind != .snap, seabed.bare || seabed.spread(s.at.x, s.at.z) > 1.05 else { return }
         var force = s.force
@@ -297,7 +280,7 @@ final class Crab: Veteran {
         }
         let dig = s.kind == .dig
         if dig { seabed.press(s.at.x, s.at.z, radius: 0.055, depth: 0.014) }
-        commons.raise(s.at, force, dig, &dice)
+        commons.raise(s.at, force, dig)
     }
 
     /// Two shells cannot be in one place.

@@ -22,6 +22,9 @@ check: lint build/check
 lint:
 	@if grep -nF $(foreach w,$(FORBIDDEN),-e '$(w)') Creatures/*.swift; then \
 		echo "lint: the lines above name what an animal may not reach: $(FORBIDDEN)"; exit 1; fi
+	@if grep -nE '^[[:space:]]*([a-z]+[[:space:]]+)*(static|class)[[:space:]]+var[[:space:]]|^([a-z]+[[:space:]]+)*var[[:space:]]' \
+		$(filter-out Creatures/All.swift,$(wildcard Creatures/*.swift)); then \
+		echo "lint: the lines above keep what all animals of a kind share, or every animal: each has its own"; exit 1; fi
 
 build/check: $(CHECK) $(COMMON)
 	@mkdir -p build

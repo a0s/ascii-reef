@@ -51,8 +51,10 @@ final class ReefScene {
     /// and how many have gone up since the scene began
     private(set) var siltRaised = 0
     private var acc: Float = 0
-    /// dice for the silt the added species raise
+    /// dice for the silt anyone raises: the silt changes nothing anyone does
     private var stirRng: RNG
+    /// the place's own dice, the ones it was made with: nobody else draws from them
+    private var placeDice: RNG
     /// The species in common/Creatures, each with its animals, in the order of `Creatures.all`. Those that came
     /// with the project are made where they always were; the added ones after everything else, so that nothing
     /// else begins any differently for them.
@@ -116,20 +118,14 @@ final class ReefScene {
         }
         shadows = ShadowMap(place.light)
         stirRng = RNG(seed ^ 0x5717)
-        commons = Commons(place: place, dice: rng)
-        commons.raise = { [unowned self] at, force, dug, dice in self.raise(at: at, force: force, dig: dug, dice: &dice) }
+        placeDice = rng
+        commons = Commons(place: place)
+        commons.raise = { [unowned self] at, force, dug in self.raise(at: at, force: force, dig: dug, dice: &self.stirRng) }
         commons.heard = { [unowned self] what, at, force in
             guard self.keepsCues else { return }
             self.cues.append((self.time, what, force, clampf(self.cam.project(at).x / Float(self.cols) * 2 - 1, -1, 1)))
         }
         makeTroupes(Creatures.veterans, scattered: scattered)
-        if scattered {
-            var dice = RNG(seed ^ 0x5CA77E2)
-            let turns = troupes.compactMap { $0.veteran?.scatterTurn }
-            for turn in Set(turns).sorted() {
-                for t in troupes where t.veteran?.scatterTurn == turn { t.veteran?.scatter(t, &dice) }
-            }
-        }
         // let everything settle before the first frame
         for _ in 0..<90 { tick(1 / 60) }
         for t in troupes { t.veteran?.settled(t, in: kind) }
@@ -204,7 +200,7 @@ final class ReefScene {
         cast()
         for t in troupes { step(t, h) }
         if !guests.isEmpty { afterGuests() }
-        place.step(dt: h, t: time, rng: &commons.dice)
+        place.step(dt: h, t: time, rng: &placeDice)
         settleSilt(h)
     }
 

@@ -196,6 +196,9 @@ Creatures.with([Probe.self]) {
     checkKeepingApart()
     checkTelling()
     checkVeterans()
+    checkStarts()
+    checkFansChangeNobody()
+    let alone = checkNewcomersChangeNobody()
     let (astray, shade) = Creatures.with([Ball.self]) { (checkShadows(), checkFloorShade()) }
     let faults = Creatures.with([Rogue.self]) { checkRogue() }
     let pace = checkSmallJellyfish()
@@ -210,7 +213,9 @@ Creatures.with([Probe.self]) {
           + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
           + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface, "
           + "\(veterans == 1 ? "keeps its" : "keep their") keys and still \(veterans == 1 ? "gets" : "get") what the seam "
-          + "gives (the start when scattered, the sea fans, the silt and the sounds of the crabs); every animal draws with object "
+          + "gives (the sea fans, the silt and the sounds of the crabs); each animal draws from dice of its own: with the sea fans "
+          + "hidden every fish and jellyfish goes the same way, and a jellyfish or a probe come to fish and crabs change nothing "
+          + "they do before they come near them, for as long as \(String(format: "%.1f", alone)) s; every animal draws with object "
           + "ids the scene gives it, above those of every place; "
           + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
           + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "

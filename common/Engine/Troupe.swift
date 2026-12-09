@@ -55,14 +55,13 @@ final class Troupe {
         usual = veteran?.usualSize(in: place) ?? s.size * place.scale
         let most = min(max(s.most, 1), 9)
         let parts = min(max(s.parts, 1), Troupe.mostParts)
-        let stem = Troupe.hash(s.key)
         sizeAt = veteran?.spreadOrder("size") ?? Troupe.order("size")
         let born = usual
         let now = world()
         var made: [Creature] = []
         var ids: [Range<Int>] = []
         for i in 0..<most {
-            let dice = veteran?.dice(seed: seed, index: i) ?? RNG(seed ^ stem ^ (UInt64(i + 1) &* 0x9E37_79B9_7F4A_7C15))
+            let dice = Troupe.dice(seed: seed, key: s.key, index: i)
             ids.append((firstOid + i * parts)..<(firstOid + (i + 1) * parts))
             let birth = Birth(index: i, id: firstId + i, dice: dice, size: born, world: now, kin: made, scattered: scattered)
             made.append(veteran.map { $0.init(birth, commons: commons) } ?? type.init(birth))
@@ -153,6 +152,21 @@ final class Troupe {
         var dice = RNG(hash(key))
         for i in stride(from: all.count - 1, to: 0, by: -1) { all.swapAt(i, dice.int(i + 1)) }
         return [0] + all
+    }
+
+    /// The dice of one animal: its own whatever else is in the scene, from the scene's seed, its species and which one
+    /// of its kind it is.
+    static func dice(seed: UInt64, key: String, index: Int) -> RNG {
+        RNG(mix(seed ^ mix(hash(key) &+ UInt64(index))))
+    }
+
+    /// splitmix64's finish: inputs next to each other come out far apart, where `RNG` begins alike for n and n + 1
+    /// whenever n is odd
+    static func mix(_ x: UInt64) -> UInt64 {
+        var z = x &+ 0x9E37_79B9_7F4A_7C15
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 
     static func hash(_ s: String) -> UInt64 {

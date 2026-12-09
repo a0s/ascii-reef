@@ -199,8 +199,6 @@ final class Jellyfish: Veteran {
         return V3(at.x * wide, lerp(low, room.ceiling(z) + 0.3 * place.fishSize, at.y), z)
     }
 
-    static func dice(seed: UInt64, index: Int) -> RNG? { RNG(seed ^ (0x1E11F &+ UInt64(index) &* 7919)) }
-
     /// across the bell at rest: smaller in the tank
     static func usualSize(in place: Habitat) -> Float { place is Aquarium ? 0.36 : species.size }
 
