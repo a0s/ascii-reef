@@ -94,13 +94,18 @@ final class Seabed {
         (0.03 + 0.14 * max(1 - e * e, 0).squareRoot()) * smooth(1.12, 0.92, e)
     }
 
-    func height(_ x: Float, _ z: Float) -> Float {
+    /// The height as the floor was laid, before anything dug in it.
+    @inline(__always) func laid(_ x: Float, _ z: Float) -> Float {
         let fx = clampf((x - x0) / cell, 0, Float(nx - 1) - 0.001)
         let fz = clampf((z - z0) / cell, 0, Float(nz - 1) - 0.001)
         let i = Int(fx), j = Int(fz)
         let u = fx - Float(i), v = fz - Float(j)
         let k = j * nx + i
-        var h = lerp(lerp(grid[k], grid[k + 1], u), lerp(grid[k + nx], grid[k + nx + 1], u), v)
+        return lerp(lerp(grid[k], grid[k + 1], u), lerp(grid[k + nx], grid[k + nx + 1], u), v)
+    }
+
+    func height(_ x: Float, _ z: Float) -> Float {
+        var h = laid(x, z)
         if x > dug.x0 && x < dug.x1 && z > dug.z0 && z < dug.z1 {
             for d in dents {
                 let dx = x - d.x, dz = z - d.z

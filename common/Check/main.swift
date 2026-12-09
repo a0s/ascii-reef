@@ -183,6 +183,7 @@ checkTelling()
 checkVeterans()
 Creatures.all.append(Ball.self)
 let astray = checkShadows()
+let shade = checkFloorShade()
 Creatures.all.removeLast()
 Creatures.all.append(Rogue.self)
 let faults = checkRogue()
@@ -204,7 +205,10 @@ print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) op
       + "draws \(probes) cells or more in every scene, keeps to its room and out of the others; "
       + "whoever is low over the sand darkens it under them, \(String(format: "%.3f", astray)) from where the light puts the "
       + "shadow, and high in the water not at all; a crab's shadow is about as large as the crab seen from the light, and "
-      + "drawing everyone again for the light changes nothing anyone does; "
+      + "drawing everyone again for the light changes nothing anyone does; what stands in a place keeps its light "
+      + "from the floor, worked out once and the same however late: the sand round the anemone gets "
+      + "\(String(format: "%.2f", shade.pool)) of it, the sand before a stone \(String(format: "%.2f", shade.lee)) more than past "
+      + "it, away from the lamp; "
       + "nothing an animal hands the scene that is not a number, or is out of all measure, in any of \(faults) places it can, "
       + "stops it, dims the glow or reaches another animal; the smallest jellyfish swim at \(String(format: "%.2f", pace.small)) "
       + "at most, those of the usual size at \(String(format: "%.2f", pace.usual))")

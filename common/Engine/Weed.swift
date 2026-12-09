@@ -132,18 +132,20 @@ final class Weed {
         }
     }
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, lamp: Float) {
+    /// `rest`: every blade where it rests, as the light the floor keeps sees it.
+    func draw(_ buf: CellBuffer, _ cam: Camera, lamp: Float, rest: Bool = false) {
         let n = nodes
         var edge = [Vtx](repeating: Vtx(s: .zero, lum: 0, p: .zero), count: n * 3)
         var sc = [V3](repeating: .zero, count: n)
         var cl = [Float](repeating: 0, count: n)
         for (a, b) in blades.enumerated() {
             let id = UInt16(400 + a)
-            for k in 0..<n { sc[k] = cam.project(b.pos[k]) }
+            let pos = rest ? b.rest : b.pos
+            for k in 0..<n { sc[k] = cam.project(pos[k]) }
             for k in 0..<n {
                 let u = Float(k) / Float(n - 1)
                 let ka = max(k - 1, 0), kb = min(k + 1, n - 1)
-                let T = norm(b.pos[kb] - b.pos[ka])
+                let T = norm(pos[kb] - pos[ka])
                 let turn = b.face + b.twist * u
                 let flat = V3(cos(turn), 0, sin(turn))
                 let across = norm(simd_cross(T, flat), V3(1, 0, 0))
@@ -153,14 +155,14 @@ final class Weed {
                 // widest a third of the way up, a point at the tip
                 let w = b.width * (0.55 + 0.9 * u) * (1 - pow(u, 3)) + 0.004
                 // more light the nearer the lamp, and on the side that is turned to the eye
-                let facing = abs(simd_dot(nrm, norm(cam.pos - b.pos[k])))
-                let l = (0.5 + 0.5 * smooth(0, lamp, b.pos[k].y)) * (0.7 + 0.3 * facing) * (0.6 + 0.4 * cam.fog(sc[k].z))
+                let facing = abs(simd_dot(nrm, norm(cam.pos - pos[k])))
+                let l = (0.5 + 0.5 * smooth(0, lamp, pos[k].y)) * (0.7 + 0.3 * facing) * (0.6 + 0.4 * cam.fog(sc[k].z))
                 cl[k] = l
                 // the half of the code a blade's colour is in: its shade, and red or green
                 let code = u + 2 * Float(b.kind) + 8 * Float(Int(b.shade * 7.99))
                 // a rib down its middle catches the light, and one half is turned a little away from it
                 for (j, side) in [Float(-1), 0, 1].enumerated() {
-                    edge[k * 3 + j] = Vtx(s: cam.project(b.pos[k] + across * (w * side) + nrm * (0.3 * w * (1 - abs(side)))),
+                    edge[k * 3 + j] = Vtx(s: cam.project(pos[k] + across * (w * side) + nrm * (0.3 * w * (1 - abs(side)))),
                                           lum: l * (side == 0 ? 1 : (side < 0 ? 0.72 : 0.5)), p: V3(code, ax / al, ay / al))
                 }
             }

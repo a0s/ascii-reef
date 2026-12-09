@@ -47,6 +47,8 @@ final class CellBuffer {
     /// For a map of what a light reaches: keeps the depth alone, and of the farthest surface, the underside of what
     /// is between the light and the floor, as the negative of it so that the nearest still wins
     var undersides = false
+    /// For a map of what stands between a light and the floor: keeps the depth alone, of the nearest surface
+    var depthOnly = false
 
     init(cols: Int, rows: Int) {
         self.cols = cols
@@ -59,6 +61,21 @@ final class CellBuffer {
         par = [V3](repeating: .zero, count: count)
         glyph = [UInt8](repeating: 0, count: count)
         color = [V3](repeating: .zero, count: count)
+    }
+
+    /// A map of depths alone, for `depthOnly`: nothing else is kept, so it is never cleared or resolved.
+    init(depths cols: Int, rows: Int) {
+        self.cols = cols
+        self.rows = rows
+        count = cols * rows
+        depth = [Float](repeating: .greatestFiniteMagnitude, count: count)
+        mat = []
+        oid = []
+        lum = []
+        par = []
+        glyph = []
+        color = []
+        depthOnly = true
     }
 
     func clear() {
@@ -78,7 +95,7 @@ final class CellBuffer {
         let z = undersides ? -s.z : s.z
         if z >= depth[i] { return }
         depth[i] = z
-        if undersides { return }
+        if undersides || depthOnly { return }
         mat[i] = Mat.direct
         oid[i] = 0
         glyph[i] = g
@@ -108,14 +125,14 @@ final class CellBuffer {
         let span = max(abs(dx), abs(dy))
         if span > 4000 { return }
         let n = max(Int(span.rounded(.up)), 1)
-        let only = undersides
+        let only = undersides || depthOnly, flip = undersides
         for k in 0...n {
             let t = Float(k) / Float(n)
             let x = a.x + dx * t, y = a.y + dy * t
             guard x >= 0, y >= 0, x < Float(cols), y < Float(rows) else { continue }
             let i = Int(y) * cols + Int(x)
             let along = a.z + (b.z - a.z) * t
-            let z = only ? -along : along
+            let z = flip ? -along : along
             if z >= depth[i] { continue }
             depth[i] = z
             if only { continue }
@@ -141,7 +158,7 @@ final class CellBuffer {
         if c0 > c1 || r0 > r1 { return }
         let inv = 1 / area
         let e: Float = -1e-4
-        let only = undersides
+        let only = undersides || depthOnly, flip = undersides
         for r in r0...r1 {
             let py = Float(r) + 0.5
             for cc in c0...c1 {
@@ -151,7 +168,7 @@ final class CellBuffer {
                 let w2 = 1 - w0 - w1
                 if w0 < e || w1 < e || w2 < e { continue }
                 let at = w0 * a.s.z + w1 * b.s.z + w2 * c.s.z
-                let z = only ? -at : at
+                let z = flip ? -at : at
                 let i = r * cols + cc
                 if z >= depth[i] { continue }
                 depth[i] = z

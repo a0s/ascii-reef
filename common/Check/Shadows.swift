@@ -230,3 +230,86 @@ func checkShadows() -> Float {
     }
     return off
 }
+
+/// What stands in a place keeps the light from the floor: worked out the first time it is drawn and the same however
+/// often, or however late, that is; on the reef the sand under the anemone's arms darker than sand far from everything,
+/// in the tank the sand just past a stone on the side away from the lamp darker than just before it on the lamp's side;
+/// and nothing that steps sees any of it. Returns how much of the light the sand round the anemone gets, and how much
+/// more the lit side of a stone gets than its far side.
+func checkFloorShade() -> (pool: Float, lee: Float) {
+    guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
+    func make(_ kind: SceneKind, seed: UInt64 = 7) -> ReefScene {
+        let s = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: seed, kind: kind,
+                          density: layout.density, scattered: true)
+        s.showHUD = false
+        kind.defaults.apply(to: s)
+        return s
+    }
+
+    // the reef: a dark pool round the anemone, open sand far off as lit as it was
+    let reef = make(.reef)
+    guard let place = reef.place as? Reef else { fatalError("the reef is not a Reef") }
+    let ring = (0..<64).map { k -> Float in
+        let a = Float(k) / 64 * TAU
+        return place.shade.at(place.anemone.rx * 1.15 * cos(a), place.anemone.rz * 1.15 * sin(a))
+    }
+    let pool = ring.reduce(0, +) / Float(ring.count)
+    expect(pool < 0.6 && place.shade.at(3.8, 2.4) == 1 && place.shade.at(-3.8, -2.4) == 1,
+           "the sand round the anemone keeps \(pool) of the light, open sand \(place.shade.at(3.8, 2.4))")
+    expect(place.bake().lit == place.shade.lit, "the reef's shade worked out twice differs")
+    for kind in [SceneKind.stage, .water] {
+        guard let bare = make(kind).place as? Reef else { continue }
+        expect(bare.shade.lit.isEmpty, "\(kind): nothing stands there, yet its floor has a shade")
+    }
+
+    // the tank: past a stone on the side away from the lamp darker than before it, for the largest stone off to a side
+    let tank = make(.aquarium)
+    guard let box = tank.place as? Aquarium else { fatalError("the tank is not an Aquarium") }
+    let bed = tank.place.seabed, lamp = tank.place.light.at
+    var cells: [UInt8: [V3]] = [:]
+    for j in 0..<240 {
+        for i in 0..<400 {
+            let x = -2 + Float(i) * 0.01, z = -1.2 + Float(j) * 0.01
+            let k = bed.stone(x, z)
+            if k != 0 { cells[k, default: []].append(V3(x, 0, z)) }
+        }
+    }
+    var lee: Float = -1
+    for (k, pts) in cells.sorted(by: { $0.value.count > $1.value.count }) {
+        let c = pts.reduce(V3.zero, +) / Float(pts.count)
+        guard simd_length(V3(c.x - lamp.x, 0, c.z - lamp.z)) > 0.6 else { continue }
+        let away = norm(V3(c.x - lamp.x, 0, c.z - lamp.z), V3(1, 0, 0))
+        var t: Float = 0, u: Float = 0
+        while bed.stone(c.x + away.x * t, c.z + away.z * t) == k && t < 2 { t += 0.005 }
+        while bed.stone(c.x - away.x * u, c.z - away.z * u) == k && u < 2 { u += 0.005 }
+        let beyond = c + away * (t + 0.02), before = c - away * (u + 0.02)
+        guard bed.stone(beyond.x, beyond.z) == 0, bed.stone(before.x, before.z) == 0,
+              box.shade.covers(beyond.x, beyond.z), box.shade.covers(before.x, before.z) else { continue }
+        lee = box.shade.at(before.x, before.z) - box.shade.at(beyond.x, beyond.z)
+        break
+    }
+    expect(lee > 0.3, "past a stone, away from the lamp, the sand keeps only \(lee) less of the light than before it")
+    expect(box.bake().lit == box.shade.lit, "the tank's shade worked out twice differs")
+
+    // drawn every frame from the first, or first drawn late: the same shade, the same picture, the same arms
+    for kind in [SceneKind.reef, .aquarium] {
+        let early = make(kind, seed: 1234), late = make(kind, seed: 1234)
+        for _ in 0..<150 {
+            early.advance(1 / 30)
+            late.advance(1 / 30)
+            early.render()
+        }
+        late.render()
+        expect(early.cells == late.cells && early.glow == late.glow, "\(kind): a frame differs for the frames drawn before it")
+        if let a = early.place as? Reef, let b = late.place as? Reef {
+            expect(a.shade.lit == b.shade.lit, "reef: the shade differs for when it was worked out")
+            expect(zip(a.anemone.arms, b.anemone.arms).allSatisfy { $0.pos == $1.pos && $0.bend == $1.bend },
+                   "reef: the anemone's arms moved otherwise for being drawn for the light")
+        }
+        if let a = early.place as? Aquarium, let b = late.place as? Aquarium {
+            expect(a.shade.lit == b.shade.lit, "aquarium: the shade differs for when it was worked out")
+        }
+    }
+    if arguments.contains("--verbose") { print("floor shade: round the anemone \(pool), a stone's two sides \(lee) apart") }
+    return (pool, lee)
+}

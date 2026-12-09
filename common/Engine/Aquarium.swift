@@ -53,6 +53,10 @@ final class Aquarium: Habitat {
     private var lampAt = V3.zero
     private var marks: [(c: Int, r: Int, z: Float, g: UInt8, color: V3)] = []
     private var gust: Float = 0
+    /// what the stones, the grass and the clam keep of the lamp's light from the floor, worked out when it is first drawn
+    private(set) lazy var shade = bake()
+    /// how many times over the stones, the grass and the clam count in the shade they throw
+    static let deep: Float = 2
 
     init(grid: Grid, seed: UInt64, rng: inout RNG, hidden: Set<Scenery> = []) {
         self.grid = grid
@@ -354,12 +358,26 @@ final class Aquarium: Habitat {
         return 0.68 + 0.5 * exp(-dx * dx - dz * dz)
     }
 
-    /// It is darker on the sand right beside a stone.
-    private func nook(_ x: Float, _ z: Float) -> Float {
-        for (dx, dz) in [(Float(0.05), Float(0)), (-0.05, 0), (0, -0.07), (0, 0.04)] where seabed.stone(x + dx, z + dz) != 0 {
-            return 0.5
+    /// The light the stones, the grass and the clam keep from the floor, over as much of it as the glass shows.
+    func bake() -> FloorShade {
+        var lo = V3(repeating: .greatestFiniteMagnitude), hi = -lo
+        for b in weed.blades {
+            for p in b.rest {
+                lo = pointwiseMin(lo, p - V3(repeating: b.width))
+                hi = pointwiseMax(hi, p + V3(repeating: b.width))
+            }
         }
-        return 1
+        if let box = clam?.bounds {
+            lo = pointwiseMin(lo, box.lo)
+            hi = pointwiseMax(hi, box.hi)
+        }
+        // from the eye, the back glass is this much wider than the front one
+        let seen = wide * (eyeAway + zF - zB) / eyeAway + 0.4
+        return FloorShade(light, x: -seen...seen, z: zB...zF, cell: 0.02, deep: Aquarium.deep, things: lo.x <= hi.x ? (lo, hi) : nil,
+                          floor: seabed.laid, stone: seabed.stone) { map, eye in
+            self.weed.draw(map, eye, lamp: self.top, rest: true)
+            self.clam?.draw(map, eye, rest: true) { _ in 0 }
+        }
     }
 
     func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float, lit: ShadowMap) -> Bool {
@@ -373,7 +391,7 @@ final class Aquarium: Habitat {
 
         case Mat.sand:
             // coral sand: grains close together by the glass and thinning out to the back
-            let shone = (0.3 + 0.7 * lit.reaches(p)) * nook(x, p.z) * lamp(x, p.z)
+            let shone = (0.3 + 0.7 * lit.reaches(p) * shade.at(x, p.z)) * lamp(x, p.z)
             let light = caustic(x, p.z, t) * shone
             let grain = hash01(c, r)
             let near = smooth(zB, zF, p.z)
@@ -387,7 +405,7 @@ final class Aquarium: Habitat {
             // lit from above and from one side, so it is round
             var l = 0.05 + 0.8 * max(0, simd_dot(n, sideLight)) + 0.1 * n.y
             l += 0.5 * caustic(x, p.z, t) * n.y * n.y
-            l = min(l * (0.3 + 0.7 * lit.reaches(p)) * (0.6 + 0.4 * cam.fog(buf.depth[i])), 1)
+            l = min(l * (0.3 + 0.7 * lit.reaches(p) * shade.at(x, p.z)) * (0.6 + 0.4 * cam.fog(buf.depth[i])), 1)
             buf.lum[i] = l
             // a pink crust in patches where it faces the lamp
             var tint = stone.tint

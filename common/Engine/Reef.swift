@@ -29,6 +29,11 @@ final class Reef: Habitat {
     private let topY: Float
     /// the eye kept still, close to the sand or up in the water
     private let still: Bool
+    /// what the anemone and the sea fans keep of the light from the sand, worked out when it is first drawn
+    private(set) lazy var shade = bake()
+    /// how much of its light the sand keeps in full shadow, and how many times over the anemone and the fans count
+    static let shadowed: Float = 0.2
+    static let deep: Float = 2
 
     /// `bare`: no anemone and no sea fans, the eye close to the sand; `open`: or up in the water over it.
     init(grid: Grid, seed: UInt64, rng: inout RNG, bare: Bool, open: Bool = false, hidden: Set<Scenery> = []) {
@@ -166,7 +171,7 @@ final class Reef: Habitat {
         drawSeabed(buf)
         anemone.draw(buf, cam)
         cast(cam)
-        drawCorals(buf, time)
+        drawCorals(buf, time, cam)
         drawSnow(buf, time)
         silt(cam)
         drawBubbles(buf)
@@ -183,19 +188,44 @@ final class Reef: Habitat {
         return q + drag * (0.5 * up)
     }
 
-    private func drawCorals(_ buf: CellBuffer, _ time: Float) {
+    /// `rest`: every fan where it rests, as the light the sand keeps sees it.
+    private func drawCorals(_ buf: CellBuffer, _ time: Float, _ eye: Camera, rest: Bool = false) {
         for c in corals {
             for s in c.segs {
-                let a = cam.project(swayed(s.a, c, time))
-                let b = cam.project(swayed(s.b, c, time))
-                let lit = (0.35 + 0.9 * (s.b.y - c.foot)) * cam.fog(b.z)
+                let a = eye.project(rest ? s.a : swayed(s.a, c, time))
+                let b = eye.project(rest ? s.b : swayed(s.b, c, time))
+                let lit = (0.35 + 0.9 * (s.b.y - c.foot)) * eye.fog(b.z)
                 buf.stroke(a, b, c.tint * min(lit, 0.85))
             }
             for (i, t) in c.tips.enumerated() {
-                let p = cam.project(swayed(t, c, time) + V3(0, 0.02, 0))
-                let lit = min((0.5 + 0.9 * (t.y - c.foot)) * cam.fog(p.z), 1)
+                let p = eye.project((rest ? t : swayed(t, c, time)) + V3(0, 0.02, 0))
+                let lit = min((0.5 + 0.9 * (t.y - c.foot)) * eye.fog(p.z), 1)
                 buf.plot(V3(p.x, p.y, p.z - 0.01), i % 3 == 0 ? ch("o") : ch("*"), c.tint * lit)
             }
+        }
+    }
+
+    /// The light the anemone and the sea fans keep from the sand, over as much of it as their shadows can reach.
+    func bake() -> FloorShade {
+        var lo = V3(repeating: .greatestFiniteMagnitude), hi = -lo
+        for a in anemone.arms {
+            for p in a.rest {
+                lo = pointwiseMin(lo, p - V3(repeating: a.rad))
+                hi = pointwiseMax(hi, p + V3(repeating: a.rad))
+            }
+        }
+        for c in corals {
+            for s in c.segs {
+                lo = pointwiseMin(lo, pointwiseMin(s.a, s.b))
+                hi = pointwiseMax(hi, pointwiseMax(s.a, s.b))
+            }
+        }
+        guard lo.x <= hi.x else { return FloorShade() }
+        let area = FloorShade.reach(of: (lo, hi), light, floor: lo.y - 0.1, margin: 0.3)
+        return FloorShade(light, x: area.x, z: area.z, cell: 0.04, deep: Reef.deep, things: (lo, hi), floor: seabed.laid,
+                          stone: { _, _ in 0 }) { map, eye in
+            self.anemone.draw(map, eye, rest: true)
+            self.drawCorals(map, 0, eye, rest: true)
         }
     }
 
@@ -253,12 +283,10 @@ final class Reef: Habitat {
         if lip { b = max(b, 0.7) * 1.25 }
         b *= 1 + 0.35 * sin(p.z * 11 + 4 * vnoise(p.x * 0.7, p.z * 0.7)) * smooth(6.5, 3.5, zd)
         b *= fade
-        // it is dark under the anemone
-        if !seabed.bare {
-            let ex = p.x / (anemone.rx * 1.25), ez = p.z / 1.0
-            b *= 0.15 + 0.85 * smooth(0.45, 1.25, (ex * ex + ez * ez).squareRoot())
-        }
-        if lit.near(p) { b *= 0.2 + 0.8 * lit.reaches(onFloor(c, r, from: zd)) }
+        // what stands here and whoever is low over the sand keep the light from it
+        var l = shade.at(p.x, p.z)
+        if lit.near(p) { l *= lit.reaches(onFloor(c, r, from: zd)) }
+        if l < 1 { b *= Reef.shadowed + (1 - Reef.shadowed) * l }
         if b <= 0.1 { return (0, .zero) }
         return (b > 0.52 ? ch(":") : ch("."), V3(0.56, 0.58, 0.68) * (0.3 + 0.55 * min(b, 1.3)))
     }
