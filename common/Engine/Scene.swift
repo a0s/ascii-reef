@@ -76,7 +76,7 @@ final class ReefScene {
     /// the day outside, as whoever shows the scene says
     var clock = Clock()
     /// where the added species may be
-    private(set) lazy var room = Room(place)
+    private(set) lazy var room = place.room
     private var glowA: [V3]
     private var glowB: [V3]
     private var lit: [V3]

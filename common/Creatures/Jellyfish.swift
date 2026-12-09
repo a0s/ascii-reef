@@ -379,7 +379,7 @@ final class Jellyfish: Veteran {
 
     /// As low as it keeps: what hangs from it clear of the sand, and where there is an anemone, over its
     /// arms or, further back, over where the eye sees them.
-    private func low(_ b: SwimBounds, _ x: Float, _ z: Float) -> Float {
+    func low(_ b: SwimBounds, _ x: Float, _ z: Float) -> Float {
         let hang = 0.3 * size + 0.35 * max(tentacleLength, armLength)
         var floor = b.seabed.height(x, z)
         if !b.seabed.bare {
@@ -392,18 +392,18 @@ final class Jellyfish: Veteran {
         return min(floor + hang, high(b, z) - 0.2)
     }
 
-    private func high(_ b: SwimBounds, _ z: Float) -> Float {
+    func high(_ b: SwimBounds, _ z: Float) -> Float {
         if b.wall != nil { return b.top - 0.45 * size }
         let k = max(b.eye.z - z, 1) / b.eye.z
         return b.eye.y + (b.top - b.eye.y) * k - 0.4 * size
     }
 
-    private func side(_ b: SwimBounds, _ z: Float) -> Float {
+    func side(_ b: SwimBounds, _ z: Float) -> Float {
         if let w = b.wall { return max(w - 0.6 * size, 0.1) }
         return max(b.halfW * max(b.eye.z - z, 1) / b.eye.z - 0.6 * size, 0.3)
     }
 
-    private func depth(_ b: SwimBounds) -> ClosedRange<Float> {
+    func depth(_ b: SwimBounds) -> ClosedRange<Float> {
         b.wall != nil ? b.zLo...b.zHi : (b.zLo - 1.6)...(b.zHi + 0.3)
     }
 

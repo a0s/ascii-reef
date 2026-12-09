@@ -193,6 +193,8 @@ Creatures.with([Probe.self]) {
     checkPen()
     checkIds()
     checkTroupes()
+    let bridged = checkRoomBridge()
+    checkContain()
     let probes = checkProbes()
     checkKeepingApart()
     checkTelling()
@@ -221,6 +223,8 @@ Creatures.with([Probe.self]) {
           + "they do before they come near them, for as long as \(String(format: "%.1f", alone)) s; every animal draws with object "
           + "ids the scene gives it, above those of every place, and its size in each scene, the order it is spread in and whether "
           + "it is in the water while the scene settles come from what its species says of itself; "
+          + "each place's room says in \(bridged) numbers what its bounds tell the three animals today, and holds a body out of the "
+          + "sand, the clam and the glass; "
           + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
           + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
           + "draws \(probes) cells or more in every scene, keeps to its room and out of the others; "
