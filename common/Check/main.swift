@@ -2,6 +2,64 @@
 // file agree with one another, and that every scene draws.
 import Foundation
 
+func fnv1a(_ bytes: [UInt8]) -> String {
+    var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+    for b in bytes { hash = (hash ^ UInt64(b)) &* 0x100_0000_01b3 }
+    let hex = String(hash, radix: 16)
+    return String(repeating: "0", count: 16 - hex.count) + hex
+}
+
+// `frames`: every scene, option set and character size drawn at three moments, one line each
+func printFrames() {
+    for kind in SceneKind.allCases {
+        for seed: UInt64 in [7, 1234] {
+            for scattered in [false, true] {
+                let hiddenHere = Set(Scenery.allCases.filter { $0.scene == kind })
+                let fromDefaults = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions(fish: true, crab: true, jelly: true)
+                var full = fromDefaults
+                full.fish = true; full.crab = true; full.jelly = true
+                full.fishCount = 5; full.crabCount = 5; full.jellyCount = 5
+                full.fishSize = 0.3; full.crabSize = -0.2; full.jellySize = 0.4
+                full.fishSpread = 0.5; full.crabSpread = 0.5; full.jellySpread = 0.5
+                full.lowest = 0.3; full.lowestSpread = 0.4; full.outline = true
+                full.tentacles = 1.5; full.tentaclesSpread = 0.5
+                full.arms = 0.8; full.armsSpread = 0.5
+                full.weight = 0.5; full.weightSpread = 0.5
+                var bare = fromDefaults
+                bare.hidden = hiddenHere
+                let sets: [(name: String, options: SceneOptions, hidden: Set<Scenery>)] = [
+                    ("defaults", fromDefaults, []),
+                    ("full", full, []),
+                    ("bare", bare, hiddenHere),
+                ]
+                for pick in sets {
+                    let sizes: [Double] = seed == 7 && !scattered && pick.name == "full" ? [1.0, 0.5] : [1.0]
+                    for charSize in sizes {
+                        guard let layout = Layout(width: 1280, height: 800, charSize: charSize) else { fatalError("no layout") }
+                        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: seed,
+                                              kind: kind, density: layout.density, scattered: scattered, hidden: pick.hidden)
+                        scene.showHUD = false
+                        pick.options.apply(to: scene)
+                        for step in 1...900 {
+                            scene.advance(1 / 30)
+                            guard [60, 300, 900].contains(step) else { continue }
+                            scene.render()
+                            print("\(kind.rawValue) seed=\(seed) scattered=\(scattered ? 1 : 0) opts=\(pick.name) char=\(charSize) "
+                                  + "step=\(step) chars=\(scene.charCount) cells=\(fnv1a(scene.cells)) "
+                                  + "glow=\(fnv1a(scene.glow)) backdrop=\(fnv1a(scene.backdrop))")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+if CommandLine.arguments.dropFirst().first == "frames" {
+    printFrames()
+    exit(0)
+}
+
 var failures = 0
 func expect(_ ok: Bool, _ what: @autoclosure () -> String) {
     if !ok { failures += 1; print("FAIL: \(what())") }
