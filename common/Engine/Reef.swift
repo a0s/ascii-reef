@@ -10,9 +10,8 @@ final class Reef: Habitat {
     private(set) var ground: CrabGround
     var bounds: SwimBounds
     private(set) var cam = Camera()
-    var school: [Fish] = []
-    var crabs: [Crab] = []
-    var drifters: [Jellyfish] = []
+    var movers: [Mover] = []
+    var dragging: [(pos: V3, vel: V3)] = []
     let crabStart: V3
     let fishStart: V3
 
@@ -30,6 +29,13 @@ final class Reef: Habitat {
     private let topY: Float
     /// the eye kept still, close to the sand or up in the water
     private let still: Bool
+    /// what the anemone and the sea fans keep of the light from the sand, worked out when it is first drawn
+    private(set) lazy var shade = bake()
+    /// how much of its light the sand keeps in full shadow, and how many times over the anemone and the fans count
+    static let shadowed: Float = 0.2
+    static let deep: Float = 2
+    /// the object id of the first sea fan; the others follow
+    static let fanOid = 90
 
     /// `bare`: no anemone and no sea fans, the eye close to the sand; `open`: or up in the water over it.
     init(grid: Grid, seed: UInt64, rng: inout RNG, bare: Bool, open: Bool = false, hidden: Set<Scenery> = []) {
@@ -111,10 +117,6 @@ final class Reef: Habitat {
     }
 
     func step(dt h: Float, t time: Float, rng: inout RNG) {
-        var movers: [Mover] = []
-        movers += school as [Mover]
-        movers += crabs as [Mover]
-        movers += drifters as [Mover]
         anemone.step(dt: h, t: time, movers: movers)
         seabed.relax(h)
 
@@ -171,7 +173,7 @@ final class Reef: Habitat {
         drawSeabed(buf)
         anemone.draw(buf, cam)
         cast(cam)
-        drawCorals(buf, time)
+        drawCorals(buf, time, cam)
         drawSnow(buf, time)
         silt(cam)
         drawBubbles(buf)
@@ -184,23 +186,60 @@ final class Reef: Habitat {
         let up = p.y - c.foot
         let q = p + V3(0.05 * up * sin(time * 0.6 + c.ph + up * 2), 0, 0)
         var drag = V3.zero
-        for fish in school { drag += fish.vel * exp(-simd_length_squared(p - fish.pos) / 0.2) }
+        for m in dragging { drag += m.vel * exp(-simd_length_squared(p - m.pos) / 0.2) }
         return q + drag * (0.5 * up)
     }
 
-    private func drawCorals(_ buf: CellBuffer, _ time: Float) {
-        for c in corals {
+    /// `rest`: every fan where it rests, as the light the sand keeps sees it. A branch is a thread that carries which
+    /// way it runs on screen; a knob at a tip is a dot that carries which knob it is, 1 or 2.
+    private func drawCorals(_ buf: CellBuffer, _ time: Float, _ eye: Camera, rest: Bool = false) {
+        for (k, c) in corals.enumerated() {
+            let oid = UInt16(Reef.fanOid + k)
             for s in c.segs {
-                let a = cam.project(swayed(s.a, c, time))
-                let b = cam.project(swayed(s.b, c, time))
-                let lit = (0.35 + 0.9 * (s.b.y - c.foot)) * cam.fog(b.z)
-                buf.stroke(a, b, c.tint * min(lit, 0.85))
+                let a = eye.project(rest ? s.a : swayed(s.a, c, time))
+                let b = eye.project(rest ? s.b : swayed(s.b, c, time))
+                let lit = min((0.35 + 0.9 * (s.b.y - c.foot)) * eye.fog(b.z), 0.85)
+                buf.thread(a, b, mat: Mat.fan, oid: oid, lumA: lit, lumB: lit, par: V3(b.x - a.x, b.y - a.y, 0))
             }
             for (i, t) in c.tips.enumerated() {
-                let p = cam.project(swayed(t, c, time) + V3(0, 0.02, 0))
-                let lit = min((0.5 + 0.9 * (t.y - c.foot)) * cam.fog(p.z), 1)
-                buf.plot(V3(p.x, p.y, p.z - 0.01), i % 3 == 0 ? ch("o") : ch("*"), c.tint * lit)
+                let p = eye.project((rest ? t : swayed(t, c, time)) + V3(0, 0.02, 0))
+                let lit = min((0.5 + 0.9 * (t.y - c.foot)) * eye.fog(p.z), 1)
+                buf.dot(p, mat: Mat.fan, oid: oid, lum: lit, par: V3(0, 0, i % 3 == 0 ? 1 : 2))
             }
+        }
+    }
+
+    /// A cell of a sea fan: the stroke along its branch, or the knob at a tip, in the fan's own colour.
+    @inline(__always) private func fan(_ buf: CellBuffer, _ i: Int) -> Bool {
+        let k = Int(buf.oid[i]) - Reef.fanOid
+        guard k >= 0 && k < corals.count else { return false }
+        let p = buf.par[i]
+        buf.glyph[i] = p.z == 0 ? strokeGlyph(p.x, p.y) : p.z == 1 ? ch("o") : ch("*")
+        buf.color[i] = corals[k].tint * buf.lum[i]
+        return true
+    }
+
+    /// The light the anemone and the sea fans keep from the sand, over as much of it as their shadows can reach.
+    func bake() -> FloorShade {
+        var lo = V3(repeating: .greatestFiniteMagnitude), hi = -lo
+        for a in anemone.arms {
+            for p in a.rest {
+                lo = pointwiseMin(lo, p - V3(repeating: a.rad))
+                hi = pointwiseMax(hi, p + V3(repeating: a.rad))
+            }
+        }
+        for c in corals {
+            for s in c.segs {
+                lo = pointwiseMin(lo, pointwiseMin(s.a, s.b))
+                hi = pointwiseMax(hi, pointwiseMax(s.a, s.b))
+            }
+        }
+        guard lo.x <= hi.x else { return FloorShade() }
+        let area = FloorShade.reach(of: (lo, hi), light, floor: lo.y - 0.1, margin: 0.3)
+        return FloorShade(light, x: area.x, z: area.z, cell: 0.04, deep: Reef.deep, things: (lo, hi), floor: seabed.laid,
+                          stone: { _, _ in 0 }) { map, eye in
+            self.anemone.draw(map, eye, rest: true)
+            self.drawCorals(map, 0, eye, rest: true)
         }
     }
 
@@ -232,7 +271,7 @@ final class Reef: Habitat {
     }
 
     /// Sand at a cell of the seabed: light drifting over it, slopes lit from the left, ripple marks up close.
-    private func sand(_ buf: CellBuffer, _ c: Int, _ r: Int, _ i: Int, _ time: Float) -> (UInt8, V3) {
+    private func sand(_ buf: CellBuffer, _ c: Int, _ r: Int, _ i: Int, _ time: Float, _ lit: ShadowMap) -> (UInt8, V3) {
         let cols = grid.cols
         let p = buf.par[i], zd = buf.depth[i]
         let e = seabed.spread(p.x, p.z)
@@ -258,17 +297,28 @@ final class Reef: Habitat {
         if lip { b = max(b, 0.7) * 1.25 }
         b *= 1 + 0.35 * sin(p.z * 11 + 4 * vnoise(p.x * 0.7, p.z * 0.7)) * smooth(6.5, 3.5, zd)
         b *= fade
-        // it is dark under the anemone
-        if !seabed.bare {
-            let ex = p.x / (anemone.rx * 1.25), ez = p.z / 1.0
-            b *= 0.15 + 0.85 * smooth(0.45, 1.25, (ex * ex + ez * ez).squareRoot())
-        }
-        for crab in crabs {
-            let dx = p.x - crab.pos.x, dz = (p.z - crab.pos.z) * 1.3
-            b *= 0.2 + 0.8 * smooth(0.12, 0.42, (dx * dx + dz * dz).squareRoot())
-        }
+        // what stands here and whoever is low over the sand keep the light from it
+        var l = shade.at(p.x, p.z)
+        if lit.near(p) { l *= lit.reaches(onFloor(c, r, from: zd)) }
+        if l < 1 { b *= Reef.shadowed + (1 - Reef.shadowed) * l }
         if b <= 0.1 { return (0, .zero) }
         return (b > 0.52 ? ch(":") : ch("."), V3(0.56, 0.58, 0.68) * (0.3 + 0.55 * min(b, 1.3)))
+    }
+
+    /// Where the eye's ray through the middle of a cell meets the floor, looked for from the depth the floor was drawn
+    /// at: that depth goes in steps, and a shadow's edge would jump with them as the eye drifts.
+    private func onFloor(_ c: Int, _ r: Int, from depth: Float) -> V3 {
+        let dx = (Float(c) + 0.5 - cam.cx) / (cam.focal * cam.aspect), dy = (cam.cy - Float(r) - 0.5) / cam.focal
+        @inline(__always) func above(_ d: Float) -> Float {
+            cam.pos.y + dy * d - seabed.height(cam.pos.x + dx * d, cam.pos.z - d)
+        }
+        var d = depth
+        for _ in 0..<2 {
+            let g = above(d), slope = (above(d + 0.01) - g) / 0.01
+            guard abs(slope) > 1e-4 else { break }
+            d -= clampf(g / slope, -0.1, 0.1)
+        }
+        return V3(cam.pos.x + dx * d, seabed.height(cam.pos.x + dx * d, cam.pos.z - d), cam.pos.z - d)
     }
 
     private func drawSnow(_ buf: CellBuffer, _ time: Float) {
@@ -314,7 +364,7 @@ final class Reef: Habitat {
         return (0, .zero)
     }
 
-    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t time: Float) -> Bool {
+    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t time: Float, lit: ShadowMap) -> Bool {
         let i = r * grid.cols + c
         switch buf.mat[i] {
         case Mat.empty:
@@ -322,7 +372,7 @@ final class Reef: Habitat {
             return false
 
         case Mat.sand:
-            var (g, col) = sand(buf, c, r, i, time)
+            var (g, col) = sand(buf, c, r, i, time, lit)
             if g == 0 { (g, col) = background(c, r, time) }
             buf.glyph[i] = g
             buf.color[i] = col
@@ -353,6 +403,9 @@ final class Reef: Habitat {
             buf.glyph[i] = Anemone.ramp[k]
             buf.color[i] = lerp(Anemone.dimTint, Anemone.tipTint, smooth(0.1, 0.65, l)) * (0.3 + 0.72 * l)
             return true
+
+        case Mat.fan:
+            return fan(buf, i)
 
         default:
             return false

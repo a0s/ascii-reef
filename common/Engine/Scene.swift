@@ -16,43 +16,6 @@ final class ReefScene {
     var cam: Camera { place.cam }
     private(set) var time: Float = 0
     var showHUD = true
-    /// How far down the fish swims, 0...1: 0 is all the way to the sand,
-    /// 1 keeps it at the top.
-    var lowest: Float {
-        get { place.bounds.lowest }
-        set { place.bounds.lowest = clampf(newValue, 0, 1) }
-    }
-
-    var showFish = true
-    var showCrab = true
-    private var crabShown: Bool { showCrab && place.walkable }
-    /// how many crabs there are, 1...5
-    var crabCount = 1 { didSet { crabCount = min(max(crabCount, 1), crabs.count) } }
-    /// off while the scene settles at its start, so the fish and the crab begin as they do without jellyfish
-    var showJelly = false { didSet { if showJelly && !oldValue { settleJellies() } } }
-    /// next to the size this place gives them, 1 as it is
-    var fishScale: Float = 1 { didSet { sizeFish() } }
-    /// how many of the school swim, 1...5
-    var fishCount = 1 { didSet { fishCount = min(max(fishCount, 1), school.count) } }
-    /// how far the fish of a school are from one size, 0...1 either way
-    var fishSpread: Float = 0 { didSet { sizeFish() } }
-    /// and how far from one lowest level
-    var lowestSpread: Float = 0
-    var jellyScale: Float = 1 { didSet { sizeJellies() } }
-    var jellyCount = 1 { didSet { jellyCount = min(max(jellyCount, 1), bloom.count) } }
-    var jellySpread: Float = 0 { didSet { sizeJellies() } }
-    /// how long their tentacles are next to the usual
-    var tentacles: Float = 1 { didSet { dressJellies() } }
-    /// and how large the arms round their mouths
-    var mouthArms: Float = 1 { didSet { dressJellies() } }
-    /// how much heavier than the water they are next to the usual
-    var jellyWeight: Float = 1 { didSet { dressJellies() } }
-    /// how far the jellyfish are from one another in each of these, 0...1 either way
-    var tentaclesSpread: Float = 0 { didSet { dressJellies() } }
-    var mouthArmsSpread: Float = 0 { didSet { dressJellies() } }
-    var jellyWeightSpread: Float = 0 { didSet { dressJellies() } }
-    var crabScale: Float = 1 { didSet { sizeCrabs() } }
-    var crabSpread: Float = 0 { didSet { sizeCrabs() } }
     /// frames a second as whoever shows the scene counts them, for the status line; 0 leaves it out
     var fps: Float = 0
     /// The status line when it is not in the cells: on a grid that is not of the default size the
@@ -66,16 +29,8 @@ final class ReefScene {
     /// Set to keep a list of what could be heard, for putting sound to a recording: when, what,
     /// how hard and where across the screen (-1...1).
     var keepsCues = false
-    private(set) var cues: [(time: Float, kind: Crab.Stir.Kind, force: Float, pan: Float)] = []
+    private(set) var cues: [(time: Float, kind: String, force: Float, pan: Float)] = []
 
-    let school: [Fish]
-    var fish: Fish { school[0] }
-    private var swimmers: ArraySlice<Fish> { showFish ? school.prefix(fishCount) : [] }
-    let crabs: [Crab]
-    var crab: Crab { crabs[0] }
-    private var walkers: ArraySlice<Crab> { crabShown ? crabs.prefix(crabCount) : [] }
-    let bloom: [Jellyfish]
-    private var drifters: ArraySlice<Jellyfish> { showJelly ? bloom.prefix(jellyCount) : [] }
     private var seabed: Seabed { place.seabed }
     private(set) var charCount = 0
 
@@ -90,12 +45,36 @@ final class ReefScene {
     /// Sand off the bottom: fine silt that hangs in the water, and grains that drop straight back.
     private struct Silt { var p: V3; var v: V3; var age: Float; var life: Float; var grain: Bool }
 
-    private var rng: RNG
     private var silt: [Silt] = []
+    /// how many specks of it there are now
+    var siltCount: Int { silt.count }
     private var acc: Float = 0
-    private var crabRng: RNG
-    /// dice for each crab after the first
-    private var moreCrabRng: [RNG]
+    /// dice for the silt the added species raise
+    private var stirRng: RNG
+    /// The species in common/Creatures, each with its animals, in the order of `Creatures.all`. Those that came
+    /// with the project are made where they always were; the added ones after everything else, so that nothing
+    /// else begins any differently for them.
+    private(set) var troupes: [Troupe] = []
+    /// what the scene shares with those that came with the project
+    private let commons: Commons
+    /// who of them is in the water now, and what is not theirs to say about themselves
+    private var guests: [Creature] = []
+    private var guestTags: [(key: String, id: Int, heft: Float, onFloor: Bool, veteran: Bool, k: Int)] = []
+    /// who draws with each object id: an index into `owners`, -1 for nobody
+    private var ownerAt: [Int32] = []
+    private var owners: [Creature] = []
+    /// the object ids of each of `owners`
+    private var idsOf: [Pen.Ids] = []
+    /// each of `owners` as the scene keeps an eye on it, and where in `owners` each troupe's animals begin
+    private var kept: [Kept] = []
+    private var ownerFrom: [Int] = []
+    private var nextOid = Int(Troupe.firstOid)
+    private var nextId = Troupe.firstId
+    private let stirred = Stirred()
+    /// the day outside, as whoever shows the scene says
+    var clock = Clock()
+    /// where the added species may be
+    private(set) lazy var room = Room(place)
     private var glowA: [V3]
     private var glowB: [V3]
     private var lit: [V3]
@@ -103,8 +82,10 @@ final class ReefScene {
     private let blurAcross: (Int, Int)
     private let blurDown: Int
     private let density: Float
+    /// what the light of the place reaches in this frame
+    let shadows: ShadowMap
 
-    /// `scattered`: the fish and the crab begin anywhere they might be, not at the one place the scene gives each.
+    /// `scattered`: the animals begin anywhere they might be, not at the one place the scene gives each.
     init(cols: Int, rows: Int, cellAspect: Float, seed: UInt64, kind: SceneKind = .reef, density: Float = 1,
          scattered: Bool = false, hidden: Set<Scenery> = []) {
         self.seed = seed
@@ -116,7 +97,7 @@ final class ReefScene {
         self.density = density
         self.kind = kind
         buf = CellBuffer(cols: self.cols, rows: self.rows)
-        rng = RNG(seed)
+        var rng = RNG(seed)
         cells = [UInt8](repeating: 0, count: self.cols * self.rows * 4)
         glow = cells
         backdrop = cells
@@ -131,63 +112,64 @@ final class ReefScene {
         case .reef, .stage, .water:
             place = Reef(grid: grid, seed: seed, rng: &rng, bare: kind != .reef, open: kind == .water, hidden: hidden)
         }
-        // its own dice, so the fish swims the way it did before there was a crab
-        crabRng = RNG(seed ^ 0xC4AB)
-        if kind == .stage || kind == .water { showFish = false }
-        if kind == .water { showCrab = false }
-        let place = place
-        // the first where the scene puts its crab; the others anywhere it goes, clear of each other
-        var walkers = [Crab(at: place.crabStart, ground: place.ground)]
-        var dice = [RNG]()
-        for k in 1..<5 {
-            var own = RNG(seed ^ 0xC4AB ^ (UInt64(k) &* 0x9E37_79B9_7F4A_7C15))
-            let c = Crab(at: place.crabStart, ground: place.ground, index: k)
-            for _ in 0..<12 {
-                c.scatter(&own, ground: place.ground)
-                if !walkers.contains(where: { simd_length($0.pos - c.pos) < 2.6 * Crab.baseW }) { break }
-            }
-            walkers.append(c)
-            dice.append(own)
+        shadows = ShadowMap(place.light)
+        stirRng = RNG(seed ^ 0x5717)
+        commons = Commons(place: place, dice: rng)
+        commons.raise = { [unowned self] at, force, dug, dice in self.raise(at: at, force: force, dig: dug, dice: &dice) }
+        commons.heard = { [unowned self] what, at, force in
+            guard self.keepsCues else { return }
+            self.cues.append((self.time, what, force, clampf(self.cam.project(at).x / Float(self.cols) * 2 - 1, -1, 1)))
         }
-        crabs = walkers
-        moreCrabRng = dice
-        school = (0..<5).map { i in
-            let f = Fish(size: place.fishSize, oid: i == 0 ? 1 : 300 + UInt16(i))
-            let k = place.fishSize / 1.2
-            f.pos = i == 0 ? place.fishStart
-                : place.bounds.fit(place.fishStart + V3(Float(i % 2 == 0 ? 1 : -1) * 0.7 * k * Float((i + 1) / 2), 0.25 * k * Float(i), -0.3 * k * Float(i)))
-            return f
-        }
-        // each begins in a part of the water of its own, further back than the fish
-        let spots: [V3] = [V3(-0.55, 0.8, -0.5), V3(0.6, 0.55, -1.5), V3(0.1, 0.9, -1.0), V3(-0.8, 0.5, -1.9), V3(0.85, 0.85, 0.2)]
-        let room = place.bounds
-        bloom = spots.enumerated().map { i, at in
-            let z = room.wall != nil ? lerp(room.zLo, room.zHi, 0.5 + 0.25 * at.z) : at.z
-            let wide = room.wall ?? room.halfW * max(room.eye.z - z, 1) / room.eye.z
-            let low = room.bed(at.x * wide, z)
-            return Jellyfish(index: i, size: place.jellySize, at: V3(at.x * wide, lerp(low, room.ceiling(z) + 0.3 * place.fishSize, at.y), z),
-                             seed: seed)
-        }
+        makeTroupes(Creatures.veterans, scattered: scattered)
         if scattered {
             var dice = RNG(seed ^ 0x5CA77E2)
-            crabs[0].scatter(&dice, ground: place.ground)
-            place.bounds.crab = crabs[0].pos
-            for f in school { f.scatter(&dice, bounds: place.bounds) }
-            for (i, j) in bloom.enumerated() { j.scatter(bounds: place.bounds, others: Array(bloom.prefix(i))) }
+            let turns = troupes.compactMap { $0.veteran?.scatterTurn }
+            for turn in Set(turns).sorted() {
+                for t in troupes where t.veteran?.scatterTurn == turn { t.veteran?.scatter(t, &dice) }
+            }
         }
         // let everything settle before the first frame
         for _ in 0..<90 { tick(1 / 60) }
-        if kind == .water {
-            showJelly = true
-            settleJellies()
-        }
+        for t in troupes { t.veteran?.settled(t, in: kind) }
+        makeTroupes(Creatures.added, scattered: scattered)
     }
 
-    /// What hangs from the jellyfish comes to hang the way they are going.
-    private func settleJellies() {
-        for _ in 0..<120 {
-            for j in bloom { j.update(dt: 1 / 60, bounds: place.bounds, current: .zero, movers: [], others: []) }
+    private func makeTroupes(_ types: [Creature.Type], scattered: Bool) {
+        guard !types.isEmpty else { return }
+        for type in types {
+            ownerFrom.append(owners.count)
+            let veteran = type as? Veteran.Type
+            let t = Troupe(type, place: place, commons: commons, seed: seed, firstOid: nextOid,
+                           firstId: veteran?.firstId ?? nextId, scattered: scattered) { [unowned self] in self.makeWorld() }
+            for (i, a) in t.animals.enumerated() {
+                for ids in t.oids[i] {
+                    precondition(ids.lowerBound >= 0 && ids.upperBound <= Int(UInt16.max), "the species have more parts than there are object ids")
+                    if ownerAt.count < ids.upperBound { ownerAt += [Int32](repeating: -1, count: ids.upperBound - ownerAt.count) }
+                    for k in ids {
+                        precondition(ownerAt[k] < 0, "two species draw with one object id")
+                        ownerAt[k] = Int32(owners.count)
+                    }
+                    if veteran == nil { nextOid = max(nextOid, ids.upperBound) }
+                }
+                owners.append(a)
+                idsOf.append(Pen.Ids(t.oids[i]))
+                kept.append(Kept(a, room: room))
+            }
+            if veteran == nil { nextId += t.animals.count }
+            troupes.append(t)
         }
+        stirred.drain { _, _ in }
+    }
+
+    /// The troupe of a species, by its key.
+    func troupe(_ key: String) -> Troupe? { troupes.first { $0.species.key == key } }
+
+    /// The index in `Creatures.all` of the species whose animal owns the object id drawn at cell `i`, or nil.
+    func speciesIndex(ofCell i: Int) -> Int? {
+        let k = Int(buf.oid[i])
+        guard k < ownerAt.count, ownerAt[k] >= 0 else { return nil }
+        let key = type(of: owners[Int(ownerAt[k])]).species.key
+        return Creatures.all.firstIndex { $0.species.key == key }
     }
 
     // MARK: simulation
@@ -201,173 +183,178 @@ final class ReefScene {
         }
     }
 
+    /// Who is in the water now, for this tick or this frame.
     private func cast() {
-        place.school = Array(swimmers)
-        place.crabs = Array(walkers)
-        place.drifters = Array(drifters)
+        guests.removeAll(keepingCapacity: true)
+        guestTags.removeAll(keepingCapacity: true)
+        var dragging: [(pos: V3, vel: V3)] = []
+        var movers: [Mover] = []
+        for (n, t) in troupes.enumerated() {
+            for (i, a) in t.active.enumerated() {
+                let k = ownerFrom[n] + i
+                guests.append(a)
+                guestTags.append((t.species.key, t.firstId + i, t.species.heft, t.species.realm == .floor, t.veteran != nil, k))
+                movers.append(t.veteran != nil ? a : kept[k])
+                if t.veteran?.dragsFans == true { dragging.append((kept[k].pos, kept[k].vel)) }
+            }
+        }
+        place.movers = movers
+        place.dragging = dragging
     }
 
     private func tick(_ h: Float) {
         time += h
         cast()
-        if showFish {
-            place.bounds.crab = crabShown ? crab.pos : nil
-            place.bounds.crabClawsUp = crabShown && crab.rear > 0.5
-            place.bounds.moreCrabs = walkers.dropFirst().map(\.pos)
-            for (i, f) in swimmers.enumerated() {
-                var b = place.bounds
-                if lowestSpread != 0 { b.lowest = clampf(b.lowest + lowestSpread * ReefScene.lowestAt[i], 0, 1) }
-                f.update(dt: h, t: time, rng: &rng, bounds: b)
-            }
-            keepApart()
-        }
-        let afoot = Array(walkers)
-        for (k, c) in afoot.enumerated() {
-            let nearest = swimmers.min { simd_length($0.pos - c.pos) < simd_length($1.pos - c.pos) }
-            // each goes round the others
-            var ground = place.ground
-            for o in afoot where o !== c { ground.blocks.append((o.pos, 0.85 * (c.W + o.W) + 0.1)) }
-            if k == 0 {
-                c.update(dt: h, t: time, rng: &crabRng, ground: ground, fish: nearest)
-            } else {
-                c.update(dt: h, t: time, rng: &moreCrabRng[k - 1], ground: ground, fish: nearest)
-            }
-            for s in c.takeStirs() {
-                if keepsCues {
-                    cues.append((time, s.kind, s.force, clampf(cam.project(s.at).x / Float(cols) * 2 - 1, -1, 1)))
-                }
-                stir(s)
-            }
-        }
-        // two shells cannot be in one place
-        for (i, a) in afoot.enumerated() {
-            for b in afoot[(i + 1)...] {
-                let d = V3(b.pos.x - a.pos.x, 0, b.pos.z - a.pos.z), dist = simd_length(d)
-                let room = 0.62 * (a.W + b.W)
-                guard dist < room else { continue }
-                let push = (dist > 1e-4 ? d / dist : V3(1, 0, 0)) * ((room - dist) * 0.5)
-                a.shove(-push)
-                b.shove(push)
-            }
-        }
-        if showJelly {
-            let all = Array(drifters)
-            var bodies = Array(swimmers) as [Mover]
-            bodies += afoot as [Mover]
-            let current = place.current(time)
-            for j in all {
-                j.update(dt: h, bounds: place.bounds, current: current, movers: bodies, others: all.filter { $0 !== j })
-            }
-            keepClear(all)
-        }
-        place.step(dt: h, t: time, rng: &rng)
+        for t in troupes { step(t, h) }
+        if !guests.isEmpty { afterGuests() }
+        place.step(dt: h, t: time, rng: &commons.dice)
         settleSilt(h)
     }
 
-    /// Bells make room for each other, and a fish and a bell for one another: the bell gives more.
-    private func keepClear(_ all: [Jellyfish]) {
-        for (i, a) in all.enumerated() {
-            for b in all[(i + 1)...] { a.keepClear(of: b) }
-            for f in swimmers {
-                let reach = f.F * (0.45 * f.size)
-                let along = clampf(simd_dot(a.pos - f.pos, reach) / simd_length_squared(reach), -1, 1)
-                let d = a.pos - (f.pos + reach * along), dist = simd_length(d)
-                let room = 0.2 * f.size + 0.42 * a.size
-                guard dist < room else { continue }
-                let push = (dist > 1e-4 ? d / dist : V3(0, 1, 0)) * (room - dist)
-                a.pos += push * 0.7
-                f.pos -= push * 0.3
+    // MARK: the species in common/Creatures
+
+    /// What every animal is told on a step: the species in common/Creatures in the order of `Creatures.all`, each
+    /// where it is now.
+    private func makeWorld() -> World {
+        var bodies: [Body] = []
+        bodies.reserveCapacity(guests.count)
+        for (g, tag) in zip(guests, guestTags) {
+            let k = kept[tag.k]
+            bodies.append(Body(species: tag.key, id: tag.id, pos: k.pos, vel: k.vel, facing: Kept.unit(g.facing), size: Kept.measure(g.size),
+                               radius: Kept.measure(g.radius), reach: Kept.measure(g.reach), heft: tag.heft, onFloor: tag.onFloor,
+                               alarm: clamp01(g.alarm), mood: g.mood, mover: tag.veteran ? g : k))
+        }
+        return World(time: time, clock: clock, scene: kind, room: room, current: place.current(time), bodies: bodies,
+                     light: shadows.light.toward, stirred: stirred)
+    }
+
+    /// A species' turn: told afresh where everyone is now, then those that came with the project make room among
+    /// themselves their own way.
+    private func step(_ t: Troupe, _ h: Float) {
+        let active = t.active
+        guard !active.isEmpty else { return }
+        let world = makeWorld()
+        for a in active { a.step(dt: h, world: world) }
+        t.veteran?.makeRoom(t, world: world)
+        for tag in guestTags { kept[tag.k].check() }
+    }
+
+    /// Once everyone has stepped: the added ones are kept out of everyone, and the silt they raised goes up.
+    private func afterGuests() {
+        keepGuestsApart()
+        stirred.drain { at, force in
+            let x = at.x, z = at.z
+            guard place.walkable, seabed.stone(x, z) == 0, seabed.bare || seabed.spread(x, z) > 1.05 else { return }
+            raise(at: V3(x, seabed.height(x, z), z), force: force, dig: false, dice: &stirRng)
+        }
+    }
+
+    /// An animal of an added species cannot be where anyone else is. Each is a rod from its front to its back with
+    /// some thickness; where two go into each other both are pushed out along the line between them, the lighter
+    /// the further, and one that walks only along the floor. Then each is put back into the room. Two that came
+    /// with the project are left to their own passes.
+    private func keepGuestsApart() {
+        guard guestTags.contains(where: { !$0.veteran }) else { return }
+        for _ in 0..<4 {
+            var pushed = false
+            for i in guests.indices where !guestTags[i].veteran {
+                for j in guests.indices where guestTags[j].veteran || j > i {
+                    if part(i, j) { pushed = true }
+                }
             }
-        }
-    }
-
-    private func sizeJellies() {
-        for (i, j) in bloom.enumerated() { j.size = place.jellySize * jellyScale * (1 + jellySpread * ReefScene.sizeAt[i]) }
-    }
-
-    private func dressJellies() {
-        for (i, j) in bloom.enumerated() {
-            j.reach = tentacles * (1 + tentaclesSpread * ReefScene.reachAt[i])
-            j.armScale = mouthArms * (1 + mouthArmsSpread * ReefScene.armsAt[i])
-            j.weight = jellyWeight * (1 + jellyWeightSpread * ReefScene.weightAt[i])
-        }
-    }
-
-    private func sizeCrabs() {
-        for (i, c) in crabs.enumerated() {
-            c.resize(Crab.baseW * crabScale * (1 + crabSpread * ReefScene.sizeAt[i]), ground: place.ground)
-        }
-    }
-
-    /// How far each of a kind is from the middle, as a share of the spread. The first is always in
-    /// the middle, and no two things are spread the same way round: the largest is not also the heaviest.
-    private static let sizeAt: [Float] = [0, 1, -1, 0.5, -0.5]
-    private static let lowestAt: [Float] = [0, -1, 1, -0.5, 0.5]
-    private static let reachAt: [Float] = [0, -1, 1, 0.5, -0.5]
-    private static let armsAt: [Float] = [0, 0.5, -0.5, -1, 1]
-    private static let weightAt: [Float] = [0, -0.5, 0.5, 1, -1]
-
-    private func sizeFish() {
-        for (i, f) in school.enumerated() { f.size = place.fishSize * fishScale * (1 + fishSpread * ReefScene.sizeAt[i]) }
-    }
-
-    /// Two fish cannot be in one place: where their bodies, taken as a rod from snout to tail with some
-    /// thickness, would go into each other, each is pushed half the way out.
-    private func keepApart() {
-        let fish = Array(swimmers)
-        guard fish.count > 1 else { return }
-        for i in 0..<fish.count - 1 {
-            for j in (i + 1)..<fish.count {
-                let a = fish[i], b = fish[j]
-                let ra = 0.45 * a.size, rb = 0.45 * b.size
-                let (pa, pb) = closest(a.pos + a.F * ra, a.pos - a.F * ra, b.pos + b.F * rb, b.pos - b.F * rb)
-                let d = pb - pa, dist = simd_length(d)
-                let room = 0.27 * (a.size + b.size)
-                guard dist < room else { continue }
-                let away = dist > 1e-4 ? d / dist : V3(0, 1, 0)
-                let push = away * ((room - dist) * 0.5)
-                a.pos -= push
-                b.pos += push
+            for (k, g) in guests.enumerated() where !guestTags[k].veteran {
+                let at = kept[guestTags[k].k].pos, radius = Kept.measure(g.radius)
+                let to: V3
+                if guestTags[k].onFloor {
+                    let s = room.stand(at, radius: radius)
+                    to = V3(s.x, at.y, s.z)
+                } else {
+                    to = room.fit(at, radius: radius)
+                }
+                if to != at { g.shove(to - at) }
             }
+            if !pushed { break }
         }
+        for tag in guestTags { kept[tag.k].check() }
     }
 
-    /// The nearest points of two segments.
-    private func closest(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> (V3, V3) {
+    /// Pushes two apart if they are in one another; true if they were.
+    private func part(_ i: Int, _ j: Int) -> Bool {
+        let ga = guests[i], gb = guests[j], ta = guestTags[i], tb = guestTags[j]
+        let a = (pos: kept[ta.k].pos, facing: Kept.unit(ga.facing), radius: Kept.measure(ga.radius), reach: Kept.measure(ga.reach),
+                 heft: ta.heft, onFloor: ta.onFloor)
+        let b = (pos: kept[tb.k].pos, facing: Kept.unit(gb.facing), radius: Kept.measure(gb.radius), reach: Kept.measure(gb.reach),
+                 heft: tb.heft, onFloor: tb.onFloor)
+        let (pa, pb) = ReefScene.nearest(a.pos + a.facing * a.reach, a.pos - a.facing * a.reach,
+                                         b.pos + b.facing * b.reach, b.pos - b.facing * b.reach)
+        var d = pb - pa
+        if a.onFloor && b.onFloor { d.y = 0 }
+        let dist = simd_length(d), room = a.radius + b.radius
+        guard dist < room else { return false }
+        let away = dist > 1e-4 ? d / dist : (a.onFloor && b.onFloor ? V3(1, 0, 0) : V3(0, 1, 0))
+        let all = away * (room - dist)
+        let both = a.heft + b.heft
+        let share = both > 0 ? b.heft / both : 0.5
+        var ma = all * -share
+        var mb = all * (1 - share)
+        // what the one on the floor cannot do, the other does
+        if a.onFloor && !b.onFloor {
+            ma.y = 0
+            mb.y = all.y
+        } else if b.onFloor && !a.onFloor {
+            mb.y = 0
+            ma.y = -all.y
+        }
+        ga.shove(ma)
+        gb.shove(mb)
+        return true
+    }
+
+    /// The nearest points of two segments, either of which may be a single point.
+    private static func nearest(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> (V3, V3) {
         let d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2
         let a = simd_dot(d1, d1), e = simd_dot(d2, d2), f = simd_dot(d2, r)
-        let c = simd_dot(d1, r), b = simd_dot(d1, d2)
-        let den = a * e - b * b
-        var s = den > 1e-6 ? clampf((b * f - c * e) / den, 0, 1) : 0
-        var t = (b * s + f) / e
-        if t < 0 { t = 0; s = clampf(-c / a, 0, 1) } else if t > 1 { t = 1; s = clampf((b - c) / a, 0, 1) }
+        let tiny: Float = 1e-8
+        if a <= tiny && e <= tiny { return (p1, p2) }
+        var s: Float = 0, t: Float = 0
+        if a <= tiny {
+            t = clamp01(f / e)
+        } else {
+            let c = simd_dot(d1, r)
+            if e <= tiny {
+                s = clamp01(-c / a)
+            } else {
+                let b = simd_dot(d1, d2)
+                let den = a * e - b * b
+                s = den > tiny ? clamp01((b * f - c * e) / den) : 0
+                t = (b * s + f) / e
+                if t < 0 {
+                    t = 0
+                    s = clamp01(-c / a)
+                } else if t > 1 {
+                    t = 1
+                    s = clamp01((b - c) / a)
+                }
+            }
+        }
         return (p1 + d1 * s, p2 + d2 * t)
     }
 
-    /// The sand gives where it is dug into, and what was lying loose on it goes up into the water.
-    private func stir(_ s: Crab.Stir) {
-        guard s.kind != .snap, seabed.bare || seabed.spread(s.at.x, s.at.z) > 1.05 else { return }
-        var force = s.force
-        if s.kind == .step {
-            // only a foot coming down at a run raises anything, and not every one
-            guard force > 0.33, crabRng.uni() < 0.35 else { return }
-            force = 0.15 + 0.3 * force
-        }
-        let dig = s.kind == .dig
-        if dig { seabed.press(s.at.x, s.at.z, radius: 0.055, depth: 0.014) }
+    /// Silt goes up from the sand at a place, and grains when it was dug into.
+    private func raise(at: V3, force: Float, dig: Bool, dice: inout RNG) {
         func fling(_ up: Float, _ out: Float, life: Float, grain: Bool) {
             guard silt.count < 400 else { return }
-            let a = crabRng.range(0, TAU), away = V3(cos(a), 0, sin(a))
-            silt.append(Silt(p: s.at + away * crabRng.range(0, 0.03) + V3(0, 0.012, 0),
+            let a = dice.range(0, TAU), away = V3(cos(a), 0, sin(a))
+            silt.append(Silt(p: at + away * dice.range(0, 0.03) + V3(0, 0.012, 0),
                              v: away * out + V3(0, up, 0), age: 0, life: life, grain: grain))
         }
         let much = 0.4 + 0.6 * force
         for _ in 0..<Int(3 + 13 * force) {
-            fling(crabRng.range(0.02, 0.12) * much, crabRng.range(0.04, 0.22) * much,
-                  life: crabRng.range(2, 4.5), grain: false)
+            fling(dice.range(0.02, 0.12) * much, dice.range(0.04, 0.22) * much,
+                  life: dice.range(2, 4.5), grain: false)
         }
         if dig {
-            for _ in 0..<5 { fling(crabRng.range(0.15, 0.3), crabRng.range(0.04, 0.16), life: 3, grain: true) }
+            for _ in 0..<5 { fling(dice.range(0.15, 0.3), dice.range(0.04, 0.16), life: 3, grain: true) }
         }
     }
 
@@ -402,11 +389,12 @@ final class ReefScene {
     func render() {
         cast()
         place.look(time)
+        let seen = guests.isEmpty ? nil : makeWorld()
+        castShadows(seen)
         buf.clear()
         place.draw(buf, t: time, cast: { cam in
-            for f in swimmers { f.draw(buf, cam, time: time) }
-            for c in walkers { c.draw(buf, cam, time: time) }
-            for j in drifters { j.draw(buf, cam, time: time) }
+            guard let world = seen else { return }
+            for (g, tag) in zip(guests, guestTags) { g.draw(Pen(buf, cam, ids: idsOf[tag.k]), world: world) }
         }, silt: drawSilt)
         resolve()
         for i in lit.indices { lit[i] = .zero }
@@ -414,6 +402,27 @@ final class ReefScene {
         hudLine = nil
         if showHUD { drawHUD() }
         pack()
+    }
+
+    /// Everyone low enough over the floor for their shadow to be seen, drawn once more as the light sees them.
+    private func castShadows(_ world: World?) {
+        guard place.walkable, let world = world else { return shadows.clear() }
+        var casters: [(at: V3, extent: Float)] = []
+        var who: [(animal: Creature, ids: Pen.Ids)] = []
+        let reach = shadows.light.farthest
+        for (g, tag) in zip(guests, guestTags) {
+            let at = kept[tag.k].pos
+            let radius = Kept.measure(g.radius), along = Kept.measure(g.reach)
+            // as low as its body goes, the line through its middle tilted as it is
+            let low = at.y - radius - along * abs(Kept.unit(g.facing).y)
+            guard low - seabed.height(at.x, at.z) < reach else { continue }
+            // what sticks out of its trunk, legs and fins, reaches about half its size further
+            casters.append((at, radius + max(along, 0.5 * Kept.measure(g.size))))
+            who.append((g, idsOf[tag.k]))
+        }
+        shadows.make(casters, floor: seabed.height) { map, eye in
+            for w in who { w.animal.draw(Pen(map, eye, ids: w.ids), world: world) }
+        }
     }
 
     private func drawSilt(_ cam: Camera) {
@@ -430,7 +439,7 @@ final class ReefScene {
             if f < 0.5 {
                 guard p.x >= 0, p.y >= 0, p.x < Float(cols), p.y < Float(rows) else { continue }
                 let m = buf.mat[Int(p.y) * cols + Int(p.x)]
-                if m != Mat.empty && m != Mat.sand && m != Mat.direct { continue }
+                if m != Mat.empty && m != Mat.sand && m != Mat.direct && m != Mat.fan { continue }
             }
             buf.plot(p, f > 0.5 ? ch(":") : ch("."), dust * ((0.4 + 0.6 * f) * cam.fog(p.z)))
         }
@@ -438,90 +447,63 @@ final class ReefScene {
 
     private func resolve() {
         var n = 0
-        let bodyN = Float(Fish.ramp.count)
+        var last = (oid: -1, owner: Creature?.none, ids: Pen.Ids([0..<1]))
+        var patch = Patch.Cursor(buf)
         for r in 0..<rows {
             for c in 0..<cols {
                 let i = r * cols + c
                 switch buf.mat[i] {
                 case Mat.direct:
+                    // a colour that is not a number would spread over its row and column in the glow
+                    let col = buf.color[i]
+                    guard col.x.isFinite && col.y.isFinite && col.z.isFinite else {
+                        buf.glyph[i] = 0
+                        buf.color[i] = .zero
+                        continue
+                    }
                     n += 1
 
-                case Mat.body:
-                    n += 1
-                    let l = buf.lum[i]
-                    let (base, mark) = Fish.skin(buf.par[i])
-                    if mark == 3 {
-                        // the dark edge of a bar
-                        buf.glyph[i] = ch("|")
-                        buf.color[i] = base * (0.45 + 0.5 * l)
-                        continue
-                    }
-                    if mark == 4 {
-                        buf.glyph[i] = ch("_")
-                        buf.color[i] = base * (0.5 + 0.5 * l)
-                        continue
-                    }
-                    if mark == 2 {
-                        buf.glyph[i] = ch("@")
-                        buf.color[i] = base
-                        continue
-                    }
-                    if mark == 1 {
-                        buf.glyph[i] = ch("0")
-                        buf.color[i] = base * min(1, 0.6 + 0.6 * l)
-                        continue
-                    }
-                    let e = buf.rim(c, r)
-                    if e.edge && l < 0.5 {
-                        buf.glyph[i] = rimGlyph(e.gx, e.gy, round: true)
-                        buf.color[i] = base * (0.3 + 0.6 * l)
-                    } else {
-                        let k = min(Int(pow(l, 0.85) * bodyN), Fish.ramp.count - 1)
-                        buf.glyph[i] = Fish.ramp[k]
-                        buf.color[i] = base * (0.36 + 0.7 * l)
-                    }
+                case Mat.empty:
+                    if place.resolve(buf, c, r, t: time, lit: shadows) { n += 1 }
 
-                case Mat.shell, Mat.limb:
-                    n += 1
-                    (buf.glyph[i], buf.color[i]) = crabCell(c, r)
-
-                case Mat.bell, Mat.frill:
-                    n += 1
-                    let jelly = bloom[min(Int((buf.oid[i] - Jellyfish.firstOid) / Jellyfish.oids), bloom.count - 1)]
-                    (buf.glyph[i], buf.color[i]) = buf.mat[i] == Mat.bell ? jelly.bellCell(buf, c, r) : jelly.strandCell(buf, c, r)
+                case Mat.creature:
+                    saneLight(i)
+                    if animalCell(i, c, r, &last, &patch) { n += 1 }
 
                 default:
-                    if place.resolve(buf, c, r, t: time) { n += 1 }
+                    saneLight(i)
+                    if place.resolve(buf, c, r, t: time, lit: shadows) { n += 1 }
                 }
             }
         }
         charCount = n
     }
 
-    private func crabCell(_ c: Int, _ r: Int) -> (UInt8, V3) {
-        let b = buf
-        let i = r * cols + c
-        let l = b.lum[i], p = b.par[i]
-        let fill = Crab.ramp[min(Int(pow(l, 0.85) * Float(Crab.ramp.count)), Crab.ramp.count - 1)]
-        let crab = crabs.first { $0.owns(b.oid[i]) } ?? crabs[0]
-        if b.mat[i] == Mat.limb {
-            let base = Crab.limbColor(p.x)
-            let e = b.rim(c, r)
-            if p.x < 2 && !crab.outlinedLegs {
-                // a leg is a bundle of strokes that run along it, darker at its edges
-                return (strokeGlyph(p.y, p.z), base * ((0.42 + 0.58 * l) * (e.edge ? 0.5 : 1)))
+    /// The character of a cell of an animal, as its owner says; false where nobody owns it or it says nothing.
+    /// `last` is the owner of the cell before.
+    @inline(never) private func animalCell(_ i: Int, _ c: Int, _ r: Int, _ last: inout (oid: Int, owner: Creature?, ids: Pen.Ids),
+                                           _ patch: inout Patch.Cursor) -> Bool {
+        let k = Int(buf.oid[i])
+        if k != last.oid {
+            last.oid = k
+            last.owner = nil
+            if k < ownerAt.count && ownerAt[k] >= 0 {
+                last.owner = owners[Int(ownerAt[k])]
+                last.ids = idsOf[Int(ownerAt[k])]
             }
-            if e.edge { return (rimGlyph(e.gx, e.gy, round: true), base * (0.42 + 0.58 * l)) }
-            return (fill, base * (0.4 + 0.66 * l))
         }
-        let eye = b.oid[i] != crab.shellOid
-        let (base, mark) = crab.skin(p, eye: eye)
-        if mark == 2 { return (ch("@"), base) }
-        if eye { return (ch("0"), base * min(1, 0.55 + 0.6 * l)) }
-        let e = b.rim(c, r)
-        // only the sides get an outline: the shell is a few rows high
-        if e.edge && abs(e.gx) > abs(e.gy) { return (e.gx > 0 ? ch("(") : ch(")"), base * (0.4 + 0.6 * l)) }
-        return (fill, base * (0.4 + 0.66 * l))
+        guard let who = last.owner else { return false }
+        let (g, col) = patch.cell(who, c, r, i, ids: last.ids)
+        // a colour that is not a number would spread through the glow of the whole frame
+        guard g != 0 && col.x.isFinite && col.y.isFinite && col.z.isFinite else { return false }
+        buf.glyph[i] = g
+        buf.color[i] = col
+        return true
+    }
+
+    /// A light that is not a number, below nothing or out of all measure is none: a ramp would stop at it.
+    @inline(__always) private func saneLight(_ i: Int) {
+        if !(buf.lum[i] >= 0 && buf.lum[i] < 1e6) { buf.lum[i] = 0 }
     }
 
     private func drawHUD() {
@@ -629,5 +611,48 @@ final class ReefScene {
             out += String(decoding: line, as: UTF8.self) + "\n"
         }
         return out
+    }
+}
+
+/// An animal as the scene keeps an eye on it: the last place it was that was a place at all, and, for an added
+/// species, how the others and the place see it move: never a number that is not one, or out of all measure.
+private final class Kept: Mover {
+    let animal: Creature
+    private var last: V3
+
+    init(_ animal: Creature, room: Room) {
+        self.animal = animal
+        let p = animal.pos
+        last = Kept.placed(p) ? p : room.fit(room.eye, radius: 0)
+    }
+
+    /// in or near the room: no animal is a hundred units from it
+    static func placed(_ p: V3) -> Bool { abs(p.x) < 100 && abs(p.y) < 100 && abs(p.z) < 100 }
+    static func measure(_ x: Float) -> Float { x >= 0 && x < 100 ? x : 0 }
+    static func unit(_ f: V3) -> V3 {
+        let l2 = simd_length_squared(f)
+        if l2 > 0.25 && l2 < 4 { return f }
+        return l2 > 1e-12 && l2 < .infinity ? f / l2.squareRoot() : V3(1, 0, 0)
+    }
+
+    var pos: V3 {
+        let p = animal.pos
+        return Kept.placed(p) ? p : last
+    }
+
+    var vel: V3 {
+        let v = animal.vel
+        return simd_length_squared(v) < 1e4 ? v : .zero
+    }
+
+    func pushOut(_ p: V3, margin: Float) -> V3? {
+        guard let q = animal.pushOut(p, margin: margin), simd_length_squared(q - p) < 16 else { return nil }
+        return q
+    }
+
+    /// Once it has moved: where it is now if that is a place, or back where it last was.
+    func check() {
+        let p = animal.pos
+        if Kept.placed(p) { last = p } else { animal.pos = last }
     }
 }

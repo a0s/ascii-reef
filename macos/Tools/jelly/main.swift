@@ -51,11 +51,13 @@ final class JellyView: MTKView, MTKViewDelegate {
         let now = CACurrentMediaTime()
         let dt = last == 0 ? 1.0 / 60 : now - last
         last = now
-        scene.jellyCount = count
-        if scene.tentacles != tentacles { scene.tentacles = tentacles }
-        if scene.jellyScale != scale { scene.jellyScale = scale }
-        if scene.mouthArms != arms { scene.mouthArms = arms }
-        if scene.jellyWeight != weight { scene.jellyWeight = weight }
+        if let jelly = scene.troupe(Jellyfish.species.key) {
+            jelly.count = count
+            jelly.scale = scale
+            jelly.set("tentacles", to: tentacles - 1)
+            jelly.set("arms", to: arms - 1)
+            jelly.set("weight", to: weight - 1)
+        }
         scene.hudText = String(format: "keys:  1 to 5  how many: %d    [ and ]  tentacles: %.0f%%    , and .  mouth arms: %.0f%%    ; and '  weight: %.0f%%    - and =  size: %.0f%%    q  quit",
                                count, tentacles * 100, arms * 100, weight * 100, scale * 100)
         scene.advance(Float(dt))

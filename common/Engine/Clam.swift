@@ -27,6 +27,9 @@ final class Clam {
     private var nextShut: Float
     private var valves: [[V3]] = [[], []]
     private var mantle: [V3] = []
+    /// as it is when it has come to rest, wide open
+    private var restValves: [[V3]] = []
+    private var restMantle: [V3] = []
 
     /// `heading` turns its hinge about the vertical; `size` is how high it stands.
     init(at foot: V3, heading: Float, size: Float, rng: inout RNG) {
@@ -40,6 +43,8 @@ final class Clam {
         face = front * cos(tip) - V3(0, 1, 0) * sin(tip)
         nextShut = rng.range(20, 50)
         shape(0)
+        restValves = valves
+        restMantle = mantle
     }
 
     /// True in the moment it shuts: the water it squeezes out takes some air with it.
@@ -58,6 +63,13 @@ final class Clam {
         gape += (want - gape) * min(1, dt * (want < gape ? 14 : 0.45))
         shape(t)
         return snapped
+    }
+
+    /// The box round it at rest.
+    var bounds: (lo: V3, hi: V3) {
+        let all = restValves.flatMap { $0 } + restMantle
+        return (all.reduce(V3(repeating: .greatestFiniteMagnitude)) { pointwiseMin($0, $1) },
+                all.reduce(V3(repeating: -.greatestFiniteMagnitude)) { pointwiseMax($0, $1) })
     }
 
     /// Where the mantle is, for letting air out of.
@@ -98,9 +110,11 @@ final class Clam {
         }
     }
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, light: (V3) -> Float) {
+    /// `rest`: as it is when it has come to rest, as the light the floor keeps sees it.
+    func draw(_ buf: CellBuffer, _ cam: Camera, rest: Bool = false, light: (V3) -> Float) {
         let A = Clam.fans, T = Clam.rays, M = Clam.across
         let foot = cam.project(at)
+        let valves = rest ? restValves : self.valves, mantle = rest ? restMantle : self.mantle
         for v in 0..<2 {
             let pts = valves[v]
             var V = [Vtx](repeating: Vtx(s: .zero, lum: 0, p: .zero), count: A * T)

@@ -3,83 +3,17 @@ import Foundation
 import simd
 #endif
 
-struct SwimBounds {
-    var seabed: Seabed
-    var halfW: Float  // half the width of the view at the anemone's depth
-    var top: Float    // height of the top edge of the view there
-    var eye: V3       // where the camera is
-    var yLo: Float    // as low as the fish goes: its belly all but on the sand
-    var zLo: Float
-    var zHi: Float
-    var home: Float   // half width of the anemone
-    var homeZ: Float  // and half its depth
-    /// How far down the fish swims: the bottom of its range as a share of
-    /// the way up from the lowest it can go to the top of the range. 0 lets
-    /// it go all the way down, 1 keeps it at the top.
-    var lowest: Float = 0
-    /// The crab, when there is one: the fish rides up over it.
-    var crab: V3?
-    /// any other crabs: it rides up over them too
-    var moreCrabs: [V3] = []
-    var crabClawsUp = false
-    /// in a tank: how far to either side the glass is
-    var wall: Float?
-    /// the size of the fish next to the one of the reef: everything it keeps clear of by a body's length scales with it
-    var scale: Float = 1
-    /// in a tank: quiet places to hang in
-    var nooks: [V3] = []
-    /// open water with no floor in sight: how far below the eye the picture ends, at the depth of the scene's middle
-    var deep: Float?
-
-    /// As high as the fish can be at this depth and still be in view whole.
-    func ceiling(_ z: Float) -> Float {
-        if wall != nil { return top - 0.72 * scale }
-        let k = max(eye.z - z, 1) / eye.z
-        return max(eye.y + (top - eye.y) * k - 0.66, yLo + 0.45)
-    }
-
-    /// Pull a point back to where the whole fish is still in view: the
-    /// nearer it comes, the less room there is.
-    func fit(_ p: V3, side: Float = 0.9) -> V3 {
-        if let w = wall {
-            let xr = w - side * scale
-            return V3(min(max(p.x, -xr), xr), min(max(p.y, bed(p.x, p.z)), ceiling(p.z)), min(max(p.z, zLo), zHi))
-        }
-        let k = max(eye.z - p.z, 1) / eye.z
-        let xr = max(halfW * k - side, 0.3)
-        return V3(min(max(p.x, -xr), xr), min(max(p.y, yLo), ceiling(p.z)), p.z)
-    }
-
-    /// As low as the fish goes at a place. Over the anemone that is higher:
-    /// the arms get out of its way, the crown they grow from cannot.
-    func bed(_ x: Float, _ z: Float) -> Float {
-        var y = yLo + seabed.height(x, z) + max(0.55 - yLo, 0) * smooth(1.3, 0.5, seabed.spread(x, z))
-        if let c = crab {
-            let dx = x - c.x, dz = z - c.z
-            y = max(y, c.y + 0.62 * scale * smooth(0.8, 0.3, (dx * dx + dz * dz).squareRoot()))
-        }
-        for c in moreCrabs {
-            let dx = x - c.x, dz = z - c.z
-            y = max(y, c.y + 0.62 * scale * smooth(0.8, 0.3, (dx * dx + dz * dz).squareRoot()))
-        }
-        return y
-    }
-
-    /// As low as `lowest` lets the fish swim at a place.
-    func floor(_ x: Float, _ z: Float) -> Float { lerp(bed(x, z), ceiling(z), lowest) }
-
-    /// Bring a point at the top of the range down to a height to swim at,
-    /// anywhere from the bottom of the range up, for a random `u` in 0..<1.
-    /// The two ends come up more often than the middle: the fish spends
-    /// most of its time on the way from one height to another as it is.
-    func level(_ p: V3, _ u: Float) -> V3 {
-        let share = lerp(lowest, 1, 0.5 - 0.5 * cos(.pi * u))
-        return V3(p.x, lerp(bed(p.x, p.z), p.y, share), p.z)
-    }
-}
-
-/// A clownfish: a bending body of revolution plus fins made of single rays.
-final class Fish {
+/// A clownfish: a bending body of revolution plus fins made of single rays, threads of its own.
+final class Fish: Veteran {
+    static let species = Species(
+        key: "fish", name: "clownfish", names: "clownfish", about: "The clownfish.",
+        realm: .water, home: [.reef], size: 1.2, most: 5, parts: 3, heft: 1,
+        knobs: [
+            Species.Knob(key: "lowest", title: "Lowest",
+                         about: "The lowest level the fish swims at, as a share of the highest: 0 all the way down, 1 at the top.",
+                         kind: .level(0...1, usual: 0), storedKey: "lowest"),
+        ])
+    static let firstId = 0
     static let orange = rgb(255, 126, 26)
     static let deep = rgb(230, 72, 20)
     static let face = rgb(255, 172, 62)
@@ -88,14 +22,105 @@ final class Fish {
     static let rimTint = rgb(208, 224, 255)
     static let eyeTint = rgb(255, 236, 170)
     static let ramp: [UInt8] = Array("-=+#@&%8BQ$".utf8)
+    /// its parts after the body, which is 0: the rays of the fins, and the eye where it is smaller than a cell
+    static let rays = 1, dotEye = 2
     /// body length in world units
     var size: Float
-    /// tells this fish from another one in front of it
-    let oid: UInt16
+    /// how far down it swims: see `SwimBounds.lowest`
+    private var lowest: Float = 0
+    private let commons: Commons
 
-    init(size: Float = 1.2, oid: UInt16 = 1) {
-        self.size = size
-        self.oid = oid
+    init(_ birth: Birth, commons: Commons) {
+        self.commons = commons
+        size = birth.size
+        let place = commons.place, i = birth.index
+        let k = place.fishSize / 1.2
+        pos = i == 0 ? place.fishStart
+            : place.bounds.fit(place.fishStart + V3(Float(i % 2 == 0 ? 1 : -1) * 0.7 * k * Float((i + 1) / 2), 0.25 * k * Float(i), -0.3 * k * Float(i)))
+    }
+
+    /// The body of the first has the one id the one fish always had; each other body one of its own, and each fish two
+    /// more for its fins and its small eye.
+    static func oids(_ index: Int) -> [Range<Int>] {
+        [index == 0 ? 1..<2 : (300 + index)..<(301 + index), (310 + 2 * index)..<(312 + 2 * index)]
+    }
+
+    static func usualSize(in place: Habitat) -> Float { place.fishSize }
+
+    static func spreadOrder(_ what: String) -> [Float]? {
+        switch what {
+        case "size": return [0, 1, -1, 0.5, -0.5]
+        case "lowest": return [0, -1, 1, -0.5, 0.5]
+        default: return nil
+        }
+    }
+
+    /// The close-ups are of another animal.
+    static func shownWhileSettling(in kind: SceneKind) -> Bool { kind != .stage && kind != .water }
+
+    static let dragsFans = true
+
+    static func scatter(_ troupe: Troupe, _ dice: inout RNG) {
+        for case let f as Fish in troupe.animals { f.scatter(&dice, bounds: f.commons.place.bounds) }
+    }
+
+    var facing: V3 { F }
+    var radius: Float { 0.27 * size }
+    var reach: Float { 0.45 * size }
+
+    func set(_ knob: String, to value: Float) {
+        if knob == "lowest" { lowest = value }
+    }
+
+    func step(dt: Float, world: World) {
+        var b = commons.place.bounds
+        b.lowest = lowest
+        // the crabs as they stood when this tick began
+        b.crab = nil
+        b.crabClawsUp = false
+        b.moreCrabs = []
+        for c in world.bodies where c.species == "crab" {
+            if b.crab == nil {
+                b.crab = c.pos
+                b.crabClawsUp = c.alarm > 0.5
+            } else {
+                b.moreCrabs.append(c.pos)
+            }
+        }
+        update(dt: dt, t: world.time, rng: &commons.dice, bounds: b)
+    }
+
+    /// Two fish cannot be in one place: where their bodies, taken as a rod from snout to tail with some
+    /// thickness, would go into each other, each is pushed half the way out.
+    static func makeRoom(_ troupe: Troupe, world: World) {
+        let fish = troupe.active.compactMap { $0 as? Fish }
+        guard fish.count > 1 else { return }
+        for i in 0..<fish.count - 1 {
+            for j in (i + 1)..<fish.count {
+                let a = fish[i], b = fish[j]
+                let ra = 0.45 * a.size, rb = 0.45 * b.size
+                let (pa, pb) = closest(a.pos + a.F * ra, a.pos - a.F * ra, b.pos + b.F * rb, b.pos - b.F * rb)
+                let d = pb - pa, dist = simd_length(d)
+                let room = 0.27 * (a.size + b.size)
+                guard dist < room else { continue }
+                let away = dist > 1e-4 ? d / dist : V3(0, 1, 0)
+                let push = away * ((room - dist) * 0.5)
+                a.pos -= push
+                b.pos += push
+            }
+        }
+    }
+
+    /// The nearest points of two segments.
+    private static func closest(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> (V3, V3) {
+        let d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2
+        let a = simd_dot(d1, d1), e = simd_dot(d2, d2), f = simd_dot(d2, r)
+        let c = simd_dot(d1, r), b = simd_dot(d1, d2)
+        let den = a * e - b * b
+        var s = den > 1e-6 ? clampf((b * f - c * e) / den, 0, 1) : 0
+        var t = (b * s + f) / e
+        if t < 0 { t = 0; s = clampf(-c / a, 0, 1) } else if t > 1 { t = 1; s = clampf((b - c) / a, 0, 1) }
+        return (p1 + d1 * s, p2 + d2 * t)
     }
 
     // half height of the body along its length (0 = nose, 1 = root of the tail)
@@ -167,10 +192,10 @@ final class Fish {
     var pect: Float = 0
     var F = V3(-1, 0, 0), U = V3(0, 1, 0), S = V3(0, 0, -1)
 
-    private enum Leg { case cruise, toRest, resting, approach, gazing, visit, peering }
+    private enum Leg: String { case cruise, toRest, resting, approach, gazing, visit, peering }
 
     private var target = V3(-0.8, 1.2, 0.3)
-    var mood: String { "\(leg)" }
+    var mood: String { leg.rawValue }
     private var leg = Leg.cruise
     private var legCount = 0
     private var sinceApproach = 0
@@ -472,24 +497,29 @@ final class Fish {
 
     // MARK: drawing
 
-    private func ray(_ buf: CellBuffer, _ cam: Camera, _ a: V3, _ m: V3, _ b: V3, _ bright: Float) {
+    /// A ray as seven threads, each carrying which way it runs on screen and how far along the ray it is.
+    private func ray(_ pen: Pen, _ a: V3, _ m: V3, _ b: V3, _ bright: Float) {
+        let cam = pen.cam
         let n = 7
         var prev = cam.project(a)
         for k in 1...n {
             let q = Float(k) / Float(n)
             let ab = lerp(a, m, q), mb = lerp(m, b, q)
             let cur = cam.project(lerp(ab, mb, q))
-            let col = Fish.finColor(q - 0.5 / Float(n)) * (bright * (0.45 + 0.55 * cam.fog(cur.z)))
-            buf.stroke(prev, cur, col)
+            let l = bright * (0.45 + 0.55 * cam.fog(cur.z))
+            pen.thread(prev, cur, lumA: l, lumB: l, par: V3(cur.x - prev.x, cur.y - prev.y, q - 0.5 / Float(n)), part: Fish.rays)
             prev = cur
         }
     }
 
-    private func ray(_ buf: CellBuffer, _ cam: Camera, _ a: V3, _ b: V3, _ bright: Float) {
-        ray(buf, cam, a, (a + b) * 0.5, b, bright)
+    private func ray(_ pen: Pen, _ a: V3, _ b: V3, _ bright: Float) {
+        ray(pen, a, (a + b) * 0.5, b, bright)
     }
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, time: Float) {
+    func draw(_ pen: Pen, world: World) { draw(pen, time: world.time) }
+
+    private func draw(_ pen: Pen, time: Float) {
+        let cam = pen.cam
         // body
         let NS = 34, NT = 22
         var P = [V3](repeating: .zero, count: NS * NT)
@@ -543,11 +573,10 @@ final class Fish {
                 let jb = (j + 1) % NT
                 let a = V[i * NT + j], b = V[(i + 1) * NT + j]
                 let c = V[i * NT + jb], d = V[(i + 1) * NT + jb]
-                buf.tri(a, b, c, mat: Mat.body, oid: oid)
-                buf.tri(c, b, d, mat: Mat.body, oid: oid)
+                pen.surface(a, b, c)
+                pen.surface(c, b, d)
             }
         }
-
         // eyes: one sure mark each, the near one wins the depth test
         for side in [Float(-1), 1] {
             let s = 0.5 - Fish.eyeAt.x
@@ -555,12 +584,11 @@ final class Fish {
             let hh = Fish.halfHeight(s)
             let y = Fish.eyeAt.y
             let z = w * (1 - (y * y) / (hh * hh)).squareRoot() * side
-            var sp = cam.project(world(Fish.eyeAt.x, y, z + lateral(s)) + S * (side * 0.004))
+            let sp = cam.project(world(Fish.eyeAt.x, y, z + lateral(s)) + S * (side * 0.004))
             // only when the fish is so small that the eye could fall between cells
             let cols = Fish.eyeR * size * cam.focal * cam.aspect / sp.z
             if cols > 1.2 { continue }
-            sp.z -= 0.012
-            buf.plot(sp, ch("@"), Fish.eyeTint)
+            pen.dot(sp, lum: 1, par: .zero, part: Fish.dotEye)
         }
 
         let lit: Float = 0.95
@@ -580,7 +608,8 @@ final class Fish {
             let u = Float(i) / Float(nd - 1)
             let s = 0.24 + 0.57 * u
             let l1: Float = u < 0.52 ? pow(sin(.pi * u / 0.52), 0.55) * 0.12 : 0
-            let l2: Float = u > 0.42 ? pow(sin(.pi * (u - 0.42) / 0.58), 0.6) * 0.15 : 0
+            // the sine at the last ray is a hair below 0
+            let l2: Float = u > 0.42 ? pow(max(sin(.pi * (u - 0.42) / 0.58), 0), 0.6) * 0.15 : 0
             let h = max(max(l1, l2), 0.03)
             let lean = 0.03 + 0.2 * u * u
             let y0 = Fish.halfHeight(s) * 0.9
@@ -588,7 +617,7 @@ final class Fish {
             let flutter = 0.012 * sin(phase * 1.3 - 9 * u)
             let a = world(0.5 - s, y0, lateral(s))
             let b = world(0.5 - st, y0 + h, lateral(st + 0.04) + flutter)
-            ray(buf, cam, a, b, lit)
+            ray(pen, a, b, lit)
         }
 
         // anal fin
@@ -601,7 +630,7 @@ final class Fish {
             let st = s + h * 0.45
             let a = world(0.5 - s, y0, lateral(s))
             let b = world(0.5 - st, y0 - h, lateral(st + 0.04))
-            ray(buf, cam, a, b, lit * 0.8)
+            ray(pen, a, b, lit * 0.8)
         }
 
         for side in [Float(-1), 1] {
@@ -615,7 +644,7 @@ final class Fish {
                 let tip = pb + V3(-sin(ang), -cos(ang), side * 0.28) * len
                 let a = world(pb.x, pb.y, pb.z + lateral(ps))
                 let b = world(tip.x, tip.y, tip.z + lateral(0.5 - tip.x))
-                ray(buf, cam, a, b, lit * 0.8)
+                ray(pen, a, b, lit * 0.8)
             }
 
             // pectoral fins beat like oars
@@ -636,7 +665,7 @@ final class Fish {
                 let lat = lateral(qs)
                 let p0 = world(hinge.x, hinge.y, hinge.z + lat)
                 let p1 = world(tip.x, tip.y, tip.z + lat)
-                ray(buf, cam, p0, p1, lit)
+                ray(pen, p0, p1, lit)
             }
         }
 
@@ -651,7 +680,31 @@ final class Fish {
             let p0 = world(-0.48, y0, lateral(0.98))
             let pm = world(-0.48 - dx * 0.5, y0 + dy * 0.5, lateral(0.98 + dx * 0.5 + 0.03))
             let p1 = world(-0.48 - dx, y0 + dy, lateral(0.98 + dx + 0.08))
-            ray(buf, cam, p0, pm, p1, lit)
+            ray(pen, p0, pm, p1, lit)
         }
+    }
+
+    func cell(_ patch: Patch) -> (glyph: UInt8, color: V3) {
+        let l = patch.lum
+        switch patch.part {
+        case Fish.rays:
+            // the stroke that runs the way the ray does, coloured by how far along it is
+            let p = patch.par
+            return (strokeGlyph(p.x, p.y), Fish.finColor(p.z) * l)
+        case Fish.dotEye:
+            return (ch("@"), Fish.eyeTint)
+        default:
+            break
+        }
+        let (base, mark) = Fish.skin(patch.par)
+        // the dark edge of a bar
+        if mark == 3 { return (ch("|"), base * (0.45 + 0.5 * l)) }
+        if mark == 4 { return (ch("_"), base * (0.5 + 0.5 * l)) }
+        if mark == 2 { return (ch("@"), base) }
+        if mark == 1 { return (ch("0"), base * min(1, 0.6 + 0.6 * l)) }
+        let e = patch.rim()
+        if e.edge && l < 0.5 { return (rimGlyph(e.gx, e.gy, round: true), base * (0.3 + 0.6 * l)) }
+        let k = min(Int(pow(l, 0.85) * Float(Fish.ramp.count)), Fish.ramp.count - 1)
+        return (Fish.ramp[k], base * (0.36 + 0.7 * l))
     }
 }

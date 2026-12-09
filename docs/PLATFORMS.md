@@ -9,7 +9,8 @@ scene works everywhere in the release that brings it.
 
 | Folder | What it is | May use |
 | --- | --- | --- |
-| `common/Engine` | The scenes: creatures, scenery, physics, the rasterizer that turns them into cells. | Swift and Foundation only. `simd` only behind `#if canImport(simd)`. |
+| `common/Engine` | The scenes: the places, the scenery, the physics, the rasterizer that turns them into cells, and the interface the animals are written against. | Swift and Foundation only. `simd` only behind `#if canImport(simd)`. |
+| `common/Creatures` | The animals, one file each, and the list of them. | The same as the engine, and of the engine only what `Creature.swift` gives. |
 | `common/Kit` | What every front-end needs around the scenes: the options and their defaults (`Options.swift`), the settings file (`SettingsFile.swift`), how a picture is cut into cells (`Layout.swift`), how a frame is composed (`Compose.swift`), a frame drawn on the processor (`Raster.swift`), the `simd` stand-in. | The same as the engine. |
 | `macos/` | The screen saver bundle, its Metal renderer, the options window, the tools. | Anything Apple. |
 | `terminal/` | The scenes in a terminal with 24-bit colour: Linux, a Raspberry Pi, a Mac. | Foundation and libc. |
@@ -22,6 +23,8 @@ front-ends would have to write the same thing, it belongs in `common/`.
 ## When something is added
 
 ### A creature, or a new part of one, in a scene that exists
+
+This list is being replaced. A new animal is now one file in `common/Creatures` and a line in `All.swift`, and its options are made from what its species says about itself (`Species` in `common/Engine/Creature.swift`): the settings file and the macOS property list have them at once. The options windows, the terminal's flags and the site do not show them yet; steps 3 to 5 below still apply to those until they are made from the species too. Steps 1 and 2 are done by the species itself.
 
 1. `common/Engine`: its file, and its place in `Scene.swift` (made, advanced, drawn).
 2. If it has options: fields in `SceneOptions` (`common/Kit/Options.swift`), each
@@ -83,6 +86,7 @@ a channel.
 
 - Everywhere: `make -C common check` (the Mac's `make check` runs it too): the
   scenes, their options and the settings file agree, and every scene draws.
+- When nothing was meant to change the picture: `make -C common -s frames` before and after, and the two outputs are the same.
 - macOS: `make check`, and a frame from `make frame` against one from `main`
   when nothing was meant to change the picture.
 - Linux, on a Linux machine with Swift: `make -C terminal check`, `make -C linux`,

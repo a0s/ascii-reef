@@ -19,7 +19,7 @@
 SWIFTC     ?= swiftc
 PKG_CONFIG ?= pkg-config
 OPT        := -O -wmo -enforce-exclusivity=unchecked
-COMMON     := $(wildcard ../common/Engine/*.swift ../common/Kit/*.swift)
+COMMON     := $(wildcard ../common/Engine/*.swift ../common/Kit/*.swift ../common/Creatures/*.swift)
 PACKAGES   := sdl2 cairo glesv2
 ifneq ($(shell $(PKG_CONFIG) --exists mpv && echo yes),)
 PACKAGES   += mpv

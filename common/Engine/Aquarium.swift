@@ -10,15 +10,14 @@ final class Aquarium: Habitat {
     private(set) var ground: CrabGround
     var bounds: SwimBounds
     private(set) var cam = Camera()
-    var school: [Fish] = []
-    var crabs: [Crab] = []
-    var drifters: [Jellyfish] = []
+    var movers: [Mover] = []
     let crabStart: V3
     let fishStart: V3
     let fishSize: Float = 0.52
-    let jellySize: Float = 0.36
     /// everything is said in characters on dark water, as on the reef: no light behind them
     let water = (top: V3(0.006, 0.016, 0.044), deep: V3(0.002, 0.005, 0.014))
+    /// the lamp a little over the water, aimed at `lampAt`: what stands to one side of it throws its shadow outwards
+    let light: Light
 
     static let stoneRamp: [UInt8] = Array(".:;=+*#".utf8)
 
@@ -54,6 +53,10 @@ final class Aquarium: Habitat {
     private var lampAt = V3.zero
     private var marks: [(c: Int, r: Int, z: Float, g: UInt8, color: V3)] = []
     private var gust: Float = 0
+    /// what the stones, the grass and the clam keep of the lamp's light from the floor, worked out when it is first drawn
+    private(set) lazy var shade = bake()
+    /// how many times over the stones, the grass and the clam count in the shade they throw
+    static let deep: Float = 2
 
     init(grid: Grid, seed: UInt64, rng: inout RNG, hidden: Set<Scenery> = []) {
         self.grid = grid
@@ -173,6 +176,10 @@ final class Aquarium: Habitat {
                             home: 1, homeZ: 0.7)
         let slab = self.stones[0]
         lampAt = V3(0.5 * slab.x, 0, zF - 0.85)
+        var over = Light(lamp: lampAt + V3(0, top + 0.5, 0), aim: V3(lampAt.x, seabed.height(lampAt.x, lampAt.z), lampAt.z))
+        // the crab is as large here as on the reef, and twice as close
+        over.grain = 0.02
+        light = over
         ground.haunts = [
             (V3(-side * 0.15 * wide, 0, zF - 0.5), 0.45, 3),
             (V3(slab.x, 0, slab.z), 0.1, 3),
@@ -192,10 +199,6 @@ final class Aquarium: Habitat {
     }
 
     func step(dt: Float, t: Float, rng: inout RNG) {
-        var movers: [Mover] = []
-        movers += school as [Mover]
-        movers += crabs as [Mover]
-        movers += drifters as [Mover]
         weed.step(dt: dt, t: t, movers: movers)
         seabed.relax(dt)
         if let clam = clam, clam.step(dt: dt, t: t, near: movers.map { $0.pos }, rng: &rng) {
@@ -355,25 +358,29 @@ final class Aquarium: Habitat {
         return 0.68 + 0.5 * exp(-dx * dx - dz * dz)
     }
 
-    /// How much of the lamp's light reaches a place on the floor: less under the crab.
-    private func shade(_ x: Float, _ z: Float) -> Float {
-        var light: Float = 1
-        for crab in crabs {
-            let dx = x - crab.pos.x, dz = (z - crab.pos.z) * 1.2
-            light *= 0.3 + 0.7 * smooth(0.1, 0.4, (dx * dx + dz * dz).squareRoot())
+    /// The light the stones, the grass and the clam keep from the floor, over as much of it as the glass shows.
+    func bake() -> FloorShade {
+        var lo = V3(repeating: .greatestFiniteMagnitude), hi = -lo
+        for b in weed.blades {
+            for p in b.rest {
+                lo = pointwiseMin(lo, p - V3(repeating: b.width))
+                hi = pointwiseMax(hi, p + V3(repeating: b.width))
+            }
         }
-        return light
+        if let box = clam?.bounds {
+            lo = pointwiseMin(lo, box.lo)
+            hi = pointwiseMax(hi, box.hi)
+        }
+        // from the eye, the back glass is this much wider than the front one
+        let seen = wide * (eyeAway + zF - zB) / eyeAway + 0.4
+        return FloorShade(light, x: -seen...seen, z: zB...zF, cell: 0.02, deep: Aquarium.deep, things: lo.x <= hi.x ? (lo, hi) : nil,
+                          floor: seabed.laid, stone: seabed.stone) { map, eye in
+            self.weed.draw(map, eye, lamp: self.top, rest: true)
+            self.clam?.draw(map, eye, rest: true) { _ in 0 }
+        }
     }
 
-    /// It is darker on the sand right beside a stone.
-    private func nook(_ x: Float, _ z: Float) -> Float {
-        for (dx, dz) in [(Float(0.05), Float(0)), (-0.05, 0), (0, -0.07), (0, 0.04)] where seabed.stone(x + dx, z + dz) != 0 {
-            return 0.5
-        }
-        return 1
-    }
-
-    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float) -> Bool {
+    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float, lit: ShadowMap) -> Bool {
         let i = r * grid.cols + c
         let p = buf.par[i]
         let x = p.x
@@ -384,11 +391,11 @@ final class Aquarium: Habitat {
 
         case Mat.sand:
             // coral sand: grains close together by the glass and thinning out to the back
-            let lit = shade(x, p.z) * nook(x, p.z) * lamp(x, p.z)
-            let light = caustic(x, p.z, t) * lit
+            let shone = (0.3 + 0.7 * lit.reaches(p) * shade.at(x, p.z)) * lamp(x, p.z)
+            let light = caustic(x, p.z, t) * shone
             let grain = hash01(c, r)
             let near = smooth(zB, zF, p.z)
-            (buf.glyph[i], buf.color[i]) = sand(light: light, lit: lit, grain: grain, near: near, at: p, depth: buf.depth[i])
+            (buf.glyph[i], buf.color[i]) = sand(light: light, lit: shone, grain: grain, near: near, at: p, depth: buf.depth[i])
             return false
 
         case Mat.stone:
@@ -398,7 +405,7 @@ final class Aquarium: Habitat {
             // lit from above and from one side, so it is round
             var l = 0.05 + 0.8 * max(0, simd_dot(n, sideLight)) + 0.1 * n.y
             l += 0.5 * caustic(x, p.z, t) * n.y * n.y
-            l = min(l * shade(x, p.z) * (0.6 + 0.4 * cam.fog(buf.depth[i])), 1)
+            l = min(l * (0.3 + 0.7 * lit.reaches(p) * shade.at(x, p.z)) * (0.6 + 0.4 * cam.fog(buf.depth[i])), 1)
             buf.lum[i] = l
             // a pink crust in patches where it faces the lamp
             var tint = stone.tint
@@ -464,7 +471,7 @@ final class Aquarium: Habitat {
                 if m != Mat.wall && m != Mat.sand && m != Mat.empty && buf.glyph[i] != 0 {
                     let d = buf.depth[i]
                     let wx = cam.pos.x + (Float(c) + 0.5 - cam.cx) * d / (cam.focal * cam.aspect), wz = cam.pos.z - d
-                    let cast = m == Mat.shell || m == Mat.limb || m == Mat.body || m == Mat.direct || m == Mat.bell || m == Mat.frill
+                    let cast = m == Mat.direct || m == Mat.creature
                     let far = smooth(zF - 0.6, zB, wz) * (cast ? 0.3 : 1)
                     var col = cast ? buf.color[i] : buf.color[i] * (0.86 + 0.6 * (lamp(wx, wz) - 0.68))
                     let grey = (col.x + col.y + col.z) / 3
