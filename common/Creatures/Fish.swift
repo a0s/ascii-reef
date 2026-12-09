@@ -13,7 +13,6 @@ final class Fish: Veteran {
                          about: "The lowest level the fish swims at, as a share of the highest: 0 all the way down, 1 at the top.",
                          kind: .level(0...1, usual: 0), storedKey: "lowest"),
         ])
-    static let firstId = 0
     static let orange = rgb(255, 126, 26)
     static let deep = rgb(230, 72, 20)
     static let face = rgb(255, 172, 62)
@@ -37,12 +36,6 @@ final class Fish: Veteran {
         let k = place.fishSize / 1.2
         pos = i == 0 ? place.fishStart
             : place.bounds.fit(place.fishStart + V3(Float(i % 2 == 0 ? 1 : -1) * 0.7 * k * Float((i + 1) / 2), 0.25 * k * Float(i), -0.3 * k * Float(i)))
-    }
-
-    /// The body of the first has the one id the one fish always had; each other body one of its own, and each fish two
-    /// more for its fins and its small eye.
-    static func oids(_ index: Int) -> [Range<Int>] {
-        [index == 0 ? 1..<2 : (300 + index)..<(301 + index), (310 + 2 * index)..<(312 + 2 * index)]
     }
 
     static func usualSize(in place: Habitat) -> Float { place.fishSize }

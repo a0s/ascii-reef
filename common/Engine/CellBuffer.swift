@@ -237,6 +237,9 @@ final class CellBuffer {
     }
 }
 
+/// A filling from light to heavy for a hard surface: a shell, the clam's valves, a blade of grass drawn like them.
+let shellRamp: [UInt8] = Array(":=+x#%@".utf8)
+
 /// Character for a rim cell given the inward gradient.
 @inline(__always) func rimGlyph(_ gx: Float, _ gy: Float, round: Bool) -> UInt8 {
     let tx = -gy, ty = gx

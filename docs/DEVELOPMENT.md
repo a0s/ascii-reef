@@ -39,7 +39,7 @@ desktop in `linux/` and the site, with the scenes running in a browser, in
 | `common/Engine/Light.swift` | Where the light of a place comes from, and the map of what it reaches: whoever is low over the floor is drawn once more as the light sees them, and the floor is darker where something is between it and the light, firmly close under it, faintly and wider a little higher. What stands in a place, and the floor's own rises, shade it too: worked out once, the first time the place is drawn, for a spread of rays over the sun or the lamp and the sky the water lights. |
 | `common/Engine/Creature.swift` | What an animal is to the scene: how its species is described to the options, what it is told about the water, the others and the day on each step, and what it has to do. A new animal is written against this file and `Pen.swift` alone. |
 | `common/Engine/Pen.swift` | What an animal draws with and what it is given back. `Pen` has the eye and three things to draw, each in one of the animal's parts: a surface of triangles, a thread thinner than a cell, and a dot smaller than one; the engine sets the material and the object ids. `Patch` is one of its cells once everything is drawn: the light, what its vertices carried, which part, whether it is on a rim, and the same of the cells next to it of that part; `cell` picks the character and colour from that. Neither reaches the rest of the picture. |
-| `common/Engine/Troupe.swift` | The animals of one species in a scene: how many there are, their sizes, and what the options set for them. |
+| `common/Engine/Troupe.swift` | The animals of one species in a scene: how many there are, their sizes, and what the options set for them. The scene gives each animal its `Body.id` and a run of object ids of its own, one for each of its parts, from 2048 up, above those of every place. |
 | `common/Engine/Veteran.swift` | What the three animals that came with the project still get beyond that interface, so that every picture stays as it was. Nothing new uses it. They draw with the pen like any other: none of them writes a character into the picture. |
 | `common/Engine/SwimBounds.swift`, `common/Engine/CrabGround.swift` | Where the fish may swim and where the crab may walk, as each place describes it. |
 | `common/Engine/Reef.swift` | The open reef: light shafts, the sand with its lit crests and ripple marks, drifting specks, bubbles and sea fans, whose branches are threads and whose tips are dots of their own material. |
@@ -170,6 +170,23 @@ scene, two seeds, three sets of options, three moments. Run it before and after
 a change that is not meant to alter the picture and compare the two outputs:
 they must be the same. Compare on one machine only, as frames differ between
 platforms.
+
+A change that is meant to alter what the animals do is held to numbers instead.
+`build/check metrics SEEDS MINUTES` runs the reef, the aquarium and the kelp
+forest without drawing them, each with three sets of options (as the scene
+begins; five of each of the three animals; and those with nine probes besides),
+for that many seeds of that many minutes, and prints one line a measure: how
+deep any two trunks are in one another, how far anyone goes below the sand,
+into the clam, past the glass or out of its room, who stops on its way, how
+fast and how jerkily each goes, how much of the time it is in the picture, and
+what each of the three does that is its own, from the fish's bolt when the crab
+puts its claws up to the jellyfish's beat. The lines named `timing.` depend on
+the machine. `build/check metrics-diff BASE NEW` puts two such reports side by
+side and says of each measure whether the new one is within the tolerances at
+the top of `common/Check/MetricsDiff.swift`; a file of tolerances given after
+the two comes before them. Eight seeds of ten minutes take about four minutes on
+an M2 Max and ten on an M2. Seeds go two apart from the first (`FIRST`, 1 unless given):
+the dice of a place begin alike for an odd seed and the one after it.
 
 ## Looking at a scene on a Mac
 

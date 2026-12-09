@@ -132,24 +132,24 @@ func checkSmallJellyfish() -> (small: Float, usual: Float) {
 /// is nearer than what is there; a part out of range is the nearest there is, so never another's id; a dot outside
 /// the picture or at no depth at all writes nothing; for the light, the depth alone. And a patch gives each part back.
 func checkPen() {
-    let ids = Pen.Ids([2..<5, 10..<12])
+    let ids = Pen.Ids(10..<15)
     let buf = CellBuffer(cols: 8, rows: 4)
     let pen = Pen(buf, Camera(), ids: ids)
     let i = 1 * 8 + 3
     // kept a share of its depth nearer, to show on what it sits on
     let lifted = 2 * (1 - CellBuffer.lift)
     pen.dot(V3(3.5, 1.5, 2), lum: 0.5, par: V3(1, 2, 3), part: 3)
-    expect(buf.mat[i] == Mat.creature && buf.oid[i] == 10 && buf.lum[i] == 0.5 && buf.par[i] == V3(1, 2, 3) && buf.depth[i] == lifted,
+    expect(buf.mat[i] == Mat.creature && buf.oid[i] == 13 && buf.lum[i] == 0.5 && buf.par[i] == V3(1, 2, 3) && buf.depth[i] == lifted,
            "a dot wrote \(buf.mat[i]) \(buf.oid[i]) \(buf.lum[i]) \(buf.par[i]) at \(buf.depth[i])")
     pen.dot(V3(3.2, 1.9, 3), lum: 0.9, par: .zero)
     pen.dot(V3(3.5, 1.5, .nan), lum: 0.9, par: .zero)
     for p in [V3(-0.01, 1, 1), V3(8, 1, 1), V3(1, 4, 1), V3(1, -1e30, 1), V3(.nan, 1, 1), V3(1, .infinity, 1), V3(.nan, .nan, .nan)] {
         pen.dot(p, lum: 1, par: .zero)
     }
-    expect(buf.lum[i] == 0.5 && buf.oid[i] == 10 && buf.mat.filter { $0 != Mat.empty }.count == 1,
+    expect(buf.lum[i] == 0.5 && buf.oid[i] == 13 && buf.mat.filter { $0 != Mat.empty }.count == 1,
            "a dot behind, at no depth or out of the picture wrote something")
     var z: Float = 10
-    for (part, oid) in [(-1, 2), (0, 2), (2, 4), (3, 10), (4, 11), (5, 11), (10_000, 11), (Int.min, 2), (Int.max, 11)] {
+    for (part, oid) in [(-1, 10), (0, 10), (2, 12), (4, 14), (5, 14), (10_000, 14), (Int.min, 10), (Int.max, 14)] {
         z -= 1
         pen.dot(V3(0.5, 0.5, z), lum: 1, par: .zero, part: part)
         expect(buf.oid[0] == UInt16(oid), "part \(part) drew with object id \(buf.oid[0]), not \(oid)")

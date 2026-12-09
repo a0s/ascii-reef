@@ -42,7 +42,7 @@ final class Aquarium: Habitat {
     private let eyeY: Float
     private var stones: [Stone] = []
     private let weed: Weed
-    private let clam: Clam?
+    let clam: Clam?
     private struct Bubble { var p: V3; var v: Float; var ph: Float; var r: Float }
     private struct Speck { var p: V3; var ph: Float }
     private var bubbles: [Bubble] = []
