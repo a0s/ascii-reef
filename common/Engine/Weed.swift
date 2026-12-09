@@ -199,7 +199,7 @@ final class Weed {
             let g = abs(e.gx) + abs(e.gy) < 0.5 ? strokeGlyph(p.y, p.z) : rimGlyph(e.gx, e.gy, round: true)
             return (g, base * ((0.55 + 0.6 * l) * grain))
         }
-        let ramp = Crab.ramp
+        let ramp = shellRamp
         return (ramp[min(Int(pow(l, 0.85) * Float(ramp.count)), ramp.count - 1)], base * ((0.6 + 0.9 * l) * grain))
     }
 }

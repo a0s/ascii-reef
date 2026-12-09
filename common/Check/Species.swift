@@ -346,8 +346,8 @@ func checkTelling() {
     }
 }
 
-/// What the veterans still get beyond the interface: the object ids they always had, their start when the scene is
-/// scattered, the sea fans that go along with the fish, and the silt and the sounds the crabs make.
+/// What the veterans still get beyond the interface: their start when the scene is scattered, the sea fans that go
+/// along with the fish, and the silt and the sounds the crabs make.
 func checkVeterans() {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false) -> ReefScene {
@@ -368,29 +368,14 @@ func checkVeterans() {
     let keys = Creatures.veterans.map { $0.species.key }
     expect(keys == olderSpecies, "the species that came with the project are \(keys), in this order")
     guard let fish = reef.troupe(Fish.species.key), let crab = reef.troupe(Crab.species.key),
-          let jelly = reef.troupe(Jellyfish.species.key) else { expect(false, "the reef has not every veteran"); return }
-    expect(fish.oids == [[1..<2, 310..<312]] + (1..<5).map { [(300 + $0)..<(301 + $0), (310 + 2 * $0)..<(312 + 2 * $0)] },
-           "the fish draw with the object ids \(fish.oids)")
-    expect(crab.oids == [[2..<5, 10..<60]] + (1..<5).map { [(800 + 64 * $0)..<(803 + 64 * $0), (808 + 64 * $0)..<(858 + 64 * $0)] },
-           "the crabs draw with the object ids \(crab.oids)")
-    expect(jelly.oids == (0..<5).map { [(600 + 40 * $0)..<(640 + 40 * $0)] }, "the jellyfish draw with the object ids \(jelly.oids)")
-    expect(crab.firstId == 100 && crab.animals.count == 5, "the crabs are \(crab.animals.count) from \(crab.firstId)")
-    var taken: [Int: String] = [:]
-    for t in reef.troupes {
-        for (i, ids) in t.oids.enumerated() {
-            for id in ids.joined() {
-                if let other = taken[id] { expect(false, "\(t.species.key) \(i) draws with \(id), which is \(other)'s") }
-                taken[id] = "\(t.species.key) \(i)"
-            }
-        }
-    }
+          reef.troupe(Jellyfish.species.key) != nil else { expect(false, "the reef has not every veteran"); return }
     expect(reef.place.dragging.count == 5 && zip(reef.place.dragging, fish.active).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
            "the sea fans go along with \(reef.place.dragging.count) animals, not with the five fish")
     expect(reef.place.movers.count == 10 && reef.place.movers[5] === crab.animals[0],
            "the place is told of its movers in another order")
 
     // every cell of a crab is a character, its legs drawn either way
-    let crabIds = Set(crab.oids.flatMap { $0.joined() })
+    let crabIds = Set(crab.oids.joined())
     for outline in [false, true] {
         let s = scene(.reef, scattered: true, steps: 600, outline: outline)
         var drawn = 0
@@ -438,4 +423,54 @@ func checkVeterans() {
     expect(kinds.contains("dig") && kinds.contains("step") && kinds.contains("snap"), "the crab was heard doing only \(kinds.sorted())")
     expect(heard.silt > 20, "the crab raised no more than \(heard.silt) specks of silt at once")
     expect(quiet.silt == heard.silt && fnv1a(quiet.scene.cells) == fnv1a(heard.scene.cells), "listening to the crab changed what it did")
+}
+
+/// The engine gives out the ids, the same way for every species: each animal one run of object ids, one for each of
+/// its species' parts, from 2048 up, above every id a place draws with and nobody else's; and a `Body.id` of its own.
+func checkIds() {
+    guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
+    for kind in SceneKind.shown {
+        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
+                              density: layout.density, scattered: true)
+        scene.showHUD = false
+        var o = kind.defaults
+        o.fish = true
+        o.crab = true
+        o.jelly = true
+        o.fishCount = 5
+        o.crabCount = 5
+        o.jellyCount = 5
+        var p = SpeciesOptions()
+        p.on = true
+        p.count = Probe.species.most
+        o.set(p, for: Probe.species)
+        o.apply(to: scene)
+        for _ in 0..<120 { scene.advance(1 / 60) }
+        scene.render()
+        var taken: [Int: String] = [:]
+        var bodies = Set<Int>()
+        for t in scene.troupes {
+            expect(t.oids.count == t.animals.count, "\(kind): \(t.species.key) has \(t.oids.count) runs of ids for \(t.animals.count)")
+            for (i, ids) in t.oids.enumerated() {
+                let who = "\(t.species.key) \(i)"
+                expect(ids.count == t.species.parts && ids.lowerBound >= 2048, "\(kind): \(who) draws with the object ids \(ids)")
+                for id in ids {
+                    if let other = taken[id] { expect(false, "\(kind): \(who) draws with \(id), which is \(other)'s") }
+                    taken[id] = who
+                }
+                expect(bodies.insert(t.firstId + i).inserted, "\(kind): \(who) has another's Body.id \(t.firstId + i)")
+            }
+        }
+        var scenery = Set<UInt16>(), stray = Set<UInt16>()
+        for i in 0..<scene.buf.count {
+            let id = scene.buf.oid[i]
+            switch scene.buf.mat[i] {
+            case Mat.empty: break
+            case Mat.creature: if taken[Int(id)] == nil { stray.insert(id) }
+            default: scenery.insert(id)
+            }
+        }
+        expect(scenery.allSatisfy { $0 < 2048 }, "\(kind): the place draws with \(scenery.filter { $0 >= 2048 }.sorted())")
+        expect(stray.isEmpty, "\(kind): cells of animals with the object ids \(stray.sorted()), which are nobody's")
+    }
 }

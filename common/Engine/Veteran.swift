@@ -24,10 +24,6 @@ final class Commons {
 protocol Veteran: Creature {
     /// Made with the scene's commons, where an added species has only its `Birth`.
     init(_ birth: Birth, commons: Commons)
-    /// the object ids the one of this index draws with, as they were before there were troupes: its parts in order
-    static func oids(_ index: Int) -> [Range<Int>]
-    /// where its `Body.id`s begin
-    static var firstId: Int { get }
     /// its dice as it had them before there were troupes; nil for the ones a troupe makes
     static func dice(seed: UInt64, index: Int) -> RNG?
     /// across one in this place before any option, where an added species is `Species.size` × `Habitat.scale`

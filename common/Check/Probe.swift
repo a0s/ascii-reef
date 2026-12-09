@@ -10,7 +10,7 @@ final class Probe: Creature {
     static let species = Species(
         key: "probe", name: "probe", names: "probes",
         about: "A test animal: an egg with a tail fin that wanders about and keeps out of the way.",
-        realm: .water, home: [], size: 0.5, most: 6, parts: 2, heft: 1,
+        realm: .water, home: [], size: 0.5, most: 9, parts: 2, heft: 1,
         knobs: [
             Species.Knob(key: "tail", title: "Tail", about: "How long its tail fin is next to the usual: 0 the usual, -0.5 short, 1 long.",
                  kind: .amount(-0.5...1)),
