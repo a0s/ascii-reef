@@ -52,8 +52,6 @@ protocol Veteran: Creature {
     static var scatterTurn: Int { get }
     /// whether the sea fans go along with the water it drags past
     static var dragsFans: Bool { get }
-    /// whether the sand is darker in a disk under where it stands
-    static var shadesSand: Bool { get }
 }
 
 extension Veteran {
@@ -68,7 +66,6 @@ extension Veteran {
     static func scatter(_ troupe: Troupe, _ dice: inout RNG) {}
     static var scatterTurn: Int { 1 }
     static var dragsFans: Bool { false }
-    static var shadesSand: Bool { false }
 }
 
 extension Creatures {

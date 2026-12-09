@@ -119,7 +119,7 @@ final class Forest: Habitat {
         return (ch("/"), V3(0.16, 0.40, 0.46) * (0.2 + 0.75 * inten))
     }
 
-    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float) -> Bool {
+    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float, lit: ShadowMap) -> Bool {
         let i = r * grid.cols + c
         if buf.mat[i] == Mat.kelp {
             (buf.glyph[i], buf.color[i]) = Kelp.cell(buf, c, r)

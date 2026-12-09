@@ -44,6 +44,9 @@ final class CellBuffer {
     var par: [V3]
     var glyph: [UInt8]
     var color: [V3]
+    /// For a map of what a light reaches: keeps the depth alone, and of the farthest surface, the underside of what
+    /// is between the light and the floor, as the negative of it so that the nearest still wins
+    var undersides = false
 
     init(cols: Int, rows: Int) {
         self.cols = cols
@@ -72,8 +75,10 @@ final class CellBuffer {
     @inline(__always) func plot(_ s: V3, _ g: UInt8, _ c: V3) {
         guard s.x >= 0, s.y >= 0, s.x < Float(cols), s.y < Float(rows) else { return }
         let i = Int(s.y) * cols + Int(s.x)
-        if s.z >= depth[i] { return }
-        depth[i] = s.z
+        let z = undersides ? -s.z : s.z
+        if z >= depth[i] { return }
+        depth[i] = z
+        if undersides { return }
         mat[i] = Mat.direct
         oid[i] = 0
         glyph[i] = g
@@ -103,14 +108,17 @@ final class CellBuffer {
         let span = max(abs(dx), abs(dy))
         if span > 4000 { return }
         let n = max(Int(span.rounded(.up)), 1)
+        let only = undersides
         for k in 0...n {
             let t = Float(k) / Float(n)
             let x = a.x + dx * t, y = a.y + dy * t
             guard x >= 0, y >= 0, x < Float(cols), y < Float(rows) else { continue }
             let i = Int(y) * cols + Int(x)
-            let z = a.z + (b.z - a.z) * t
+            let along = a.z + (b.z - a.z) * t
+            let z = only ? -along : along
             if z >= depth[i] { continue }
             depth[i] = z
+            if only { continue }
             mat[i] = m
             oid[i] = id
             lum[i] = lumA + (lumB - lumA) * t
@@ -133,6 +141,7 @@ final class CellBuffer {
         if c0 > c1 || r0 > r1 { return }
         let inv = 1 / area
         let e: Float = -1e-4
+        let only = undersides
         for r in r0...r1 {
             let py = Float(r) + 0.5
             for cc in c0...c1 {
@@ -141,10 +150,12 @@ final class CellBuffer {
                 let w1 = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) * inv
                 let w2 = 1 - w0 - w1
                 if w0 < e || w1 < e || w2 < e { continue }
-                let z = w0 * a.s.z + w1 * b.s.z + w2 * c.s.z
+                let at = w0 * a.s.z + w1 * b.s.z + w2 * c.s.z
+                let z = only ? -at : at
                 let i = r * cols + cc
                 if z >= depth[i] { continue }
                 depth[i] = z
+                if only { continue }
                 mat[i] = m
                 oid[i] = id
                 lum[i] = w0 * a.lum + w1 * b.lum + w2 * c.lum

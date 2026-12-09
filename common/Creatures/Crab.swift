@@ -267,7 +267,6 @@ final class Crab: Veteran {
     }
 
     static let scatterTurn = 0
-    static let shadesSand = true
 
     var size: Float {
         get { W }

@@ -12,7 +12,6 @@ final class Reef: Habitat {
     private(set) var cam = Camera()
     var movers: [Mover] = []
     var dragging: [(pos: V3, vel: V3)] = []
-    var shadows: [V3] = []
     let crabStart: V3
     let fishStart: V3
 
@@ -228,7 +227,7 @@ final class Reef: Habitat {
     }
 
     /// Sand at a cell of the seabed: light drifting over it, slopes lit from the left, ripple marks up close.
-    private func sand(_ buf: CellBuffer, _ c: Int, _ r: Int, _ i: Int, _ time: Float) -> (UInt8, V3) {
+    private func sand(_ buf: CellBuffer, _ c: Int, _ r: Int, _ i: Int, _ time: Float, _ lit: ShadowMap) -> (UInt8, V3) {
         let cols = grid.cols
         let p = buf.par[i], zd = buf.depth[i]
         let e = seabed.spread(p.x, p.z)
@@ -259,12 +258,25 @@ final class Reef: Habitat {
             let ex = p.x / (anemone.rx * 1.25), ez = p.z / 1.0
             b *= 0.15 + 0.85 * smooth(0.45, 1.25, (ex * ex + ez * ez).squareRoot())
         }
-        for at in shadows {
-            let dx = p.x - at.x, dz = (p.z - at.z) * 1.3
-            b *= 0.2 + 0.8 * smooth(0.12, 0.42, (dx * dx + dz * dz).squareRoot())
-        }
+        if lit.near(p) { b *= 0.2 + 0.8 * lit.reaches(onFloor(c, r, from: zd)) }
         if b <= 0.1 { return (0, .zero) }
         return (b > 0.52 ? ch(":") : ch("."), V3(0.56, 0.58, 0.68) * (0.3 + 0.55 * min(b, 1.3)))
+    }
+
+    /// Where the eye's ray through the middle of a cell meets the floor, looked for from the depth the floor was drawn
+    /// at: that depth goes in steps, and a shadow's edge would jump with them as the eye drifts.
+    private func onFloor(_ c: Int, _ r: Int, from depth: Float) -> V3 {
+        let dx = (Float(c) + 0.5 - cam.cx) / (cam.focal * cam.aspect), dy = (cam.cy - Float(r) - 0.5) / cam.focal
+        @inline(__always) func above(_ d: Float) -> Float {
+            cam.pos.y + dy * d - seabed.height(cam.pos.x + dx * d, cam.pos.z - d)
+        }
+        var d = depth
+        for _ in 0..<2 {
+            let g = above(d), slope = (above(d + 0.01) - g) / 0.01
+            guard abs(slope) > 1e-4 else { break }
+            d -= clampf(g / slope, -0.1, 0.1)
+        }
+        return V3(cam.pos.x + dx * d, seabed.height(cam.pos.x + dx * d, cam.pos.z - d), cam.pos.z - d)
     }
 
     private func drawSnow(_ buf: CellBuffer, _ time: Float) {
@@ -310,7 +322,7 @@ final class Reef: Habitat {
         return (0, .zero)
     }
 
-    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t time: Float) -> Bool {
+    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t time: Float, lit: ShadowMap) -> Bool {
         let i = r * grid.cols + c
         switch buf.mat[i] {
         case Mat.empty:
@@ -318,7 +330,7 @@ final class Reef: Habitat {
             return false
 
         case Mat.sand:
-            var (g, col) = sand(buf, c, r, i, time)
+            var (g, col) = sand(buf, c, r, i, time, lit)
             if g == 0 { (g, col) = background(c, r, time) }
             buf.glyph[i] = g
             buf.color[i] = col

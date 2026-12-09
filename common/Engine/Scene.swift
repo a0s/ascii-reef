@@ -80,6 +80,8 @@ final class ReefScene {
     private let blurAcross: (Int, Int)
     private let blurDown: Int
     private let density: Float
+    /// what the light of the place reaches in this frame
+    let shadows: ShadowMap
 
     /// `scattered`: the animals begin anywhere they might be, not at the one place the scene gives each.
     init(cols: Int, rows: Int, cellAspect: Float, seed: UInt64, kind: SceneKind = .reef, density: Float = 1,
@@ -108,6 +110,7 @@ final class ReefScene {
         case .reef, .stage, .water:
             place = Reef(grid: grid, seed: seed, rng: &rng, bare: kind != .reef, open: kind == .water, hidden: hidden)
         }
+        shadows = ShadowMap(place.light)
         stirRng = RNG(seed ^ 0x5717)
         commons = Commons(place: place, dice: rng)
         commons.raise = { [unowned self] at, force, dug, dice in self.raise(at: at, force: force, dig: dug, dice: &dice) }
@@ -182,7 +185,6 @@ final class ReefScene {
         guests.removeAll(keepingCapacity: true)
         guestTags.removeAll(keepingCapacity: true)
         var dragging: [(pos: V3, vel: V3)] = []
-        var shadows: [V3] = []
         var movers: [Mover] = []
         for (n, t) in troupes.enumerated() {
             for (i, a) in t.active.enumerated() {
@@ -191,12 +193,10 @@ final class ReefScene {
                 guestTags.append((t.species.key, t.firstId + i, t.species.heft, t.species.realm == .floor, t.veteran != nil, k))
                 movers.append(t.veteran != nil ? a : kept[k])
                 if t.veteran?.dragsFans == true { dragging.append((kept[k].pos, kept[k].vel)) }
-                if t.veteran?.shadesSand == true { shadows.append(kept[k].pos) }
             }
         }
         place.movers = movers
         place.dragging = dragging
-        place.shadows = shadows
     }
 
     private func tick(_ h: Float) {
@@ -222,7 +222,7 @@ final class ReefScene {
                                alarm: clamp01(g.alarm), mood: g.mood, mover: tag.veteran ? g : k))
         }
         return World(time: time, clock: clock, scene: kind, room: room, current: place.current(time), bodies: bodies,
-                     light: lightDir, stirred: stirred)
+                     light: shadows.light.toward, stirred: stirred)
     }
 
     /// A species' turn: told afresh where everyone is now, then those that came with the project make room among
@@ -387,8 +387,9 @@ final class ReefScene {
     func render() {
         cast()
         place.look(time)
-        buf.clear()
         let seen = guests.isEmpty ? nil : makeWorld()
+        castShadows(seen)
+        buf.clear()
         place.draw(buf, t: time, cast: { cam in
             if let world = seen { for g in guests { g.draw(buf, cam, world: world) } }
         }, silt: drawSilt)
@@ -398,6 +399,27 @@ final class ReefScene {
         hudLine = nil
         if showHUD { drawHUD() }
         pack()
+    }
+
+    /// Everyone low enough over the floor for their shadow to be seen, drawn once more as the light sees them.
+    private func castShadows(_ world: World?) {
+        guard place.walkable, let world = world else { return shadows.clear() }
+        var casters: [(at: V3, extent: Float)] = []
+        var who: [Creature] = []
+        let reach = shadows.light.farthest
+        for (g, tag) in zip(guests, guestTags) {
+            let at = kept[tag.k].pos
+            let radius = Kept.measure(g.radius), along = Kept.measure(g.reach)
+            // as low as its body goes, the line through its middle tilted as it is
+            let low = at.y - radius - along * abs(Kept.unit(g.facing).y)
+            guard low - seabed.height(at.x, at.z) < reach else { continue }
+            // what sticks out of its trunk, legs and fins, reaches about half its size further
+            casters.append((at, radius + max(along, 0.5 * Kept.measure(g.size))))
+            who.append(g)
+        }
+        shadows.make(casters, floor: seabed.height) { map, eye in
+            for g in who { g.draw(map, eye, world: world) }
+        }
     }
 
     private func drawSilt(_ cam: Camera) {
@@ -439,7 +461,7 @@ final class ReefScene {
                     n += 1
 
                 case Mat.empty:
-                    if place.resolve(buf, c, r, t: time) { n += 1 }
+                    if place.resolve(buf, c, r, t: time, lit: shadows) { n += 1 }
 
                 case Mat.creature:
                     saneLight(i)
@@ -457,7 +479,7 @@ final class ReefScene {
 
                 default:
                     saneLight(i)
-                    if place.resolve(buf, c, r, t: time) { n += 1 }
+                    if place.resolve(buf, c, r, t: time, lit: shadows) { n += 1 }
                 }
             }
         }

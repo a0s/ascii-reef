@@ -181,6 +181,9 @@ let probes = checkProbes()
 checkKeepingApart()
 checkTelling()
 checkVeterans()
+Creatures.all.append(Ball.self)
+let astray = checkShadows()
+Creatures.all.removeLast()
 Creatures.all.append(Rogue.self)
 let faults = checkRogue()
 Creatures.all.removeLast()
@@ -195,10 +198,13 @@ print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) op
       + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
       + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface, "
       + "\(veterans == 1 ? "keeps its" : "keep their") keys and object ids and still \(veterans == 1 ? "gets" : "get") what the seam "
-      + "gives (the start when scattered, the sea fans, the shadows, the silt and the sounds of the crabs); "
+      + "gives (the start when scattered, the sea fans, the silt and the sounds of the crabs); "
       + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
       + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
       + "draws \(probes) cells or more in every scene, keeps to its room and out of the others; "
+      + "whoever is low over the sand darkens it under them, \(String(format: "%.3f", astray)) from where the light puts the "
+      + "shadow, and high in the water not at all; a crab's shadow is about as large as the crab seen from the light, and "
+      + "drawing everyone again for the light changes nothing anyone does; "
       + "nothing an animal hands the scene that is not a number, or is out of all measure, in any of \(faults) places it can, "
       + "stops it, dims the glow or reaches another animal; the smallest jellyfish swim at \(String(format: "%.2f", pace.small)) "
       + "at most, those of the usual size at \(String(format: "%.2f", pace.usual))")

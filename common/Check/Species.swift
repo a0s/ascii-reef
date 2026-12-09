@@ -347,8 +347,7 @@ func checkTelling() {
 }
 
 /// What the veterans still get beyond the interface: the object ids they always had, their start when the scene is
-/// scattered, the sea fans that go along with the fish, the shadows of the crabs, and the silt and the sounds the
-/// crabs make.
+/// scattered, the sea fans that go along with the fish, and the silt and the sounds the crabs make.
 func checkVeterans() {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false) -> ReefScene {
@@ -387,8 +386,6 @@ func checkVeterans() {
     }
     expect(reef.place.dragging.count == 5 && zip(reef.place.dragging, fish.active).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
            "the sea fans go along with \(reef.place.dragging.count) animals, not with the five fish")
-    expect(reef.place.shadows.count == 5 && zip(reef.place.shadows, crab.active).allSatisfy { $0 == $1.pos },
-           "the sand is darker under \(reef.place.shadows.count) places, not under the five crabs")
     expect(reef.place.movers.count == 10 && reef.place.movers[5] === crab.animals[0],
            "the place is told of its movers in another order")
 

@@ -11,12 +11,13 @@ final class Aquarium: Habitat {
     var bounds: SwimBounds
     private(set) var cam = Camera()
     var movers: [Mover] = []
-    var shadows: [V3] = []
     let crabStart: V3
     let fishStart: V3
     let fishSize: Float = 0.52
     /// everything is said in characters on dark water, as on the reef: no light behind them
     let water = (top: V3(0.006, 0.016, 0.044), deep: V3(0.002, 0.005, 0.014))
+    /// the lamp a little over the water, aimed at `lampAt`: what stands to one side of it throws its shadow outwards
+    let light: Light
 
     static let stoneRamp: [UInt8] = Array(".:;=+*#".utf8)
 
@@ -171,6 +172,10 @@ final class Aquarium: Habitat {
                             home: 1, homeZ: 0.7)
         let slab = self.stones[0]
         lampAt = V3(0.5 * slab.x, 0, zF - 0.85)
+        var over = Light(lamp: lampAt + V3(0, top + 0.5, 0), aim: V3(lampAt.x, seabed.height(lampAt.x, lampAt.z), lampAt.z))
+        // the crab is as large here as on the reef, and twice as close
+        over.grain = 0.02
+        light = over
         ground.haunts = [
             (V3(-side * 0.15 * wide, 0, zF - 0.5), 0.45, 3),
             (V3(slab.x, 0, slab.z), 0.1, 3),
@@ -349,16 +354,6 @@ final class Aquarium: Habitat {
         return 0.68 + 0.5 * exp(-dx * dx - dz * dz)
     }
 
-    /// How much of the lamp's light reaches a place on the floor: less under whoever stands there.
-    private func shade(_ x: Float, _ z: Float) -> Float {
-        var light: Float = 1
-        for at in shadows {
-            let dx = x - at.x, dz = (z - at.z) * 1.2
-            light *= 0.3 + 0.7 * smooth(0.1, 0.4, (dx * dx + dz * dz).squareRoot())
-        }
-        return light
-    }
-
     /// It is darker on the sand right beside a stone.
     private func nook(_ x: Float, _ z: Float) -> Float {
         for (dx, dz) in [(Float(0.05), Float(0)), (-0.05, 0), (0, -0.07), (0, 0.04)] where seabed.stone(x + dx, z + dz) != 0 {
@@ -367,7 +362,7 @@ final class Aquarium: Habitat {
         return 1
     }
 
-    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float) -> Bool {
+    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float, lit: ShadowMap) -> Bool {
         let i = r * grid.cols + c
         let p = buf.par[i]
         let x = p.x
@@ -378,11 +373,11 @@ final class Aquarium: Habitat {
 
         case Mat.sand:
             // coral sand: grains close together by the glass and thinning out to the back
-            let lit = shade(x, p.z) * nook(x, p.z) * lamp(x, p.z)
-            let light = caustic(x, p.z, t) * lit
+            let shone = (0.3 + 0.7 * lit.reaches(p)) * nook(x, p.z) * lamp(x, p.z)
+            let light = caustic(x, p.z, t) * shone
             let grain = hash01(c, r)
             let near = smooth(zB, zF, p.z)
-            (buf.glyph[i], buf.color[i]) = sand(light: light, lit: lit, grain: grain, near: near, at: p, depth: buf.depth[i])
+            (buf.glyph[i], buf.color[i]) = sand(light: light, lit: shone, grain: grain, near: near, at: p, depth: buf.depth[i])
             return false
 
         case Mat.stone:
@@ -392,7 +387,7 @@ final class Aquarium: Habitat {
             // lit from above and from one side, so it is round
             var l = 0.05 + 0.8 * max(0, simd_dot(n, sideLight)) + 0.1 * n.y
             l += 0.5 * caustic(x, p.z, t) * n.y * n.y
-            l = min(l * shade(x, p.z) * (0.6 + 0.4 * cam.fog(buf.depth[i])), 1)
+            l = min(l * (0.3 + 0.7 * lit.reaches(p)) * (0.6 + 0.4 * cam.fog(buf.depth[i])), 1)
             buf.lum[i] = l
             // a pink crust in patches where it faces the lamp
             var tint = stone.tint

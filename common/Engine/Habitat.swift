@@ -58,8 +58,6 @@ protocol Habitat: AnyObject {
     var movers: [Mover] { get set }
     /// where those whose wake the sea fans go along with are, and how fast they go
     var dragging: [(pos: V3, vel: V3)] { get set }
-    /// where those stand that darken the sand under them
-    var shadows: [V3] { get set }
     var crabStart: V3 { get }
     /// whether there is a floor to walk on
     var walkable: Bool { get }
@@ -69,13 +67,16 @@ protocol Habitat: AnyObject {
     func current(_ t: Float) -> V3
     /// the water behind everything, at the top of the picture and at its bottom
     var water: (top: V3, deep: V3) { get }
+    /// where its light comes from
+    var light: Light { get }
 
     func step(dt: Float, t: Float, rng: inout RNG)
     func look(_ t: Float)
     /// Draws everything. `cast` draws the animals as an eye sees them, `silt` what they raised from the floor.
     func draw(_ buf: CellBuffer, t: Float, cast: (Camera) -> Void, silt: (Camera) -> Void)
-    /// The character and colour of a cell that is water, floor or something of this place. True if it is a character of an object.
-    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float) -> Bool
+    /// The character and colour of a cell that is water, floor or something of this place, `lit` saying how much of
+    /// the light reaches a point. True if it is a character of an object.
+    func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float, lit: ShadowMap) -> Bool
     /// After every cell has its character: light that falls on whole surfaces, per cell.
     func finish(_ buf: CellBuffer, backdrop: inout [V3], t: Float)
 }
@@ -85,13 +86,10 @@ extension Habitat {
         get { [] }
         set {}
     }
-    var shadows: [V3] {
-        get { [] }
-        set {}
-    }
     var fishSize: Float { 1.2 }
     var walkable: Bool { true }
     func current(_ t: Float) -> V3 { .zero }
     var water: (top: V3, deep: V3) { (V3(0.016, 0.026, 0.050), V3(0.004, 0.006, 0.012)) }
+    var light: Light { Light(sun: lightDir) }
     func finish(_ buf: CellBuffer, backdrop: inout [V3], t: Float) {}
 }
