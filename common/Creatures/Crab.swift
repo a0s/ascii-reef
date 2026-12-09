@@ -18,9 +18,8 @@ final class Crab: Veteran {
     /// shell width in world units
     static let baseW: Float = 0.28
     private(set) var W = Crab.baseW
-    let shellOid: UInt16
-    let eyeOid: UInt16
-    let limbOid: UInt16
+    /// its parts: the shell, the two eyes, then the legs, claws, stalks and mouth plates, each at its place from `limb`
+    static let shell = 0, eye = 1, limb = 3
     static let ramp: [UInt8] = Array(":=+x#%@".utf8)
 
     static let red = rgb(236, 62, 46)
@@ -203,9 +202,6 @@ final class Crab: Veteran {
         self.commons = commons
         let start = commons.place.crabStart, g = commons.place.ground
         W = birth.size
-        shellOid = birth.oid
-        eyeOid = birth.oid + 1
-        limbOid = birth.oid + 8
         dice = birth.dice
         id = birth.id
         first = birth.kin.first as? Crab
@@ -1100,14 +1096,13 @@ final class Crab: Veteran {
         return (lerp(lerp(Crab.deep, Crab.red, smooth(-0.05, 0.16, p.y)), Crab.orange, 0.5 * smooth(0.55, 0.8, mottle)), 0)
     }
 
-    /// A leg, a claw or a plate of the mouth by its object id, or else the shell or an eye.
-    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3) {
-        let i = r * buf.cols + c
-        let l = buf.lum[i], p = buf.par[i], id = buf.oid[i]
+    /// A leg, a claw or a plate of the mouth by its part, or else the shell or an eye.
+    func cell(_ patch: Patch) -> (glyph: UInt8, color: V3) {
+        let l = patch.lum, p = patch.par, part = patch.part
         let fill = Crab.ramp[min(Int(pow(l, 0.85) * Float(Crab.ramp.count)), Crab.ramp.count - 1)]
-        if id >= limbOid {
+        if part >= Crab.limb {
             let base = Crab.limbColor(p.x)
-            let e = buf.rim(c, r)
+            let e = patch.rim()
             if p.x < 2 && !outlinedLegs {
                 // a leg is a bundle of strokes that run along it, darker at its edges
                 return (strokeGlyph(p.y, p.z), base * ((0.42 + 0.58 * l) * (e.edge ? 0.5 : 1)))
@@ -1115,11 +1110,11 @@ final class Crab: Veteran {
             if e.edge { return (rimGlyph(e.gx, e.gy, round: true), base * (0.42 + 0.58 * l)) }
             return (fill, base * (0.4 + 0.66 * l))
         }
-        let eye = id != shellOid
+        let eye = part != Crab.shell
         let (base, mark) = skin(p, eye: eye)
         if mark == 2 { return (ch("@"), base) }
         if eye { return (ch("0"), base * min(1, 0.55 + 0.6 * l)) }
-        let e = buf.rim(c, r)
+        let e = patch.rim()
         // only the sides get an outline: the shell is a few rows high
         if e.edge && abs(e.gx) > abs(e.gy) { return (e.gx > 0 ? ch("(") : ch(")"), base * (0.4 + 0.6 * l)) }
         return (fill, base * (0.4 + 0.66 * l))
@@ -1158,8 +1153,8 @@ final class Crab: Veteran {
     }
 
     /// A closed surface from rings of points, the first and the last ring being its two ends.
-    private func surface(_ buf: CellBuffer, _ cam: Camera, _ P: [V3], _ LP: [V3], rings: Int, around: Int,
-                         centre: V3, oid: UInt16, time: Float) {
+    private func surface(_ pen: Pen, _ P: [V3], _ LP: [V3], rings: Int, around: Int, centre: V3, part: Int, time: Float) {
+        let cam = pen.cam
         var V = [Vtx](repeating: Vtx(s: .zero, lum: 0, p: .zero), count: rings * around)
         for i in 0..<rings {
             let ia = max(i - 1, 0), ib = min(i + 1, rings - 1)
@@ -1179,16 +1174,16 @@ final class Crab: Veteran {
                 let jb = (j + 1) % around
                 let a = V[i * around + j], b = V[(i + 1) * around + j]
                 let c = V[i * around + jb], d = V[(i + 1) * around + jb]
-                buf.tri(a, b, c, mat: Mat.creature, oid: oid)
-                buf.tri(c, b, d, mat: Mat.creature, oid: oid)
+                pen.surface(a, b, c, part: part)
+                pen.surface(c, b, d, part: part)
             }
         }
     }
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, world: World) { draw(buf, cam, time: world.time) }
+    func draw(_ pen: Pen, world: World) { draw(pen, time: world.time) }
 
-    private func draw(_ buf: CellBuffer, _ cam: Camera, time: Float) {
-
+    private func draw(_ pen: Pen, time: Float) {
+        let cam = pen.cam
         // the shell: flat, squarish, higher above than below
         let NA = 10, NT = 20
         var P = [V3](repeating: .zero, count: NA * NT)
@@ -1204,15 +1199,15 @@ final class Crab: Veteran {
                 P[i * NT + j] = world(lp)
             }
         }
-        surface(buf, cam, P, LP, rings: NA, around: NT, centre: pos, oid: shellOid, time: time)
+        surface(pen, P, LP, rings: NA, around: NT, centre: pos, part: Crab.shell, time: time)
 
         // two plates hang over its mouth, hinged at the top; they part when it chews
         for (i, side) in [Float(-1), 1].enumerated() {
             let g = gape * (i == 0 ? 1 : 0.6 + 0.4 * sin(chewPhase * 0.37))
-            tube(buf, cam,
+            tube(pen,
                  [world(V3(0.42, 0.0, side * 0.045)), world(V3(0.455, -0.06, side * (0.05 + 0.03 * g))),
                   world(V3(0.43 + 0.03 * g, -0.125, side * (0.04 + 0.07 * g)))],
-                 [0.04 * W, 0.05 * W, 0.035 * W], [4.0, 4.3, 4.8], oid: limbOid + 40 + UInt16(i), time: time)
+                 [0.04 * W, 0.05 * W, 0.035 * W], [4.0, 4.3, 4.8], part: Crab.limb + 40 + i, time: time)
         }
 
         // eyes on stalks at the front corners: the stalks bend the way the eyes look, and now and then one folds down
@@ -1229,8 +1224,8 @@ final class Crab: Veteran {
                 stalk.append(world(V3(lerp(foot.x, top.x, bend), lerp(foot.y, top.y, s), lerp(foot.z, top.z, bend))))
             }
             let eye = stalk[3]
-            tube(buf, cam, stalk, [0.05 * W, 0.045 * W, 0.042 * W, 0.04 * W], [0.5, 0.5, 0.5, 0.5],
-                 oid: limbOid + 30 + UInt16(i), time: time)
+            tube(pen, stalk, [0.05 * W, 0.045 * W, 0.042 * W, 0.04 * W], [0.5, 0.5, 0.5, 0.5],
+                 part: Crab.limb + 30 + i, time: time)
             let gaze = norm(F * e.look.x + U * e.look.y + S * e.look.z, F)
             let over = norm(U - gaze * simd_dot(U, gaze), F)
             let across = simd_cross(gaze, over)
@@ -1246,7 +1241,7 @@ final class Crab: Veteran {
                     Q[r * K + k] = eye + (gaze * lp.x + over * lp.y + across * lp.z) * (0.095 * W)
                 }
             }
-            surface(buf, cam, Q, LQ, rings: R, around: K, centre: eye, oid: eyeOid + UInt16(i), time: time)
+            surface(pen, Q, LQ, rings: R, around: K, centre: eye, part: Crab.eye + i, time: time)
         }
 
         for (i, l) in legs.enumerated() {
@@ -1255,14 +1250,13 @@ final class Crab: Veteran {
             // and each leg is lit a little differently from the next, so they do not merge
             let lit: Float = (simd_dot(foot - pos, cam.pos - pos) > 0 ? 1 : 0.7) * (i % 2 == 0 ? 1 : 0.8)
             let (pts, rad, tone) = legCurve(hip, knee, foot, l)
-            tube(buf, cam, pts, rad, tone, oid: limbOid + UInt16(i), lit: lit, time: time)
+            tube(pen, pts, rad, tone, part: Crab.limb + i, lit: lit, time: time)
         }
 
         for (i, c) in claws.enumerated() {
-            let n = UInt16(i)
             let (sh, elbow, wrist, hand, dir) = joints(c)
-            tube(buf, cam, [sh, elbow, wrist], [0.07 * W, 0.065 * W, 0.06 * W], [0.05, 0.15, 0.25],
-                 oid: limbOid + 10 + n, time: time)
+            tube(pen, [sh, elbow, wrist], [0.07 * W, 0.065 * W, 0.06 * W], [0.05, 0.15, 0.25],
+                 part: Crab.limb + 10 + i, time: time)
 
             // raised claws open towards each other, lowered ones upwards
             let wide = lerp(U, S * -c.side, rear)
@@ -1270,15 +1264,15 @@ final class Crab: Veteran {
             func at(_ along: Float, _ off: Float) -> V3 { hand + (dir * along + across * off) * W }
 
             // the palm runs into the finger that does not move
-            tube(buf, cam, [at(-0.17, 0), at(-0.05, 0.01), at(0.09, -0.02), at(0.23, -0.1), at(0.4, -0.09)],
+            tube(pen, [at(-0.17, 0), at(-0.05, 0.01), at(0.09, -0.02), at(0.23, -0.1), at(0.4, -0.09)],
                  [0.07 * W, 0.13 * W, 0.115 * W, 0.06 * W, 0.018 * W], [2.0, 2.1, 2.3, 2.7, 3.0],
-                 oid: limbOid + 12 + n, time: time)
+                 part: Crab.limb + 12 + i, time: time)
 
             let hinge = at(0.09, 0.07)
             let along = dir * cos(c.open) + across * sin(c.open)
             let out = across * cos(c.open) - dir * sin(c.open)
-            tube(buf, cam, [hinge, hinge + (along * 0.15 + out * 0.035) * W, hinge + along * (0.32 * W)],
-                 [0.065 * W, 0.05 * W, 0.014 * W], [2.4, 2.7, 3.0], oid: limbOid + 14 + n, time: time)
+            tube(pen, [hinge, hinge + (along * 0.15 + out * 0.035) * W, hinge + along * (0.32 * W)],
+                 [0.065 * W, 0.05 * W, 0.014 * W], [2.4, 2.7, 3.0], part: Crab.limb + 14 + i, time: time)
         }
     }
 
@@ -1318,8 +1312,8 @@ final class Crab: Veteran {
     }
 
     /// A round limb through `pts`, as thick as `rad` at each of them; `tone` picks the colour along it.
-    private func tube(_ buf: CellBuffer, _ cam: Camera, _ pts: [V3], _ rad: [Float], _ tone: [Float],
-                      oid: UInt16, lit: Float = 1, time: Float) {
+    private func tube(_ pen: Pen, _ pts: [V3], _ rad: [Float], _ tone: [Float], part: Int, lit: Float = 1, time: Float) {
+        let cam = pen.cam
         let n = pts.count, K = 8
         var ring = [(s: V3, lum: Float)](repeating: (.zero, 0), count: n * K)
         var sc = [V3](repeating: .zero, count: n)
@@ -1349,14 +1343,14 @@ final class Crab: Veteran {
                 let v1 = Vtx(s: ring[(k + 1) * K + j].s, lum: ring[(k + 1) * K + j].lum, p: pb)
                 let v2 = Vtx(s: ring[k * K + jb].s, lum: ring[k * K + jb].lum, p: pa)
                 let v3 = Vtx(s: ring[(k + 1) * K + jb].s, lum: ring[(k + 1) * K + jb].lum, p: pb)
-                buf.tri(v0, v1, v2, mat: Mat.creature, oid: oid)
-                buf.tri(v2, v1, v3, mat: Mat.creature, oid: oid)
+                pen.surface(v0, v1, v2, part: part)
+                pen.surface(v2, v1, v3, part: part)
             }
             // the centre line keeps a limb thinner than a cell from breaking up
             var p0 = sc[k], p1 = sc[k + 1]
             p0.z += 0.01
             p1.z += 0.01
-            buf.thread(p0, p1, mat: Mat.creature, oid: oid, lumA: mid[k], lumB: mid[k + 1], par: (pa + pb) / 2)
+            pen.thread(p0, p1, lumA: mid[k], lumB: mid[k + 1], par: (pa + pb) / 2, part: part)
         }
     }
 }

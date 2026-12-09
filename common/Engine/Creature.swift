@@ -36,7 +36,7 @@ struct Species {
     let size: Float
     /// how many there can be at most, 1...9
     let most: Int
-    /// how many object ids one animal draws with, 1...64: parts with their own outline need ids of their own
+    /// how many parts one animal draws with, 1...64: a part gets a rim of its own where it lies on another
     let parts: Int
     /// how hard it is to push aside when it is in another's way: a fish is 1, a crab 3, a jellyfish 0.4
     let heft: Float
@@ -289,8 +289,6 @@ struct Birth {
     let index: Int
     /// its `Body.id`
     let id: Int
-    /// the first of the `Species.parts` object ids that are its own
-    let oid: UInt16
     /// its own dice, the same for the same scene every time: use them for everything random
     var dice: RNG
     /// across its body, as it will be set
@@ -332,10 +330,10 @@ protocol Creature: Mover {
     func wake(world: World)
     /// Moved out of something it ran into, or back into the room.
     func shove(_ by: V3)
-    /// Draws it with `Mat.creature` and its own object ids.
-    func draw(_ buf: CellBuffer, _ cam: Camera, world: World)
+    /// Draws it, as `pen.cam` sees it.
+    func draw(_ pen: Pen, world: World)
     /// The character and colour of one of its cells, once everything is drawn.
-    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3)
+    func cell(_ patch: Patch) -> (glyph: UInt8, color: V3)
 }
 
 extension Creature {

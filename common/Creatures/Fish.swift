@@ -24,8 +24,6 @@ final class Fish: Veteran {
     static let ramp: [UInt8] = Array("-=+#@&%8BQ$".utf8)
     /// body length in world units
     var size: Float
-    /// tells this fish from another one in front of it
-    let oid: UInt16
     /// how far down it swims: see `SwimBounds.lowest`
     private var lowest: Float = 0
     private let commons: Commons
@@ -33,7 +31,6 @@ final class Fish: Veteran {
     init(_ birth: Birth, commons: Commons) {
         self.commons = commons
         size = birth.size
-        oid = birth.oid
         let place = commons.place, i = birth.index
         let k = place.fishSize / 1.2
         pos = i == 0 ? place.fishStart
@@ -495,7 +492,7 @@ final class Fish: Veteran {
 
     // MARK: drawing
 
-    private func ray(_ buf: CellBuffer, _ cam: Camera, _ a: V3, _ m: V3, _ b: V3, _ bright: Float) {
+    private func ray(_ glyphs: Pen.Glyphs, _ cam: Camera, _ a: V3, _ m: V3, _ b: V3, _ bright: Float) {
         let n = 7
         var prev = cam.project(a)
         for k in 1...n {
@@ -503,18 +500,19 @@ final class Fish: Veteran {
             let ab = lerp(a, m, q), mb = lerp(m, b, q)
             let cur = cam.project(lerp(ab, mb, q))
             let col = Fish.finColor(q - 0.5 / Float(n)) * (bright * (0.45 + 0.55 * cam.fog(cur.z)))
-            buf.stroke(prev, cur, col)
+            glyphs.stroke(prev, cur, col)
             prev = cur
         }
     }
 
-    private func ray(_ buf: CellBuffer, _ cam: Camera, _ a: V3, _ b: V3, _ bright: Float) {
-        ray(buf, cam, a, (a + b) * 0.5, b, bright)
+    private func ray(_ glyphs: Pen.Glyphs, _ cam: Camera, _ a: V3, _ b: V3, _ bright: Float) {
+        ray(glyphs, cam, a, (a + b) * 0.5, b, bright)
     }
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, world: World) { draw(buf, cam, time: world.time) }
+    func draw(_ pen: Pen, world: World) { draw(pen, time: world.time) }
 
-    private func draw(_ buf: CellBuffer, _ cam: Camera, time: Float) {
+    private func draw(_ pen: Pen, time: Float) {
+        let cam = pen.cam
         // body
         let NS = 34, NT = 22
         var P = [V3](repeating: .zero, count: NS * NT)
@@ -568,10 +566,12 @@ final class Fish: Veteran {
                 let jb = (j + 1) % NT
                 let a = V[i * NT + j], b = V[(i + 1) * NT + j]
                 let c = V[i * NT + jb], d = V[(i + 1) * NT + jb]
-                buf.tri(a, b, c, mat: Mat.creature, oid: oid)
-                buf.tri(c, b, d, mat: Mat.creature, oid: oid)
+                pen.surface(a, b, c)
+                pen.surface(c, b, d)
             }
         }
+        // the eyes and the fins are still characters of their own: the debt in `Pen.veteranGlyphs`
+        guard let glyphs = pen.veteranGlyphs else { return }
 
         // eyes: one sure mark each, the near one wins the depth test
         for side in [Float(-1), 1] {
@@ -585,7 +585,7 @@ final class Fish: Veteran {
             let cols = Fish.eyeR * size * cam.focal * cam.aspect / sp.z
             if cols > 1.2 { continue }
             sp.z -= 0.012
-            buf.plot(sp, ch("@"), Fish.eyeTint)
+            glyphs.plot(sp, ch("@"), Fish.eyeTint)
         }
 
         let lit: Float = 0.95
@@ -614,7 +614,7 @@ final class Fish: Veteran {
             let flutter = 0.012 * sin(phase * 1.3 - 9 * u)
             let a = world(0.5 - s, y0, lateral(s))
             let b = world(0.5 - st, y0 + h, lateral(st + 0.04) + flutter)
-            ray(buf, cam, a, b, lit)
+            ray(glyphs, cam, a, b, lit)
         }
 
         // anal fin
@@ -627,7 +627,7 @@ final class Fish: Veteran {
             let st = s + h * 0.45
             let a = world(0.5 - s, y0, lateral(s))
             let b = world(0.5 - st, y0 - h, lateral(st + 0.04))
-            ray(buf, cam, a, b, lit * 0.8)
+            ray(glyphs, cam, a, b, lit * 0.8)
         }
 
         for side in [Float(-1), 1] {
@@ -641,7 +641,7 @@ final class Fish: Veteran {
                 let tip = pb + V3(-sin(ang), -cos(ang), side * 0.28) * len
                 let a = world(pb.x, pb.y, pb.z + lateral(ps))
                 let b = world(tip.x, tip.y, tip.z + lateral(0.5 - tip.x))
-                ray(buf, cam, a, b, lit * 0.8)
+                ray(glyphs, cam, a, b, lit * 0.8)
             }
 
             // pectoral fins beat like oars
@@ -662,7 +662,7 @@ final class Fish: Veteran {
                 let lat = lateral(qs)
                 let p0 = world(hinge.x, hinge.y, hinge.z + lat)
                 let p1 = world(tip.x, tip.y, tip.z + lat)
-                ray(buf, cam, p0, p1, lit)
+                ray(glyphs, cam, p0, p1, lit)
             }
         }
 
@@ -677,20 +677,19 @@ final class Fish: Veteran {
             let p0 = world(-0.48, y0, lateral(0.98))
             let pm = world(-0.48 - dx * 0.5, y0 + dy * 0.5, lateral(0.98 + dx * 0.5 + 0.03))
             let p1 = world(-0.48 - dx, y0 + dy, lateral(0.98 + dx + 0.08))
-            ray(buf, cam, p0, pm, p1, lit)
+            ray(glyphs, cam, p0, pm, p1, lit)
         }
     }
 
-    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3) {
-        let i = r * buf.cols + c
-        let l = buf.lum[i]
-        let (base, mark) = Fish.skin(buf.par[i])
+    func cell(_ patch: Patch) -> (glyph: UInt8, color: V3) {
+        let l = patch.lum
+        let (base, mark) = Fish.skin(patch.par)
         // the dark edge of a bar
         if mark == 3 { return (ch("|"), base * (0.45 + 0.5 * l)) }
         if mark == 4 { return (ch("_"), base * (0.5 + 0.5 * l)) }
         if mark == 2 { return (ch("@"), base) }
         if mark == 1 { return (ch("0"), base * min(1, 0.6 + 0.6 * l)) }
-        let e = buf.rim(c, r)
+        let e = patch.rim()
         if e.edge && l < 0.5 { return (rimGlyph(e.gx, e.gy, round: true), base * (0.3 + 0.6 * l)) }
         let k = min(Int(pow(l, 0.85) * Float(Fish.ramp.count)), Fish.ramp.count - 1)
         return (Fish.ramp[k], base * (0.36 + 0.7 * l))

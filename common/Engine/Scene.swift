@@ -63,6 +63,8 @@ final class ReefScene {
     /// who draws with each object id: an index into `owners`, -1 for nobody
     private var ownerAt: [Int32] = []
     private var owners: [Creature] = []
+    /// the object ids of each of `owners`
+    private var idsOf: [Pen.Ids] = []
     /// each of `owners` as the scene keeps an eye on it, and where in `owners` each troupe's animals begin
     private var kept: [Kept] = []
     private var ownerFrom: [Int] = []
@@ -150,6 +152,7 @@ final class ReefScene {
                     if veteran == nil { nextOid = max(nextOid, ids.upperBound) }
                 }
                 owners.append(a)
+                idsOf.append(Pen.Ids(t.oids[i]))
                 kept.append(Kept(a, room: room))
             }
             if veteran == nil { nextId += t.animals.count }
@@ -391,7 +394,8 @@ final class ReefScene {
         castShadows(seen)
         buf.clear()
         place.draw(buf, t: time, cast: { cam in
-            if let world = seen { for g in guests { g.draw(buf, cam, world: world) } }
+            guard let world = seen else { return }
+            for (g, tag) in zip(guests, guestTags) { g.draw(Pen(buf, cam, ids: idsOf[tag.k], veteran: tag.veteran), world: world) }
         }, silt: drawSilt)
         resolve()
         for i in lit.indices { lit[i] = .zero }
@@ -405,7 +409,7 @@ final class ReefScene {
     private func castShadows(_ world: World?) {
         guard place.walkable, let world = world else { return shadows.clear() }
         var casters: [(at: V3, extent: Float)] = []
-        var who: [Creature] = []
+        var who: [(animal: Creature, ids: Pen.Ids, veteran: Bool)] = []
         let reach = shadows.light.farthest
         for (g, tag) in zip(guests, guestTags) {
             let at = kept[tag.k].pos
@@ -415,10 +419,10 @@ final class ReefScene {
             guard low - seabed.height(at.x, at.z) < reach else { continue }
             // what sticks out of its trunk, legs and fins, reaches about half its size further
             casters.append((at, radius + max(along, 0.5 * Kept.measure(g.size))))
-            who.append(g)
+            who.append((g, idsOf[tag.k], tag.veteran))
         }
         shadows.make(casters, floor: seabed.height) { map, eye in
-            for g in who { g.draw(map, eye, world: world) }
+            for w in who { w.animal.draw(Pen(map, eye, ids: w.ids, veteran: w.veteran), world: world) }
         }
     }
 
@@ -444,8 +448,8 @@ final class ReefScene {
 
     private func resolve() {
         var n = 0
-        var lastOid = -1
-        var owner: Creature?
+        var last = (oid: -1, owner: Creature?.none, ids: Pen.Ids([0..<1]))
+        var patch = Patch.Cursor(buf)
         for r in 0..<rows {
             for c in 0..<cols {
                 let i = r * cols + c
@@ -465,17 +469,7 @@ final class ReefScene {
 
                 case Mat.creature:
                     saneLight(i)
-                    let k = Int(buf.oid[i])
-                    if k != lastOid {
-                        lastOid = k
-                        owner = k < ownerAt.count && ownerAt[k] >= 0 ? owners[Int(ownerAt[k])] : nil
-                    }
-                    guard let (g, col) = owner?.cell(buf, c, r) else { continue }
-                    // a colour that is not a number would spread through the glow of the whole frame
-                    guard g != 0 && col.x.isFinite && col.y.isFinite && col.z.isFinite else { continue }
-                    n += 1
-                    buf.glyph[i] = g
-                    buf.color[i] = col
+                    if animalCell(i, c, r, &last, &patch) { n += 1 }
 
                 default:
                     saneLight(i)
@@ -484,6 +478,28 @@ final class ReefScene {
             }
         }
         charCount = n
+    }
+
+    /// The character of a cell of an animal, as its owner says; false where nobody owns it or it says nothing.
+    /// `last` is the owner of the cell before.
+    @inline(never) private func animalCell(_ i: Int, _ c: Int, _ r: Int, _ last: inout (oid: Int, owner: Creature?, ids: Pen.Ids),
+                                           _ patch: inout Patch.Cursor) -> Bool {
+        let k = Int(buf.oid[i])
+        if k != last.oid {
+            last.oid = k
+            last.owner = nil
+            if k < ownerAt.count && ownerAt[k] >= 0 {
+                last.owner = owners[Int(ownerAt[k])]
+                last.ids = idsOf[Int(ownerAt[k])]
+            }
+        }
+        guard let who = last.owner else { return false }
+        let (g, col) = patch.cell(who, c, r, i, ids: last.ids)
+        // a colour that is not a number would spread through the glow of the whole frame
+        guard g != 0 && col.x.isFinite && col.y.isFinite && col.z.isFinite else { return false }
+        buf.glyph[i] = g
+        buf.color[i] = col
+        return true
     }
 
     /// A light that is not a number, below nothing or out of all measure is none: a ramp would stop at it.

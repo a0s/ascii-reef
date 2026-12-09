@@ -65,8 +65,7 @@ final class Troupe {
             let dice = veteran?.dice(seed: seed, index: i) ?? RNG(seed ^ stem ^ (UInt64(i + 1) &* 0x9E37_79B9_7F4A_7C15))
             let own = veteran?.oids(i) ?? [(firstOid + i * parts)..<(firstOid + (i + 1) * parts)]
             ids.append(own)
-            let birth = Birth(index: i, id: firstId + i, oid: UInt16(truncatingIfNeeded: own.first?.lowerBound ?? 0), dice: dice,
-                              size: born, world: now, kin: made, scattered: scattered)
+            let birth = Birth(index: i, id: firstId + i, dice: dice, size: born, world: now, kin: made, scattered: scattered)
             made.append(veteran.map { $0.init(birth, commons: commons) } ?? type.init(birth))
         }
         animals = made

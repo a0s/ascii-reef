@@ -29,7 +29,6 @@ final class Probe: Creature {
     var size: Float
     private(set) var mood = "drift"
     private let id: Int
-    private let oid: UInt16
     private var dice: RNG
     private var tail: Float = 1
     private var gait = "drift"
@@ -55,7 +54,6 @@ final class Probe: Creature {
         var dice = birth.dice
         let r = 0.3 * birth.size
         id = birth.id
-        oid = birth.oid
         size = birth.size
         pos = birth.world.room.somewhere(radius: r, &dice)
         goal = birth.world.room.somewhere(radius: r, &dice)
@@ -143,7 +141,8 @@ final class Probe: Creature {
         return Vtx(s: sp, lum: min(lit, 1) * (0.45 + 0.55 * cam.fog(sp.z)), p: .zero)
     }
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, world: World) {
+    func draw(_ pen: Pen, world: World) {
+        let cam = pen.cam
         let (f, u, s) = frame()
         let a = 0.5 * size, b = 0.3 * size
         let NS = 10, NT = 12
@@ -164,8 +163,8 @@ final class Probe: Creature {
                 let jb = (j + 1) % NT
                 let v0 = body[i * NT + j], v1 = body[(i + 1) * NT + j]
                 let v2 = body[i * NT + jb], v3 = body[(i + 1) * NT + jb]
-                buf.tri(v0, v1, v2, mat: Mat.creature, oid: oid)
-                buf.tri(v2, v1, v3, mat: Mat.creature, oid: oid)
+                pen.surface(v0, v1, v2)
+                pen.surface(v2, v1, v3)
             }
         }
 
@@ -195,18 +194,17 @@ final class Probe: Creature {
                 let w = NH + 1
                 let v0 = sheet[i * w + j], v1 = sheet[(i + 1) * w + j]
                 let v2 = sheet[i * w + j + 1], v3 = sheet[(i + 1) * w + j + 1]
-                buf.tri(v0, v1, v2, mat: Mat.creature, oid: oid + 1)
-                buf.tri(v2, v1, v3, mat: Mat.creature, oid: oid + 1)
+                pen.surface(v0, v1, v2, part: 1)
+                pen.surface(v2, v1, v3, part: 1)
             }
         }
     }
 
-    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3) {
-        let i = r * buf.cols + c
-        let l = buf.lum[i].isFinite ? clamp01(buf.lum[i]) : 0
-        let isFin = buf.oid[i] != oid
+    func cell(_ patch: Patch) -> (glyph: UInt8, color: V3) {
+        let l = patch.lum.isFinite ? clamp01(patch.lum) : 0
+        let isFin = patch.part != 0
         let base = (isFin ? Probe.fin : Probe.skin) * (1.5 - shade)
-        let e = buf.rim(c, r)
+        let e = patch.rim()
         if e.edge { return (rimGlyph(e.gx, e.gy, round: !isFin), base * (0.35 + 0.55 * l)) }
         let k = min(Int(l * Float(Probe.ramp.count)), Probe.ramp.count - 1)
         return (Probe.ramp[k], base * (0.4 + 0.6 * l))

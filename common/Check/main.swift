@@ -177,6 +177,7 @@ for kind in SceneKind.shown {
     }
 }
 
+checkPen()
 let probes = checkProbes()
 checkKeepingApart()
 checkTelling()
@@ -209,6 +210,7 @@ print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) op
       + "from the floor, worked out once and the same however late: the sand round the anemone gets "
       + "\(String(format: "%.2f", shade.pool)) of it, the sand before a stone \(String(format: "%.2f", shade.lee)) more than past "
       + "it, away from the lamp; "
+      + "a pen writes only its own parts' cells, nearer than what is there; "
       + "nothing an animal hands the scene that is not a number, or is out of all measure, in any of \(faults) places it can, "
       + "stops it, dims the glow or reaches another animal; the smallest jellyfish swim at \(String(format: "%.2f", pace.small)) "
       + "at most, those of the usual size at \(String(format: "%.2f", pace.usual))")

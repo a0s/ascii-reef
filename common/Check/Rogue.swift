@@ -8,14 +8,16 @@ import simd
 /// must go on, and no other animal may be shown any of it.
 final class Rogue: Creature {
     static let species = Species(key: "rogue", name: "rogue", names: "rogues", about: "A test animal whose numbers go wrong.",
-                                 realm: .water, size: 0.5, most: 2, parts: 1, heft: 1)
+                                 realm: .water, size: 0.5, most: 2, parts: 2, heft: 1)
     /// what of it can go wrong; each in a few ways, which take turns a second each
     static let all = ["color", "lum", "pos", "posget", "vel", "facing", "radius", "reach", "size", "alarm", "stir", "push",
-                      "draw", "room"]
+                      "draw", "room", "part", "dot"]
     static var faults: Set<String> = []
     static var from: Float = 1
     /// how many bodies it has been shown with a number in them that is not one, or out of all measure
     static var unsound = 0
+    /// how many of its cells it has been given as a part it does not have
+    static var strayParts = 0
     private static let wild: [Float] = [.nan, .infinity, 1e30]
 
     private var at: V3
@@ -26,7 +28,6 @@ final class Rogue: Creature {
         get { wrong("size") != nil ? .nan : given }
         set { given = newValue }
     }
-    private let oid: UInt16
     private var dice: RNG
     private var goal: V3
 
@@ -58,7 +59,6 @@ final class Rogue: Creature {
     init(_ birth: Birth) {
         dice = birth.dice
         given = birth.size
-        oid = birth.oid
         at = birth.world.room.somewhere(radius: 0.4 * birth.size, &dice)
         goal = birth.world.room.somewhere(radius: 0.4 * birth.size, &dice)
     }
@@ -101,10 +101,12 @@ final class Rogue: Creature {
         return l < r && l > 1e-5 ? at + d * (r / l) : nil
     }
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, world: World) {
+    func draw(_ pen: Pen, world: World) {
+        let cam = pen.cam
         let r = 0.4 * size
         let NS = 8, NT = 10
         var ball = [Vtx]()
+        let badLum: Float? = wrong("lum", 4).map { [.nan, -1e30, .infinity, 1e30][$0] }
         for i in 0...NS {
             let a = Float.pi * Float(i) / Float(NS)
             for j in 0..<NT {
@@ -112,30 +114,54 @@ final class Rogue: Creature {
                 let n = V3(sin(a) * cos(b), cos(a), sin(a) * sin(b))
                 var v = Vtx(s: cam.project(at + n * r), lum: 0.3 + 0.6 * max(0, simd_dot(n, world.light)), p: .zero)
                 if (i + j) % 3 == 0 {
-                    if let w = wrong("lum", 4) { v.lum = [.nan, j % 2 == 0 ? -0.5 : -1e30, .infinity, 1e30][w] }
+                    if let l = badLum { v.lum = j % 2 == 0 && l == -1e30 ? -0.5 : l }
                     if wrong("draw") != nil { v.s = V3(.nan, v.s.y, .infinity) }
                 }
                 ball.append(v)
             }
         }
+        // its two halves are its two parts, or parts it does not have
+        let parts = wrong("part", 4).map { [-1, 10_000, Int.min, Int.max][$0] }
         for i in 0..<NS {
+            let part = parts ?? (i < NS / 2 ? 0 : 1)
             for j in 0..<NT {
                 let k = (j + 1) % NT
-                buf.tri(ball[i * NT + j], ball[(i + 1) * NT + j], ball[i * NT + k], mat: Mat.creature, oid: oid)
-                buf.tri(ball[i * NT + k], ball[(i + 1) * NT + j], ball[(i + 1) * NT + k], mat: Mat.creature, oid: oid)
+                pen.surface(ball[i * NT + j], ball[(i + 1) * NT + j], ball[i * NT + k], part: part)
+                pen.surface(ball[i * NT + k], ball[(i + 1) * NT + j], ball[(i + 1) * NT + k], part: part)
             }
         }
+        let mid = cam.project(at)
+        if let l = badLum {
+            pen.thread(mid - V3(4, 0, 0.1), mid + V3(4, 0, -0.1), lumA: l, lumB: -l, par: .zero)
+            pen.dot(mid - V3(0, 0, 0.2), lum: l, par: .zero)
+        }
+        if let p = parts {
+            pen.thread(mid - V3(0, 3, 0.1), mid + V3(0, 3, -0.1), lumA: 0.5, lumB: 0.5, par: .zero, part: p)
+            pen.dot(mid + V3(1, 0, -0.2), lum: 0.5, par: .zero, part: p)
+        }
         if wrong("draw") != nil {
-            buf.thread(V3(.nan, 3, 1), V3(5, .infinity, 1), mat: Mat.creature, oid: oid, lumA: .nan, lumB: 1, par: .zero)
-            buf.stroke(V3(1e30, 3, 1), V3(-1e30, 3, 1), V3(.nan, 1, 1))
-            buf.plot(cam.project(at), ch("x"), V3(.nan, .infinity, 0))
+            pen.thread(V3(.nan, 3, 1), V3(5, .infinity, 1), lumA: .nan, lumB: 1, par: .zero)
+            pen.thread(V3(1e30, 3, 1), V3(-1e30, 3, 1), lumA: 1, lumB: 1, par: V3(.nan, .infinity, 0))
+            pen.surface(Vtx(s: V3(.nan, .nan, .nan), lum: 1, p: .zero), Vtx(s: mid, lum: 1, p: .zero),
+                        Vtx(s: mid + V3(1e30, -1e30, 0), lum: 1, p: .zero))
+            pen.dot(V3(.nan, .nan, .nan), lum: 1, par: .zero)
+            pen.dot(V3(mid.x, mid.y, .nan), lum: 1, par: .zero)
+        }
+        if let w = wrong("dot", 3) {
+            // out of the picture, on its very edges, in it with a depth or numbers that are none
+            let edge = [V3(-0.001, mid.y, 1), V3(mid.x, -1, 1), V3(1e30, 1e30, 1), V3(-1e30, 0, 1), V3(-.infinity, 2, 1),
+                        V3(.infinity, .infinity, .infinity), V3(Float(Int.max), Float(Int.min), 1)]
+            for p in edge { pen.dot(p, lum: 1, par: .zero) }
+            let at = [mid, mid + V3(1, 1, 0), mid - V3(1, 1, 0)][w]
+            pen.dot(V3(at.x, at.y, [-.infinity, -1e30, 0][w]), lum: [.nan, .infinity, -1][w], par: V3(.nan, -.infinity, 1e30))
         }
     }
 
-    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3) {
+    func cell(_ patch: Patch) -> (glyph: UInt8, color: V3) {
+        if !(0..<Rogue.species.parts).contains(patch.part) { Rogue.strayParts += 1 }
         if let w = wrong("color", 2) { return (ch("#"), w == 0 ? V3(.nan, 0.5, 0.5) : V3(.infinity, -.infinity, 1e30)) }
         // its ramp is written as an animal's might be: sure that its light is a number from 0 up
-        let l = buf.lum[r * buf.cols + c]
+        let l = patch.lum
         let ramp = Array(".:-=+#".utf8)
         return (ramp[min(Int(pow(l, 0.85) * Float(ramp.count)), ramp.count - 1)], V3(0.9, 0.5, 0.2) * min(l, 1))
     }

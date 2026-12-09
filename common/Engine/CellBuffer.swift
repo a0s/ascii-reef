@@ -143,6 +143,21 @@ final class CellBuffer {
         }
     }
 
+    /// One cell of a shaded object, for a feature smaller than a cell.
+    @inline(__always) func dot(_ s: V3, mat m: UInt8, oid id: UInt16, lum l: Float, par p: V3) {
+        guard s.x >= 0, s.y >= 0, s.x < Float(cols), s.y < Float(rows) else { return }
+        let i = Int(s.y) * cols + Int(s.x)
+        let z = undersides ? -s.z : s.z
+        // a depth that is not a number never passes
+        if !(z < depth[i]) { return }
+        depth[i] = z
+        if undersides || depthOnly { return }
+        mat[i] = m
+        oid[i] = id
+        lum[i] = l
+        par[i] = p
+    }
+
     /// A filled triangle, sampled at cell centres.
     func tri(_ a: Vtx, _ b: Vtx, _ c: Vtx, mat m: UInt8, oid id: UInt16) {
         let x0 = a.s.x, y0 = a.s.y, x1 = b.s.x, y1 = b.s.y, x2 = c.s.x, y2 = c.s.y

@@ -97,7 +97,6 @@ final class Jellyfish: Veteran {
         var r: Float
     }
 
-    let oid: UInt16
     let look: Look
     private let commons: Commons
     var size: Float { didSet { if size != oldValue { rig() } } }
@@ -167,7 +166,6 @@ final class Jellyfish: Veteran {
 
     init(_ birth: Birth, commons: Commons) {
         self.commons = commons
-        oid = birth.oid
         look = Jellyfish.looks[birth.index % Jellyfish.looks.count]
         size = birth.size
         let p = Jellyfish.start(birth.index, in: commons.place)
@@ -811,9 +809,10 @@ final class Jellyfish: Veteran {
 
     // MARK: drawing
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, world: World) { draw(buf, cam, time: world.time) }
+    func draw(_ pen: Pen, world: World) { draw(pen, time: world.time) }
 
-    private func draw(_ buf: CellBuffer, _ cam: Camera, time: Float) {
+    private func draw(_ pen: Pen, time: Float) {
+        let cam = pen.cam
         let M = Jellyfish.rings, NT = 32
         let blank = Vtx(s: .zero, lum: 0, p: .zero)
         var outer = [Vtx](repeating: blank, count: (M + 1) * NT)
@@ -846,10 +845,10 @@ final class Jellyfish: Veteran {
         for i in 0..<M {
             for j in 0..<NT {
                 let jb = (j + 1) % NT
-                buf.tri(outer[i * NT + j], outer[(i + 1) * NT + j], outer[i * NT + jb], mat: Mat.creature, oid: oid)
-                buf.tri(outer[i * NT + jb], outer[(i + 1) * NT + j], outer[(i + 1) * NT + jb], mat: Mat.creature, oid: oid)
-                buf.tri(inner[i * NT + j], inner[(i + 1) * NT + j], inner[i * NT + jb], mat: Mat.creature, oid: oid + 1)
-                buf.tri(inner[i * NT + jb], inner[(i + 1) * NT + j], inner[(i + 1) * NT + jb], mat: Mat.creature, oid: oid + 1)
+                pen.surface(outer[i * NT + j], outer[(i + 1) * NT + j], outer[i * NT + jb])
+                pen.surface(outer[i * NT + jb], outer[(i + 1) * NT + j], outer[(i + 1) * NT + jb])
+                pen.surface(inner[i * NT + j], inner[(i + 1) * NT + j], inner[i * NT + jb], part: 1)
+                pen.surface(inner[i * NT + jb], inner[(i + 1) * NT + j], inner[(i + 1) * NT + jb], part: 1)
             }
         }
         // the lip joins the two faces
@@ -858,15 +857,15 @@ final class Jellyfish: Veteran {
             var a = inner[M * NT + j], b = inner[M * NT + jb]
             a.p.x = 1
             b.p.x = 1
-            buf.tri(outer[M * NT + j], a, outer[M * NT + jb], mat: Mat.creature, oid: oid)
-            buf.tri(outer[M * NT + jb], a, b, mat: Mat.creature, oid: oid)
+            pen.surface(outer[M * NT + j], a, outer[M * NT + jb])
+            pen.surface(outer[M * NT + jb], a, b)
         }
 
         // the short stalk the mouth is on, and the four arms round it
         let roof = pos + axis * (around.y[0] - thick(0, around.c[0]))
-        tube(buf, cam, [roof, roof - axis * (0.04 * size), roof - axis * (0.085 * size)],
-             [0.07 * size, 0.055 * size, 0.05 * size], [2.0, 2.02, 2.05], oid: oid + 2, sides: 6, time: time)
-        for (k, a) in arms.enumerated() { ribbon(buf, cam, a, oid: oid + 3 + UInt16(k), time: time) }
+        tube(pen, [roof, roof - axis * (0.04 * size), roof - axis * (0.085 * size)],
+             [0.07 * size, 0.055 * size, 0.05 * size], [2.0, 2.02, 2.05], part: 2, sides: 6, time: time)
+        for (k, a) in arms.enumerated() { ribbon(pen, a, part: 3 + k, time: time) }
 
         for (j, t) in tentacles.enumerated() {
             let n = t.p.count
@@ -876,12 +875,13 @@ final class Jellyfish: Veteran {
                 rad.append(size * lerp(0.022, 0.007, u))
                 tone.append(u)
             }
-            tube(buf, cam, t.p, rad, tone, oid: oid + 8 + UInt16(j), sides: 5, time: time)
+            tube(pen, t.p, rad, tone, part: 8 + j, sides: 5, time: time)
         }
     }
 
     /// An arm round the mouth: a ribbon folded along its middle, its two edges frilled.
-    private func ribbon(_ buf: CellBuffer, _ cam: Camera, _ a: Strand, oid id: UInt16, time: Float) {
+    private func ribbon(_ pen: Pen, _ a: Strand, part: Int, time: Float) {
+        let cam = pen.cam
         let n = a.p.count
         let outward = e1 * cos(a.az) + e2 * sin(a.az)
         var edge = [Vtx](repeating: Vtx(s: .zero, lum: 0, p: .zero), count: n * 3)
@@ -912,20 +912,20 @@ final class Jellyfish: Veteran {
         for k in 0..<(n - 1) {
             for j in 0..<2 {
                 let v0 = edge[k * 3 + j], v1 = edge[k * 3 + j + 1], v2 = edge[k * 3 + 3 + j], v3 = edge[k * 3 + 4 + j]
-                buf.tri(v0, v2, v1, mat: Mat.creature, oid: id)
-                buf.tri(v1, v2, v3, mat: Mat.creature, oid: id)
+                pen.surface(v0, v2, v1, part: part)
+                pen.surface(v1, v2, v3, part: part)
             }
             var p0 = sc[k], p1 = sc[k + 1]
             p0.z += 0.004
             p1.z += 0.004
-            buf.thread(p0, p1, mat: Mat.creature, oid: id, lumA: mid[k] * 0.8, lumB: mid[k + 1] * 0.8,
-                       par: (edge[k * 3].p + edge[k * 3 + 3].p) / 2)
+            pen.thread(p0, p1, lumA: mid[k] * 0.8, lumB: mid[k + 1] * 0.8, par: (edge[k * 3].p + edge[k * 3 + 3].p) / 2,
+                       part: part)
         }
     }
 
     /// A round, soft limb through `pts`; `tone` says where along what it is.
-    private func tube(_ buf: CellBuffer, _ cam: Camera, _ pts: [V3], _ rad: [Float], _ tone: [Float],
-                      oid id: UInt16, sides K: Int, time: Float) {
+    private func tube(_ pen: Pen, _ pts: [V3], _ rad: [Float], _ tone: [Float], part: Int, sides K: Int, time: Float) {
+        let cam = pen.cam
         let n = pts.count
         var ring = [(s: V3, lum: Float)](repeating: (.zero, 0), count: n * K)
         var sc = [V3](repeating: .zero, count: n)
@@ -956,42 +956,34 @@ final class Jellyfish: Veteran {
                 let v1 = Vtx(s: ring[(k + 1) * K + j].s, lum: ring[(k + 1) * K + j].lum, p: pb)
                 let v2 = Vtx(s: ring[k * K + jb].s, lum: ring[k * K + jb].lum, p: pa)
                 let v3 = Vtx(s: ring[(k + 1) * K + jb].s, lum: ring[(k + 1) * K + jb].lum, p: pb)
-                buf.tri(v0, v1, v2, mat: Mat.creature, oid: id)
-                buf.tri(v2, v1, v3, mat: Mat.creature, oid: id)
+                pen.surface(v0, v1, v2, part: part)
+                pen.surface(v2, v1, v3, part: part)
             }
             var p0 = sc[k], p1 = sc[k + 1]
             p0.z += 0.006
             p1.z += 0.006
-            buf.thread(p0, p1, mat: Mat.creature, oid: id, lumA: mid[k], lumB: mid[k + 1], par: (pa + pb) / 2)
+            pen.thread(p0, p1, lumA: mid[k], lumB: mid[k + 1], par: (pa + pb) / 2, part: part)
         }
     }
 
     // MARK: characters
 
-    /// The bell is its first two object ids, what hangs from it the others.
-    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3) {
-        Int(buf.oid[r * buf.cols + c]) - Int(oid) < 2 ? bellCell(buf, c, r) : strandCell(buf, c, r)
+    /// The bell is its first two parts, what hangs from it the others.
+    func cell(_ patch: Patch) -> (glyph: UInt8, color: V3) {
+        patch.part < 2 ? bellCell(patch) : strandCell(patch)
     }
 
     /// The character and colour of a cell of the bell: its rim, the four rings of the gonads showing
     /// through, on top the canals that run out to the edge, and the jelly between them.
-    private func bellCell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (UInt8, V3) {
-        let cols = buf.cols
-        let i = r * cols + c
-        let p = buf.par[i], l = buf.lum[i]
+    private func bellCell(_ patch: Patch) -> (UInt8, V3) {
+        let p = patch.par, l = patch.lum
         let under = p.x > 1.5
         let s = clamp01(under ? p.x - 2 : p.x)
 
-        let e = buf.rim(c, r)
+        let e = patch.rim()
         if e.edge { return (rimGlyph(e.gx, e.gy, round: true), look.bell * min(0.72 + 0.4 * l, 1)) }
 
-        func near(_ dc: Int, _ dr: Int) -> V3 {
-            let cc = c + dc, rr = r + dr
-            guard cc >= 0, rr >= 0, cc < cols, rr < buf.rows else { return p }
-            let j = rr * cols + cc
-            return buf.oid[j] == buf.oid[i] && buf.mat[j] == Mat.creature ? buf.par[j] : p
-        }
-        let lf = near(-1, 0), rt = near(1, 0), up = near(0, -1), dn = near(0, 1)
+        let lf = patch.near(-1, 0), rt = patch.near(1, 0), up = patch.near(0, -1), dn = patch.near(0, 1)
         // how the angle round the bell and the way down it change from cell to cell
         let n2 = max(p.y * p.y + p.z * p.z, 1e-4)
         let azc = (lf.y * rt.z - lf.z * rt.y) / n2 / 2, azr = (up.y * dn.z - up.z * dn.y) / n2 / 2
@@ -1029,20 +1021,19 @@ final class Jellyfish: Veteran {
     }
 
     /// The character and colour of a cell of a tentacle, or of an arm round the mouth.
-    private func strandCell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (UInt8, V3) {
-        let i = r * buf.cols + c
-        let p = buf.par[i], l = buf.lum[i]
+    private func strandCell(_ patch: Patch) -> (UInt8, V3) {
+        let p = patch.par, l = patch.lum
         if p.x < 1.5 {
             // a tentacle is strokes that run along it, fading towards its tip
             return (strokeGlyph(p.y, p.z), lerp(look.thread, look.deep, 0.5 * clamp01(p.x)) * (0.6 + 0.5 * l))
         }
         let u = clamp01(p.x - 2)
         let tint = lerp(look.arm, look.gonad, 0.35 * u)
-        let e = buf.rim(c, r)
+        let e = patch.rim()
         if e.edge {
             let g: UInt8
             if abs(e.gx) > abs(e.gy) {
-                let curly = hash01(c / 2, r) < 0.6
+                let curly = hash01(patch.col / 2, patch.row) < 0.6
                 g = e.gx > 0 ? (curly ? ch("{") : ch("(")) : (curly ? ch("}") : ch(")"))
             } else if abs(e.gx) + abs(e.gy) < 0.5 {
                 g = strokeGlyph(p.y, p.z)

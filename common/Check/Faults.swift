@@ -23,6 +23,7 @@ func checkRogue() -> Int {
         Rogue.faults = [fault]
         Rogue.from = 1
         Rogue.unsound = 0
+        Rogue.strayParts = 0
         let scene = ReefScene(cols: cols, rows: rows, cellAspect: 2, seed: 7, kind: .reef, density: 0.8, scattered: true)
         scene.showHUD = false
         var o = SceneKind.reef.defaults
@@ -37,10 +38,16 @@ func checkRogue() -> Int {
         p.count = 2
         o.set(p, for: Rogue.species)
         o.apply(to: scene)
-        var unlit = 0
+        var unlit = 0, ownerless = 0, rogueCells = 0
+        let rogue = Creatures.all.firstIndex { $0.species.key == Rogue.species.key }
         for _ in 0..<300 {
             scene.advance(1 / 30)
             scene.render()
+            for i in 0..<scene.buf.count where scene.buf.mat[i] == Mat.creature {
+                let who = scene.speciesIndex(ofCell: i)
+                if who == nil { ownerless += 1 }
+                if who == rogue { rogueCells += 1 }
+            }
             for r in 0..<scene.rows {
                 var drawn = 0, glow = 0
                 for c in 0..<scene.cols {
@@ -53,6 +60,10 @@ func checkRogue() -> Int {
         }
         expect(unlit == 0, "rogue \(fault): \(unlit) rows of characters had no glow")
         expect(Rogue.unsound == 0, "rogue \(fault): \(Rogue.unsound) bodies were shown with numbers that are not")
+        expect(ownerless == 0, "rogue \(fault): \(ownerless) cells were drawn with object ids that are nobody's")
+        // with no size it has no body to draw
+        expect(rogueCells > 0 || fault == "size", "rogue \(fault): not a cell of it was drawn")
+        expect(Rogue.strayParts == 0, "rogue \(fault): \(Rogue.strayParts) of its cells came back as parts it does not have")
         expect(scene.charCount > cols * rows / 50, "rogue \(fault): only \(scene.charCount) characters were drawn")
         for t in scene.troupes where t.veteran != nil {
             for (i, a) in t.active.enumerated() {
@@ -111,4 +122,44 @@ func checkSmallJellyfish() -> (small: Float, usual: Float) {
     }
     expect(fastest.small < 3 * fastest.usual, "the smallest jellyfish went at \(fastest.small), the usual ones at \(fastest.usual)")
     return fastest
+}
+
+/// What a pen writes: a dot is one cell of the material of animals and the object id of its part, kept only where it
+/// is nearer than what is there; a part out of range is the nearest there is, so never another's id; a dot outside
+/// the picture or at no depth at all writes nothing; for the light, the depth alone. And a patch gives each part back.
+func checkPen() {
+    let ids = Pen.Ids([2..<5, 10..<12])
+    let buf = CellBuffer(cols: 8, rows: 4)
+    let pen = Pen(buf, Camera(), ids: ids, veteran: false)
+    expect(pen.veteranGlyphs == nil, "an added species has the veterans' glyphs")
+    let i = 1 * 8 + 3
+    pen.dot(V3(3.5, 1.5, 2), lum: 0.5, par: V3(1, 2, 3), part: 3)
+    expect(buf.mat[i] == Mat.creature && buf.oid[i] == 10 && buf.lum[i] == 0.5 && buf.par[i] == V3(1, 2, 3) && buf.depth[i] == 2,
+           "a dot wrote \(buf.mat[i]) \(buf.oid[i]) \(buf.lum[i]) \(buf.par[i]) at \(buf.depth[i])")
+    pen.dot(V3(3.2, 1.9, 3), lum: 0.9, par: .zero)
+    pen.dot(V3(3.5, 1.5, .nan), lum: 0.9, par: .zero)
+    for p in [V3(-0.01, 1, 1), V3(8, 1, 1), V3(1, 4, 1), V3(1, -1e30, 1), V3(.nan, 1, 1), V3(1, .infinity, 1), V3(.nan, .nan, .nan)] {
+        pen.dot(p, lum: 1, par: .zero)
+    }
+    expect(buf.lum[i] == 0.5 && buf.oid[i] == 10 && buf.mat.filter { $0 != Mat.empty }.count == 1,
+           "a dot behind, at no depth or out of the picture wrote something")
+    var z: Float = 10
+    for (part, oid) in [(-1, 2), (0, 2), (2, 4), (3, 10), (4, 11), (5, 11), (10_000, 11), (Int.min, 2), (Int.max, 11)] {
+        z -= 1
+        pen.dot(V3(0.5, 0.5, z), lum: 1, par: .zero, part: part)
+        expect(buf.oid[0] == UInt16(oid), "part \(part) drew with object id \(buf.oid[0]), not \(oid)")
+    }
+    for part in 0..<5 {
+        pen.dot(V3(Float(part) + 0.5, 3.5, 1), lum: 1, par: .zero, part: part)
+        expect(Patch(buf, part, 3, ids: ids).part == part, "part \(part) came back as \(Patch(buf, part, 3, ids: ids).part)")
+    }
+    let light = CellBuffer(depths: 8, rows: 4)
+    Pen(light, Camera(), ids: ids, veteran: false).dot(V3(3.5, 1.5, 2), lum: 1, par: .zero)
+    expect(light.depth[i] == 2, "a dot drawn for the light kept the depth \(light.depth[i])")
+    let under = CellBuffer(cols: 8, rows: 4)
+    under.undersides = true
+    let low = Pen(under, Camera(), ids: ids, veteran: false)
+    low.dot(V3(3.5, 1.5, 2), lum: 1, par: .zero)
+    low.dot(V3(3.5, 1.5, 1), lum: 1, par: .zero)
+    expect(under.depth[i] == -2 && under.mat[i] == Mat.empty, "a dot drawn for the light's undersides kept \(under.depth[i])")
 }

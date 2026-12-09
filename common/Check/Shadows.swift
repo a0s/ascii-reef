@@ -17,12 +17,10 @@ final class Ball: Creature {
     let vel = V3.zero
     let facing = V3(1, 0, 0)
     var size: Float
-    private let oid: UInt16
     private let room: Room
 
     init(_ birth: Birth) {
         size = birth.size
-        oid = birth.oid
         room = birth.world.room
         pos = Ball.at
         put()
@@ -42,7 +40,7 @@ final class Ball: Creature {
         return l < r && l > 1e-5 ? pos + d * (r / l) : nil
     }
 
-    func draw(_ buf: CellBuffer, _ cam: Camera, world: World) {
+    func draw(_ pen: Pen, world: World) {
         let NS = 12, NT = 16
         var ball = [Vtx]()
         for i in 0...NS {
@@ -50,20 +48,20 @@ final class Ball: Creature {
             for j in 0..<NT {
                 let b = TAU * Float(j) / Float(NT)
                 let n = V3(sin(a) * cos(b), cos(a), sin(a) * sin(b))
-                ball.append(Vtx(s: cam.project(pos + n * radius), lum: 0.3 + 0.6 * max(0, simd_dot(n, world.light)), p: .zero))
+                ball.append(Vtx(s: pen.cam.project(pos + n * radius), lum: 0.3 + 0.6 * max(0, simd_dot(n, world.light)), p: .zero))
             }
         }
         for i in 0..<NS {
             for j in 0..<NT {
                 let k = (j + 1) % NT
-                buf.tri(ball[i * NT + j], ball[(i + 1) * NT + j], ball[i * NT + k], mat: Mat.creature, oid: oid)
-                buf.tri(ball[i * NT + k], ball[(i + 1) * NT + j], ball[(i + 1) * NT + k], mat: Mat.creature, oid: oid)
+                pen.surface(ball[i * NT + j], ball[(i + 1) * NT + j], ball[i * NT + k])
+                pen.surface(ball[i * NT + k], ball[(i + 1) * NT + j], ball[(i + 1) * NT + k])
             }
         }
     }
 
-    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3) {
-        (ch("o"), V3(0.8, 0.8, 0.8) * (0.4 + 0.6 * clamp01(buf.lum[r * buf.cols + c])))
+    func cell(_ patch: Patch) -> (glyph: UInt8, color: V3) {
+        (ch("o"), V3(0.8, 0.8, 0.8) * (0.4 + 0.6 * clamp01(patch.lum)))
     }
 }
 

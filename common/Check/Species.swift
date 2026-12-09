@@ -71,8 +71,8 @@ final class Impostor: Creature {
     init(_ birth: Birth) {}
     func step(dt: Float, world: World) {}
     func pushOut(_ p: V3, margin: Float) -> V3? { nil }
-    func draw(_ buf: CellBuffer, _ cam: Camera, world: World) {}
-    func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (glyph: UInt8, color: V3) { (0, .zero) }
+    func draw(_ pen: Pen, world: World) {}
+    func cell(_ patch: Patch) -> (glyph: UInt8, color: V3) { (0, .zero) }
 }
 
 /// Each species' keys are well formed and its options' keys are nobody else's; the options every scene has are
