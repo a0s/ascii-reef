@@ -2,6 +2,7 @@
 # `make -C common frames` prints a hash of every scene's frames, to compare before and after a change.
 # `build/check cells DIR` and `build/check celldiff A B` say, cell by cell, what a change did to the picture.
 # `build/check metrics SEEDS MINUTES` measures what the animals do; `build/check metrics-diff A B` compares two of those.
+# `make shots NAME=<key>` and `make creature NAME=<key>` show one animal (see below).
 ifeq ($(shell uname -s),Darwin)
 SWIFTC ?= xcrun swiftc
 else
@@ -17,7 +18,7 @@ FORBIDDEN := CellBuffer ReefScene Mirror( Unmanaged unsafeBitCast withUnsafe .pl
 	Veteran Commons Habitat Seabed SwimBounds CrabGround Troupe .mover
 SPECIES := $(filter-out Creatures/All.swift,$(wildcard Creatures/*.swift))
 
-.PHONY: check lint frames clean
+.PHONY: check lint frames clean shots creature
 
 check: lint build/check
 	build/check
@@ -38,6 +39,21 @@ build/check: $(CHECK) $(COMMON)
 
 frames: build/check
 	build/check frames
+
+# `make shots NAME=<key>`: pictures of one animal into shots/<key>/ at the top of the repository, one for each scene of
+# its home and one close up; `make creature NAME=<key>`: it alone, in a window on macOS and in the terminal elsewhere
+shots: build/check
+	@[ -n "$(NAME)" ] || { echo "make shots NAME=<key>"; exit 2; }
+	build/check shots $(NAME) ../shots/$(NAME)
+
+creature:
+	@[ -n "$(NAME)" ] || { echo "make creature NAME=<key>"; exit 2; }
+ifeq ($(shell uname -s),Darwin)
+	$(MAKE) -C .. creature NAME=$(NAME)
+else
+	$(MAKE) -C ../terminal build/asciireef
+	../terminal/build/asciireef --creature $(NAME)
+endif
 
 clean:
 	rm -rf build

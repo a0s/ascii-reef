@@ -45,6 +45,8 @@ struct Opts {
     var rows = 0
     var bench: Float = 0
     var printOptions = false
+    /// one animal alone, by its key
+    var creature: String?
     /// `--set` and `--<animal> N`, over the settings file
     var extra = SceneFlags()
 }
@@ -67,6 +69,7 @@ asciireef - the ASCII Reef screen saver, in a terminal
   asciireef --bench SECONDS [--scene S] [--cols C --rows R]
   asciireef --check-settings [--settings FILE]
   asciireef --print-options [options]   each scene's options as the settings and these flags make them
+  asciireef --creature KEY   one animal alone, close up, with keys for what can be turned about it
 
   \(SceneFlags.help.replacingOccurrences(of: "\n", with: "\n  "))
 
@@ -132,6 +135,7 @@ func parseOpts() -> Opts {
         case "--rows": o.rows = int(4, 1000)
         case "--bench": guard let v = Float(value()), v > 0 else { fail("--bench takes seconds") }; o.bench = v
         case "--print-options": o.printOptions = true
+        case "--creature": o.creature = value()
         default:
             do {
                 if try !o.extra.take(a, &args) { fail("unknown option \(a)") }
@@ -613,8 +617,9 @@ func runLive(_ o: Opts) -> Int32 {
     defer { term.leave() }
 
     let kinds = SceneKind.shown
-    var kind = sceneKind(o.scene ?? prefs.scene.rawValue)
-    var cast = sceneOptions(kind, o, prefs)
+    var stand = o.creature.flatMap { Stand(key: $0) }
+    var kind = stand?.kind ?? sceneKind(o.scene ?? prefs.scene.rawValue)
+    var cast = stand?.cast ?? sceneOptions(kind, o, prefs)
     var hud = o.hud ?? prefs.hud
     var scene: ReefScene?
     var painter: Painter?
@@ -630,6 +635,7 @@ func runLive(_ o: Opts) -> Int32 {
     let frame = 1 / Double(o.fps ?? prefs.fps)
 
     func step(_ by: Int) {
+        guard stand == nil else { rebuild = true; return }
         kind = kinds[((kinds.firstIndex(of: kind) ?? 0) + by + kinds.count) % kinds.count]
         cast = sceneOptions(kind, o, prefs)
         rebuild = true
@@ -655,6 +661,12 @@ func runLive(_ o: Opts) -> Int32 {
                 if case .mouse(let m) = k, m.motion, !pointer.moved(m, at: now()) { continue }
                 gotQuit = 1
                 break
+            }
+            if case .char(let c) = k, var st = stand, ![UInt8(ascii: "q"), UInt8(ascii: "r"), UInt8(ascii: "h")].contains(c),
+               st.press(Character(UnicodeScalar(c))) {
+                stand = st
+                cast = st.cast
+                continue
             }
             switch k {
             case .esc, .char(UInt8(ascii: "q")), .char(UInt8(ascii: "Q")), .char(3): gotQuit = 1
@@ -701,13 +713,14 @@ func runLive(_ o: Opts) -> Int32 {
         let t = now()
         let dt = last == 0 ? 1.0 / 30.0 : t - last
         last = t
-        s.showHUD = hud
+        s.showHUD = hud || stand != nil
         s.fps = shownFps
+        if let st = stand { s.hudText = st.help + "  [r] start over  [q] quit" }
         cast.apply(to: s)
         day.keep(s, at: t)
         s.advance(Float(dt))
         s.render()
-        p.paint(s, hud: hud ? hudOverlay(s, density: density) : nil)
+        p.paint(s, hud: hud || stand != nil ? hudOverlay(s, density: density) : nil)
         writeAll(p.out, p.n)
         if t - edgeAt >= 0.5 {
             edgeAt = t
@@ -767,7 +780,10 @@ func runCheckSettings(_ o: Opts) -> Int32 {
     }
 }
 
-if opts.printOptions {
+if let key = opts.creature, Stand(key: key) == nil {
+    fputs("asciireef: no animal is called \(key): \(Creatures.all.map { $0.species.key }.joined(separator: ", "))\n", stderr)
+    exit(2)
+} else if opts.printOptions {
     for kind in SceneKind.shown { print("[\(kind.rawValue)]\n" + sceneOptions(kind, opts, prefs).listing) }
     exit(0)
 } else if opts.checkSettings {

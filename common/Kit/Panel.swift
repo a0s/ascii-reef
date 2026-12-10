@@ -67,10 +67,11 @@ enum Panel {
 
     static var blocks: [Block] { Creatures.all.map { block($0.species) } }
 
-    static func block(_ s: Species) -> Block {
+    /// `tools`: with the knobs that are for the tools alone.
+    static func block(_ s: Species, tools: Bool = false) -> Block {
         func percent(_ format: String) -> (Float) -> String { { String(format: format, $0 * 100) } }
         var own: [Row] = [], next: [Row] = []
-        for k in s.knobs {
+        for k in s.knobs where tools || !k.tool {
             let stem = k.storedKey ?? SceneOptions.key(s, k.key)
             switch k.kind {
             case .level(let r, let usual):

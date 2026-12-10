@@ -105,7 +105,7 @@ if let t = crab {
     t.set("outline", choice: outline ? "outlined" : "strokes")
     t.count = crabs
     t.spread = crabSpread
-    for case let c as Crab in t.animals { c.lively = fidget }
+    t.set("fits", choice: fidget ? "restless" : "still")
 }
 scene.showHUD = hud
 let fish = scene.troupe(Fish.species.key)

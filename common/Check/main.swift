@@ -79,6 +79,8 @@ case "metrics" where (3...4).contains(arguments.count):
     exit(0)
 case "metrics-diff" where (3...4).contains(arguments.count):
     exit(diffMetrics(arguments[1], arguments[2], tolerances: arguments.count == 4 ? arguments[3] : nil))
+case "shots" where arguments.count == 3:
+    exit(writeShots(arguments[1], arguments[2]))
 case "fields" where arguments.count == 1:
     printFields()
     exit(0)
@@ -201,6 +203,7 @@ Creatures.with([Probe.self]) {
     }
 
     checkFlags()
+    let cost = checkCost()
     checkPen()
     checkIds()
     checkTroupes()
@@ -235,6 +238,7 @@ Creatures.with([Probe.self]) {
           + "it is in the water while the scene settles come from what its species says of itself; "
           + "each place's room holds a body out of the sand, the clam and the glass; "
           + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
+          + "costs \(String(format: "%.1f", cost)) times what a jellyfish does, "
           + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
           + "draws \(probes) cells or more in every scene, keeps to its room; no two animals of any kinds are in one another, nor any in the clam; "
           + "whoever is low over the sand darkens it under them, \(String(format: "%.3f", astray)) from where the light puts the "

@@ -108,19 +108,22 @@ struct Species {
         let kind: Kind
         /// how far one press of an arrow moves a slider: 0.01 unless it says otherwise
         let step: Float?
+        /// For the tools that show one animal alone: no option, no window, no flag has it.
+        let tool: Bool
         /// For the species that came with the project, whose keys are older than this scheme: the key it is stored
         /// under in place of the one `SceneOptions.key` makes. Refused for any other species.
         let storedKey: String?
         /// For the same: a choice of two words stored as a flag, false for the first and true for the second.
         let storedAsFlag: Bool
 
-        init(key: String, title: String, about: String, kind: Kind, step: Float? = nil, storedKey: String? = nil,
-             storedAsFlag: Bool = false) {
+        init(key: String, title: String, about: String, kind: Kind, step: Float? = nil, tool: Bool = false,
+             storedKey: String? = nil, storedAsFlag: Bool = false) {
             self.key = key
             self.title = title
             self.about = about
             self.kind = kind
             self.step = step
+            self.tool = tool
             self.storedKey = storedKey
             self.storedAsFlag = storedAsFlag
         }

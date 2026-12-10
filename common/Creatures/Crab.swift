@@ -14,6 +14,8 @@ final class Crab: Creature {
                          about: "How the crab's legs are drawn: with an outline and a filling, like its claws (true), "
                              + "or as strokes that run along them (false).",
                          kind: .choice(["strokes", "outlined"]), storedKey: "outline", storedAsFlag: true),
+            Species.Knob(key: "fits", title: "Fits", about: "Whether it is restless in fits now and then, or keeps still.",
+                         kind: .choice(["restless", "still"]), tool: true),
         ])
     /// shell width in world units
     static let baseW: Float = 0.28
@@ -130,9 +132,9 @@ final class Crab: Creature {
     private var stirs: [Stir] = []
 
     /// Legs drawn with an outline and a filling, like the claws, not as strokes.
-    var outlinedLegs = false
+    private var outlinedLegs = false
     /// Restless in fits: for a few seconds it shifts its weight and lifts a foot or two, then it is still again.
-    var lively = true
+    private var lively = true
     private var fit: Float = 0
     private var fitLeft: Float = 3
     private var inFit = false
@@ -249,6 +251,7 @@ final class Crab: Creature {
 
     func set(_ knob: String, to word: String) {
         if knob == "outline" { outlinedLegs = word == "outlined" }
+        if knob == "fits" { lively = word == "restless" }
     }
 
     /// Round the others that walk, where they stood when this tick began; what it did to the sand is done at once.

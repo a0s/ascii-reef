@@ -256,7 +256,7 @@ extension SceneOptions {
                 if let d = v.double { o.spread = Float(d) }
             },
         ]
-        for k in s.knobs {
+        for k in s.knobs where !k.tool {
             let stem = k.storedKey ?? key(s, k.key)
             func value(_ r: ClosedRange<Float>, usual: Float) {
                 all.append(field(stem, k.about, range(r), s, get: { .number(Double($0.amounts[k.key] ?? usual)) }) { o, v in

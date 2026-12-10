@@ -409,8 +409,10 @@ func checkOriginals() {
     expect(keys == olderSpecies, "the species that came with the project are \(keys), in this order")
     guard let fish = reef.troupe(Fish.species.key), let crab = reef.troupe(Crab.species.key),
           reef.troupe(Jellyfish.species.key) != nil else { expect(false, "the reef has not every species that came with the project"); return }
-    let movers = reef.place.movers, along = Array(fish.active) + Array(crab.active)
-    expect(movers.count == 10 && zip(movers, along).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
+    // everyone in the water in the order of the species, an added one's after the five fish and five crabs
+    let movers = reef.place.movers, along = reef.troupes.flatMap { Array($0.active) }
+    expect(fish.active.count == 5 && crab.active.count == 5 && movers.count == along.count
+           && zip(movers, along).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
            "the place is told of its movers in another order")
 
     // every cell of a crab is a character, its legs drawn either way

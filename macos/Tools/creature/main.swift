@@ -1,15 +1,16 @@
-// The crab on its own, close up:
+// One animal alone, close up, in a window: `make creature NAME=<key>` (`make crab`, `make jelly`).
 //
-//   reef-crab        1: legs outlined and filled or drawn as strokes, 2: restless in fits or still, q: quit
+//   reef-creature KEY      1-9: how many, - and =: smaller and larger, then a pair of keys for each of its sliders
+//                          and one for each of its choices, as the status line says; r: start over, q: quit
 
 import AppKit
 import MetalKit
 
-final class CrabView: MTKView, MTKViewDelegate {
+final class StandView: MTKView, MTKViewDelegate {
     private var renderer: ReefRenderer?
     private var scene: ReefScene?
     private var last: CFTimeInterval = 0
-    private var outlined = false, lively = true
+    var stand: Stand!
 
     override var acceptsFirstResponder: Bool { true }
 
@@ -20,12 +21,10 @@ final class CrabView: MTKView, MTKViewDelegate {
     }
 
     override func keyDown(with event: NSEvent) {
-        switch event.charactersIgnoringModifiers {
-        case "1": outlined.toggle()
-        case "2": lively.toggle()
-        case "q": NSApp.terminate(nil)
-        default: super.keyDown(with: event)
-        }
+        guard let c = event.charactersIgnoringModifiers?.first else { return super.keyDown(with: event) }
+        if c == "q" { NSApp.terminate(nil) }
+        if c == "r" { scene = nil; return }
+        if !stand.press(c) { super.keyDown(with: event) }
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
@@ -34,19 +33,15 @@ final class CrabView: MTKView, MTKViewDelegate {
         guard let renderer = renderer, let pass = currentRenderPassDescriptor, let drawable = currentDrawable else { return }
         let resized = renderer.layout(pixels: drawableSize, scale: window?.backingScaleFactor ?? 2)
         if resized || scene == nil || scene?.cols != renderer.cols || scene?.rows != renderer.rows {
-            scene = ReefScene(cols: renderer.cols, rows: renderer.rows, cellAspect: renderer.cellAspect,
-                              seed: 7, kind: .stage)
+            scene = ReefScene(cols: renderer.cols, rows: renderer.rows, cellAspect: renderer.cellAspect, seed: 7, kind: stand.kind)
+            last = 0
         }
         guard let scene = scene else { return }
         let now = CACurrentMediaTime()
         let dt = last == 0 ? 1.0 / 60 : now - last
         last = now
-        if let t = scene.troupe(Crab.species.key) {
-            t.set("outline", choice: outlined ? "outlined" : "strokes")
-            for case let c as Crab in t.animals { c.lively = lively }
-        }
-        func word(_ on: Bool) -> String { on ? "ON " : "off" }
-        scene.hudText = "[1] legs outlined and filled: \(word(outlined))   [2] restless in fits: \(word(lively))   [q] quit"
+        stand.cast.apply(to: scene)
+        scene.hudText = stand.help + "  [r] start over  [q] quit"
         scene.advance(Float(dt))
         scene.render()
         _ = renderer.draw(scene: scene, pass: pass, present: drawable)
@@ -57,13 +52,20 @@ final class Closer: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) { NSApp.terminate(nil) }
 }
 
+let key = CommandLine.arguments.dropFirst().first ?? ""
+guard let stand = Stand(key: key) else {
+    let keys = Creatures.all.map { $0.species.key }.joined(separator: ", ")
+    FileHandle.standardError.write("usage: reef-creature KEY, one of \(keys)\n".data(using: .utf8)!)
+    exit(2)
+}
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let rect = NSRect(x: 0, y: 0, width: 1180, height: 720)
 let window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .resizable, .miniaturizable],
                       backing: .buffered, defer: false)
-window.title = "ASCII Reef: the crab"
-let view = CrabView(frame: rect, device: MTLCreateSystemDefaultDevice())
+window.title = "ASCII Reef: the \(stand.species.name)"
+let view = StandView(frame: rect, device: MTLCreateSystemDefaultDevice())
+view.stand = stand
 view.colorPixelFormat = .bgra8Unorm
 view.preferredFramesPerSecond = 30
 view.start()

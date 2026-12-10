@@ -62,7 +62,10 @@ desktop in `linux/` and the site, with the scenes running in a browser, in
 | `common/Kit/SettingsFile.swift` | The settings as a text file, `settings.toml`: read without ever failing, written out whole. |
 | `common/Kit/Layout.swift` | How a picture of a given size is cut into cells. |
 | `common/Kit/Compose.swift` | How a frame is put together from what the scene gives: the water, the backdrop and the glow behind, the glyph on top. |
-| `common/Kit/Raster.swift` | A frame drawn on the processor, pixel by pixel, the way the Metal shader draws it. |
+| `common/Kit/Raster.swift` | A frame drawn on the processor, pixel by pixel, the way the Metal shader draws it, with the glyphs of a platform's font or of `FixedFont`. |
+| `common/Kit/FixedFont.swift`, `common/Kit/PNG.swift` | The printable characters of the public-domain X11 misc-fixed 8x13 font, and a PNG writer in plain Swift: pictures with no font or library of the system's. |
+| `common/Kit/Flags.swift` | What every command line takes besides its own flags: `--set [scene.]key=value` for any setting, `--<animal> N` and `--no-<animal>` for every animal. |
+| `common/Kit/Stand.swift` | One animal alone, close up, with a key for each thing that can be turned about it: what `make creature` shows. |
 | `macos/Sources/Renderer.swift` | One full-screen Metal pass that looks each pixel up in a glyph atlas and adds a soft glow. |
 | `macos/Sources/Canvas.swift` | The view the frame is shown in: drawn off screen with Metal and handed to a plain layer. |
 | `macos/Sources/AsciiReefView.swift` | The `ScreenSaverView`. |
@@ -95,8 +98,8 @@ Run in the root of the repository.
 | `make run` | opens the saver in a window, with sound |
 | `make reef`, `make aquarium`, `make forest` | the same, with that scene whatever the options say |
 | `make stage` | opens what **Options…** opens: a scene with its options beside it |
-| `make crab` | opens the crab alone, close up: `1` switches how its legs are drawn, `2` its restless fits |
-| `make jelly` | opens a jellyfish alone in open water: `1` to `5` how many, `[` `]` its tentacles, `,` `.` its mouth arms, `;` `'` its weight, `-` `=` its size |
+| `make creature NAME=<key>` | opens one animal alone, close up, on sand if it walks and in open water if it swims: `1` to `9` how many, `-` `=` its size, a pair of keys for each of its sliders and one for each of its choices, as its status line says; `make crab` and `make jelly` are the two of ours (the crab: `o` its legs, `p` its restless fits; the jellyfish: `[` `]` its tentacles, `,` `.` its mouth arms, `;` `'` its weight). `make -C common creature NAME=<key>` does the same, and in the terminal on Linux |
+| `make -C common shots NAME=<key>` | pictures of one animal into `shots/<key>/` (git-ignored): one for each scene of its home with a few of it there, and one of it alone close up, drawn on the processor with a public-domain font, so on Linux with no window server too |
 | `make check` | runs the checks of `common/`, then loads the bundle and draws 30 frames of the preview and of each scene without showing anything |
 | `make frame` | renders one frame to `build/frame.png` |
 | `make promo` | renders 16:9 and 9:16 preview clips with sound into `promo/` (needs ffmpeg) |
