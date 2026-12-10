@@ -6,20 +6,24 @@ import simd
 
 /// `build/check mesh KEY DIR`: one animal alone where the close-up has it, at seed 7, 4, 8 and 12 s in, seen from
 /// five sides at one distance. Each view is drawn a pixel to a cell twice: as the triangles, threads and dots its pen
-/// was given (a hue for each part, shaded by their light, the triangles' edges dark), and in its own colours. All of
-/// them on one sheet too. Returns the exit status.
+/// was given (a hue for each part, shaded by their light, the triangles' edges dark), and in its own colours. And the
+/// scene in characters as the saver draws it, from where its eye looks, the animal in the middle at one size whatever
+/// it is. All of them on one sheet too. Returns the exit status.
 func writeMesh(_ key: String, _ dir: String) -> Int32 {
     Creatures.with(key == Probe.species.key ? [Probe.self] : []) {
         guard let s = Creatures.all.map({ $0.species }).first(where: { $0.key == key }), let stand = Stand(key: key) else {
             print("no animal is called \(key): \(Creatures.all.map { $0.species.key }.joined(separator: ", "))")
             return 2
         }
-        guard let layout = Layout(width: 1512, height: 982) else { return 1 }
+        let width = 1512, height = 982
+        guard let layout = Layout(width: width, height: height) else { return 1 }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let moments = [4, 8, 12], n = MeshView.side
+        let atlas = Raster.Atlas.fixed(cellW: layout.cellW, cellH: layout.cellH)
+        let raster = Raster(width: width, height: height, layout: layout, atlas: atlas, hudAtlas: atlas)
 
         /// the close-up's scene from its start, the animal and the world at each moment
-        func run(_ each: (Int, Creature, Pen.Ids, World) -> Void) -> Bool {
+        func run(_ each: (Int, Creature, Pen.Ids, World, ReefScene) -> Void) -> Bool {
             let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: stand.kind,
                                   density: layout.density, scattered: true, hidden: stand.cast.hidden)
             scene.showHUD = false
@@ -29,21 +33,21 @@ func writeMesh(_ key: String, _ dir: String) -> Int32 {
             for t in moments {
                 while frames < t * 30 { scene.advance(1 / 30); frames += 1 }
                 scene.render()
-                each(t, animal, Pen.Ids(troupe.oids[0]), scene.worldNow())
+                each(t, animal, Pen.Ids(troupe.oids[0]), scene.worldNow(), scene)
             }
             return true
         }
 
         var centres: [V3] = [], radius: Float = 0
-        guard run({ _, animal, ids, world in
+        guard run({ _, animal, ids, world, _ in
             let (c, r) = MeshView.bounds(animal, ids, world)
             centres.append(c)
             radius = max(radius, r)
         }) else { return 1 }
 
-        var sheet: [(t: Int, view: String, mesh: [UInt32], colour: [UInt32])] = []
+        var sheet: [(t: Int, view: String, mesh: [UInt32], colour: [UInt32])] = [], looks: [[UInt32]] = []
         var ok = true
-        _ = run { t, animal, ids, world in
+        _ = run { t, animal, ids, world, scene in
             let centre = centres[moments.firstIndex(of: t)!]
             for (name, cam) in MeshView.eyes(animal.facing, at: centre, radius: radius) {
                 let (mesh, colour) = MeshView.draw(animal, ids, world, cam)
@@ -51,15 +55,22 @@ func writeMesh(_ key: String, _ dir: String) -> Int32 {
                     let path = dir + "/" + String(format: "%02ds-", t) + name + "-" + kind + ".png"
                     ok = FileManager.default.createFile(atPath: path, contents: Data(PNG.bytes(width: n, height: n, pixels: px))) && ok
                 }
-                sheet.append((t, name, MeshView.shrink(mesh), MeshView.shrink(colour)))
+                sheet.append((t, name, MeshView.shrink(mesh, n, MeshView.tile), MeshView.shrink(colour, n, MeshView.tile)))
             }
+            let (side, px) = MeshView.look(scene, at: centre, radius: radius, raster)
+            let path = dir + "/" + String(format: "%02ds-", t) + "eye-ascii.png"
+            ok = FileManager.default.createFile(atPath: path, contents: Data(PNG.bytes(width: side, height: side, pixels: px))) && ok
+            looks.append(MeshView.shrink(px, side, MeshView.big))
         }
         let title = "\(s.name) (\(key)): what its pen draws, alone where the close-up has it, seed 7"
         let legend = ["mesh: a hue for each part, shaded by its light; dark lines: the edges of its triangles;",
                       "threads as lines, dots as discs. colour: what its cell() gives each pixel, glyph left out.",
                       String(format: "Each view %.2f across, the eye %.2f away, square cells; its size %.2f.",
-                             Double(2 * MeshView.fill * radius), Double(4 * radius), Double(s.size))]
-        let (w, h, px) = MeshView.sheet(sheet, moments: moments, title: title, legend: legend)
+                             Double(2 * MeshView.fill * radius), Double(4 * radius), Double(s.size)),
+                      String(format: "eye: the scene as the saver draws it, from where its eye looks and as far, %.2f of the height",
+                             Double(2 * MeshView.share)),
+                      "across the animal, whatever its size."]
+        let (w, h, px) = MeshView.sheet(sheet, looks: looks, moments: moments, title: title, legend: legend)
         let path = dir + "/sheet.png"
         ok = FileManager.default.createFile(atPath: path, contents: Data(PNG.bytes(width: w, height: h, pixels: px))) && ok
         print(path)
@@ -74,6 +85,10 @@ enum MeshView {
     static let tile = 400
     /// the frame's half width at the animal, next to the radius of all of it
     static let fill: Float = 1.12
+    /// the radius of all of it in the scene seen from its eye, next to the height of the picture
+    static let share: Float = 0.45
+    /// a scene seen from its eye in the sheet: as tall as the marks and the colours of a moment together
+    static let big = 2 * tile + 6
 
     /// An eye `4 × radius` from `at`, from `dir`, seeing `fill × radius` either side of it, square cells, no haze.
     static func eye(_ dir: V3, up: V3, at: V3, radius: Float) -> Camera {
@@ -125,6 +140,24 @@ enum MeshView {
         for p in points { lo = pointwiseMin(lo, p); hi = pointwiseMax(hi, p) }
         let c = (lo + hi) / 2
         return (c, max(points.map { simd_length($0 - c) }.max() ?? 0, 0.01))
+    }
+
+    /// The scene drawn at this moment through an eye that looks where its own does and from as far, nearer only when
+    /// that is too near to hold it, `at` in the middle and the radius `share` of the height: the frame cut square.
+    static func look(_ scene: ReefScene, at: V3, radius: Float, _ raster: Raster) -> (Int, [UInt32]) {
+        var c = scene.cam
+        let d = max(simd_dot(at - c.pos, c.fwd), 4 * radius)
+        c.pos = at - c.fwd * d
+        c.focal = share * Float(scene.rows) * d / radius
+        c.cx = Float(scene.cols) / 2
+        c.cy = Float(scene.rows) / 2
+        scene.render(eye: c)
+        raster.draw(scene)
+        let l = raster.layout, side = raster.height
+        let x0 = min(max(l.originX + scene.cols * l.cellW / 2 - side / 2, 0), raster.width - side)
+        var px = [UInt32](repeating: 0, count: side * side)
+        for y in 0..<side { for x in 0..<side { px[y * side + x] = raster.pixels[y * raster.width + x0 + x] } }
+        return (side, px)
     }
 
     /// One view: the marks, and the animal's own colours.
@@ -194,33 +227,34 @@ enum MeshView {
         return 0xFF00_0000 | byte(c.x) << 16 | byte(c.y) << 8 | byte(c.z)
     }
 
-    /// `side` × `side` to `tile` × `tile`, each pixel the mean of those it covers.
-    static func shrink(_ px: [UInt32]) -> [UInt32] {
-        var out = [UInt32](repeating: 0, count: tile * tile)
-        for y in 0..<tile {
-            let y0 = y * side / tile, y1 = max((y + 1) * side / tile, y0 + 1)
-            for x in 0..<tile {
-                let x0 = x * side / tile, x1 = max((x + 1) * side / tile, x0 + 1)
+    /// `from` × `from` to `to` × `to`, each pixel the mean of those it covers.
+    static func shrink(_ px: [UInt32], _ from: Int, _ to: Int) -> [UInt32] {
+        var out = [UInt32](repeating: 0, count: to * to)
+        for y in 0..<to {
+            let y0 = y * from / to, y1 = max((y + 1) * from / to, y0 + 1)
+            for x in 0..<to {
+                let x0 = x * from / to, x1 = max((x + 1) * from / to, x0 + 1)
                 var r: UInt32 = 0, g: UInt32 = 0, b: UInt32 = 0
                 for yy in y0..<y1 {
                     for xx in x0..<x1 {
-                        let p = px[yy * side + xx]
+                        let p = px[yy * from + xx]
                         r += p >> 16 & 255; g += p >> 8 & 255; b += p & 255
                     }
                 }
                 let k = UInt32((y1 - y0) * (x1 - x0))
-                out[y * tile + x] = 0xFF00_0000 | (r / k) << 16 | (g / k) << 8 | b / k
+                out[y * to + x] = 0xFF00_0000 | (r / k) << 16 | (g / k) << 8 | b / k
             }
         }
         return out
     }
 
-    /// Every view in a grid: a column for each side it is seen from, a row of marks and one of colours for each moment.
-    static func sheet(_ views: [(t: Int, view: String, mesh: [UInt32], colour: [UInt32])], moments: [Int], title: String,
-                      legend: [String]) -> (Int, Int, [UInt32]) {
+    /// Every view in a grid: a column for each side it is seen from, a row of marks and one of colours for each moment,
+    /// and last the scene from its eye at each moment, as tall as both rows.
+    static func sheet(_ views: [(t: Int, view: String, mesh: [UInt32], colour: [UInt32])], looks: [[UInt32]], moments: [Int],
+                      title: String, legend: [String]) -> (Int, Int, [UInt32]) {
         let names = views.prefix { $0.t == moments[0] }.map(\.view)
         let gap = 6, left = 130, head = 40 + 30 * legend.count + 40, pitch = tile + gap
-        let w = left + names.count * pitch, h = head + 2 * moments.count * pitch
+        let w = left + names.count * pitch + big + gap, h = head + 2 * moments.count * pitch
         var px = [UInt32](repeating: pack(rgb(250, 249, 246)), count: w * h)
         let dark = pack(rgb(30, 32, 38))
         func text(_ s: String, _ x: Int, _ y: Int, _ scale: Int) {
@@ -243,6 +277,7 @@ enum MeshView {
         let label = ["front": "front", "left": "left, 90 deg round", "back": "back", "above": "above, front up",
                      "threequarter": "front left, above"]
         for (k, v) in names.enumerated() { text(label[v] ?? v, left + k * pitch, head - 32, 2) }
+        text("eye, characters", left + names.count * pitch, head - 32, 2)
         for (row, t) in moments.enumerated() {
             for (j, kind) in ["mesh", "colour"].enumerated() {
                 let y = head + (2 * row + j) * pitch
@@ -253,6 +288,8 @@ enum MeshView {
                     for r in 0..<tile { for c in 0..<tile { px[(y + r) * w + x + c] = tilePx[r * tile + c] } }
                 }
             }
+            let y = head + 2 * row * pitch, x = left + names.count * pitch, look = looks[row]
+            for r in 0..<big { for c in 0..<big { px[(y + r) * w + x + c] = look[r * big + c] } }
         }
         return (w, h, px)
     }

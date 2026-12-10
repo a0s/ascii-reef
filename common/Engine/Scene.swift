@@ -410,9 +410,13 @@ final class ReefScene {
 
     // MARK: drawing
 
-    func render() {
+    /// `eye`: this frame as that eye sees it, in place of the place's own, as `make mesh` looks closer.
+    func render(eye: Camera? = nil) {
         cast()
         place.look(time)
+        let own = place.cam
+        if let eye = eye { place.cam = eye }
+        defer { place.cam = own }
         let seen = guests.isEmpty ? nil : makeWorld()
         castShadows(seen)
         buf.clear()

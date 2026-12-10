@@ -126,7 +126,10 @@ with a font of the project's own, so they work on Linux with no window server.
 close-up has it, at seed 7, 4, 8 and 12 s in, from the front, its left, behind, above and front left above, at one
 distance that holds all of it. Each view is drawn a pixel to a cell, 1000 across, from what its pen was given:
 `*-mesh.png` with a hue for each part shaded by `lum`, the triangles' edges dark, threads as lines and dots as discs,
-and `*-colour.png` in the colours its `cell` gives, glyphs left out. `sheet.png` has them all side by side.
+and `*-colour.png` in the colours its `cell` gives, glyphs left out. `*-eye-ascii.png` is the close-up in characters
+as the saver draws it, looking where its eye looks and from as far, but the animal in the middle and the ball that holds
+all of it 0.9 of the picture's height across, whatever its size: one animal next to another comes out the same size.
+`sheet.png` has them all side by side.
 
 ## A worked example
 

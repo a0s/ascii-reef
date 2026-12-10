@@ -47,7 +47,8 @@ shots: build/check
 	build/check shots $(NAME) ../shots/$(NAME)
 
 # `make mesh NAME=<key>`: into shots/<key>/mesh/, the triangles, threads and dots it draws, seen from five sides at
-# three moments, a pixel to a cell, and a sheet of them all
+# three moments, a pixel to a cell; the close-up in characters from its eye, the animal in the middle at one size
+# whatever its size; and a sheet of them all
 mesh: build/check
 	@[ -n "$(NAME)" ] || { echo "make mesh NAME=<key>"; exit 2; }
 	build/check mesh $(NAME) ../shots/$(NAME)/mesh
