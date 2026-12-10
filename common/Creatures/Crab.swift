@@ -8,7 +8,7 @@ import simd
 final class Crab: Creature {
     static let species = Species(
         key: "crab", name: "crab", names: "crabs", about: "The crab.",
-        realm: .floor, home: [.reef, .aquarium, .stage], size: Crab.baseW, sizes: [.aquarium: Crab.baseW], most: 5, parts: 53, heft: 3,
+        realm: .floor, home: [.reef, .aquarium, .stage], size: Crab.baseW, sizes: [.aquarium: Crab.baseW], most: 9, parts: 53, heft: 3,
         knobs: [
             Species.Knob(key: "outline", title: "Crab's legs",
                          about: "How the crab's legs are drawn: with an outline and a filling, like its claws (true), "

@@ -7,7 +7,7 @@ import simd
 final class Fish: Creature {
     static let species = Species(
         key: "fish", name: "clownfish", names: "clownfish", title: "Fish", about: "The clownfish.",
-        realm: .water, home: [.reef], size: 1.2, most: 5, parts: 3, heft: 1,
+        realm: .water, home: [.reef], size: 1.2, most: 9, parts: 3, heft: 1,
         knobs: [
             Species.Knob(key: "lowest", title: "Fish's lowest",
                          about: "How far down the fish swims, as a share of its highest level: "

@@ -221,8 +221,8 @@ build/reef-render --scene aquarium --times 20 --text
 | `--char-size 1` | the size of the characters, as the option sets it |
 | `--no-fish`, `--no-crab`, `--no-jelly` | without them |
 | `--lowest 0` | the fish's lowest level |
-| `--crabs 1..5`, `--crab-spread 0` | how many crabs, and how far they are from one size |
-| `--jellies 1..5`, `--jelly-size 0`, `--jelly-spread 0`, `--tentacles 0`, `--arms 0`, `--weight 0` | the jellyfish, as the options set them |
+| `--crabs 1..9`, `--crab-spread 0` | how many crabs, and how far they are from one size |
+| `--jellies 1..9`, `--jelly-size 0`, `--jelly-spread 0`, `--tentacles 0`, `--arms 0`, `--weight 0` | the jellyfish, as the options set them |
 | `--spread 0` | every other spread at once |
 | `--outlined`, `--strokes` | how the crab's legs are drawn |
 | `--still` | the crab without its restless fits |

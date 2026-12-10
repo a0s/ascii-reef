@@ -181,8 +181,9 @@ Creatures.with([Probe.self]) {
     }
     let huge = SettingsFile.parse("fps = 1e30\nidleMinutes = -1e30\n[reef]\nfishCount = 1e30\njellyCount = 1e30\nprobeCount = -1e30\n")
     let hugeReef = huge.values.options(for: .reef)
-    expect(huge.problems.count == 5 && huge.values.fps == Preferences().fps && huge.values.idleMinutes == 0 && hugeReef.fishCount == 5
-           && hugeReef.jellyCount == 5 && hugeReef.options(for: Probe.species).count == 1,
+    expect(huge.problems.count == 5 && huge.values.fps == Preferences().fps && huge.values.idleMinutes == 0
+           && hugeReef.fishCount == Fish.species.most && hugeReef.jellyCount == Jellyfish.species.most
+           && hugeReef.options(for: Probe.species).count == 1,
            "whole numbers far out of range are not read as the nearest they can be: \(huge.problems)")
     for kind in SceneKind.shown { expect(text.contains("[\(kind.rawValue)]"), "the settings file has no [\(kind.rawValue)]") }
 

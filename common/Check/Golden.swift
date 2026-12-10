@@ -80,7 +80,7 @@ func checkPanel() {
     let blocks = Panel.blocks.filter { olderSpecies.contains($0.species.key) }
     expect(blocks.map(\.title) == table.map(\.title), "the windows' blocks are \(blocks.map(\.title))")
     for (b, want) in zip(blocks, table) {
-        expect(b.counts == 1...5, "\(b.title): how many is \(b.counts)")
+        expect(b.counts == 1...9, "\(b.title): how many is \(b.counts)")
         expect(SceneKind.shown.filter(b.fits) == want.fits, "\(b.title) fits \(SceneKind.shown.filter(b.fits))")
         expect(b.rows.count == want.rows.count, "\(b.title) has \(b.rows.count) rows")
         for (row, w) in zip(b.rows, want.rows) {

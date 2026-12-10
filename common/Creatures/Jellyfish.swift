@@ -9,7 +9,7 @@ import simd
 final class Jellyfish: Creature {
     static let species = Species(
         key: "jelly", name: "jellyfish", names: "jellyfish", about: "The moon jellyfish.",
-        realm: .water, home: [.reef, .forest, .stage, .water], size: 0.7, sizes: [.aquarium: 0.36], most: 5, parts: 40,
+        realm: .water, home: [.reef, .forest, .stage, .water], size: 0.7, sizes: [.aquarium: 0.36], most: 9, parts: 40,
         heft: 0.4,
         knobs: [
             Species.Knob(key: "tentacles", title: "Tentacles",

@@ -284,7 +284,7 @@ For each scene on its own:
 - **Fish.** Whether the fish lives in the scene. On for the reef, off for the
   aquarium and the kelp forest by default: turn it on in the aquarium and a
   small clownfish shares the tank.
-- **How many.** One to five fish. The default is one.
+- **How many.** One to nine fish. The default is one.
 - **Fish's lowest.** How far down the fish swims. At 0.00 it goes all the way
   down: on the reef in among the arms of the anemone and low over the sand, in
   the aquarium down to the grass and the stones. At 1.00 it stays near the top
@@ -297,7 +297,7 @@ For each scene on its own:
   and no two things are spread the same way round, so the largest is not also
   the heaviest.
 - **Jellyfish.** Whether moon jellyfish drift through the scene, and **how
-  many**: one to five, each in a colour of its own. On for the reef, off for
+  many**: one to nine, each in a colour of its own. On for the reef, off for
   the aquarium, and three of them in the kelp forest by default.
 - **Jellyfish size.** As for the fish.
 - **Tentacles.** How long the tentacles round the edge of the bell are, from
@@ -308,7 +308,7 @@ For each scene on its own:
   +100%. A lighter one hangs in the water between beats and swims gently; a
   heavier one sinks sooner and has to beat harder and more often.
 - **Crab.** Whether a crab lives in the scene, and **how many**: one to
-  five. They go round each other and give up a place another has taken. On by
+  nine. They go round each other and give up a place another has taken. On by
   default on the reef and in the aquarium; the kelp forest has no floor, so no
   crab.
 - **Crab's legs.** How the crab's legs are drawn: **Strokes**, as lines that

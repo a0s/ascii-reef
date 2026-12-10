@@ -33,7 +33,7 @@ struct Options {
       --no-hud            Hide status line. --char-size 0.05...2 scales cells.
       --dismiss-on-mouse  Exit the screensaver on mouse movement or click.
       --wake-on-input     Exit it on any key as well as the mouse (how ascii-reef-idle starts it).
-      --fish | --no-fish  Override the scene's setting. --fish-count 1...5
+      --fish | --no-fish  Override the scene's setting. --fish-count 1...9
       --no-crab           Hide crab. --outlined uses outlined legs.
       --lowest 0...1      Fish depth. --fish-scale and --crab-scale 0.05...3
       --spread 0...0.5    Vary school sizes.
@@ -89,7 +89,7 @@ struct Options {
             case "--no-fish": fish = false
             case "--no-crab": crab = false
             case "--outlined": outlined = true
-            case "--fish-count": count = try integer(1...5)
+            case "--fish-count": count = try integer(1...Fish.species.most)
             case "--lowest": lowest = try number(0...1)
             case "--fish-scale": fishScale = try number(0.05...3)
             case "--crab-scale": crabScale = try number(0.05...3)

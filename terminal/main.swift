@@ -55,7 +55,7 @@ let usage = """
 asciireef - the ASCII Reef screen saver, in a terminal
 
   asciireef [--settings FILE] [--scene \(SceneChoice.allCases.map(\.rawValue).joined(separator: "|"))] [--fps 30|60] [--no-hud] [--seed N]
-            [--fish 0-5] [--crabs 0-5] [--jellies 0-5] [--lowest 0..1] [--outlined]
+            [--fish 0-9] [--crabs 0-9] [--jellies 0-9] [--lowest 0..1] [--outlined]
             [--hide anemone,fans,stones,grass,clam,kelp] [--aspect H/W] [--256] [--tolerance 0-32]
             [--saver [--dpad-note FILE]]
 
@@ -112,9 +112,9 @@ func parseOpts() -> Opts {
         case "--no-hud": o.hud = false
         case "--hud": o.hud = true
         case "--seed": guard let s = UInt64(value()) else { fail("--seed takes a number") }; o.seed = s
-        case "--fish": o.fish = int(0, 5)
-        case "--crabs", "--crab": o.crabs = int(0, 5)
-        case "--jellies", "--jelly": o.jellies = int(0, 5)
+        case "--fish": o.fish = int(0, Fish.species.most)
+        case "--crabs", "--crab": o.crabs = int(0, Crab.species.most)
+        case "--jellies", "--jelly": o.jellies = int(0, Jellyfish.species.most)
         case "--lowest": guard let v = Float(value()) else { fail("--lowest takes 0...1") }; o.lowest = min(max(v, 0), 1)
         case "--outlined": o.outlined = true
         case "--hide":
