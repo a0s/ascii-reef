@@ -8,6 +8,7 @@ final class StageView: NSView {
     private let canvas: SurfaceCanvas?
     private var scene: ReefScene?
     private var last: CFTimeInterval = 0
+    private var day = DayKeeper()
     private var timer: Timer?
     private var rate = 30
     var kind = SceneKind.reef { didSet { if kind != oldValue { scene = nil } } }
@@ -69,6 +70,7 @@ final class StageView: NSView {
         scene.showHUD = Settings.hud
         scene.fps = canvas.fps
         options.apply(to: scene)
+        day.keep(scene, at: now)
         scene.advance(Float(dt))
         scene.render()
         _ = canvas.show(scene)
@@ -181,6 +183,77 @@ final class Knob: NSObject {
     @objc private func stepped() { value = Float(stepper.doubleValue); value = value; onChange?() }
 }
 
+/// The controls of one species, made from its block of `Panel`: its box and how many, then each row, every slider with
+/// its spread under it.
+private final class SpeciesControls {
+    let block: Panel.Block
+    let box: NSButton
+    let menu = NSPopUpButton(frame: .zero, pullsDown: false)
+    private(set) var sliders: [(row: Panel.Slider, knob: Knob, spread: Knob)] = []
+    private(set) var choices: [(row: Panel.Choice, menu: NSPopUpButton)] = []
+    /// its rows in order, each a view of its own, the head first
+    private(set) var views: [NSView] = []
+
+    init(_ block: Panel.Block, row: (String, NSView) -> NSView, head: (NSButton, NSPopUpButton) -> NSView) {
+        self.block = block
+        box = NSButton(checkboxWithTitle: block.title, target: nil, action: nil)
+        menu.addItems(withTitles: block.counts.map(String.init))
+        views.append(head(box, menu))
+        for r in block.rows {
+            switch r {
+            case .slider(let s):
+                let knob = Knob(s.title, Double(s.range.lowerBound)...Double(s.range.upperBound), step: Double(s.step)) { s.shows($0) }
+                let spread = Knob(Panel.spread, Double(Panel.spreads.lowerBound)...Double(Panel.spreads.upperBound),
+                                  step: Double(Panel.spreadStep), under: true) { s.spreadShows($0) }
+                knob.row.toolTip = s.tip
+                spread.row.toolTip = Panel.spreadTip
+                sliders.append((s, knob, spread))
+                views += [knob.row, spread.row]
+            case .choice(let c):
+                let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+                popup.addItems(withTitles: c.items)
+                popup.toolTip = c.tip
+                choices.append((c, popup))
+                views.append(row(c.title, popup))
+            }
+        }
+    }
+
+    var controls: [NSControl] { [box, menu] + choices.map(\.menu) }
+    var knobs: [Knob] { sliders.flatMap { [$0.knob, $0.spread] } }
+
+    func load(_ o: SpeciesOptions) {
+        box.state = o.on ? .on : .off
+        menu.selectItem(at: o.count - block.counts.lowerBound)
+        for s in sliders {
+            s.knob.value = s.row.get(o)
+            s.spread.value = s.row.spread(o)
+        }
+        for c in choices { c.menu.selectItem(at: c.row.get(o)) }
+    }
+
+    func enable(_ o: SpeciesOptions, in kind: SceneKind) {
+        let fits = block.fits(kind), on = o.on && fits
+        box.isEnabled = fits
+        menu.isEnabled = on
+        for s in sliders {
+            s.knob.isEnabled = on
+            s.spread.isEnabled = on && o.count > 1
+        }
+        for c in choices { c.menu.isEnabled = on }
+    }
+
+    func save(_ o: inout SpeciesOptions) {
+        o.on = box.state == .on
+        o.count = menu.indexOfSelectedItem + block.counts.lowerBound
+        for s in sliders {
+            s.row.put(&o, s.knob.value)
+            s.row.putSpread(&o, s.spread.value)
+        }
+        for c in choices { c.row.put(&o, c.menu.indexOfSelectedItem) }
+    }
+}
+
 /// The options in a column: what holds for the saver as a whole, then what
 /// the scene on show has of its own. Every change is saved as it is made.
 final class StageControls: NSObject {
@@ -205,38 +278,10 @@ final class StageControls: NSObject {
     private let rateMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let sceneMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let shownTabs = NSSegmentedControl(labels: SceneKind.shown.map(\.tab), trackingMode: .selectOne, target: nil, action: nil)
-    private let fishBox = NSButton(checkboxWithTitle: "Fish", target: nil, action: nil)
-    private let countMenu = NSPopUpButton(frame: .zero, pullsDown: false)
-    /// how far those of a kind are from one another in what the knob above it sets
-    private static func spreadKnob(_ format: String = "±%.1f%%", times: Float = 100) -> Knob {
-        Knob("Spread", 0...0.5, step: 0.001, under: true) { String(format: format, $0 * times) }
-    }
-    private let lowest = Knob("Fish's lowest", 0...1, step: 0.01) { String(format: "%.2f", $0) }
-    private let lowestSpread = StageControls.spreadKnob("±%.2f", times: 1)
-    private let fishSize = Knob("Fish size", -0.95...2, step: 0.001) { String(format: "%+.1f%%", $0 * 100) }
-    private let spread = StageControls.spreadKnob()
-    private let crabBox = NSButton(checkboxWithTitle: "Crab", target: nil, action: nil)
-    private let crabMenu = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let legsMenu = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let crabSize = Knob("Crab size", -0.95...2, step: 0.001) { String(format: "%+.1f%%", $0 * 100) }
-    private let crabSpread = StageControls.spreadKnob()
-    private let jellyBox = NSButton(checkboxWithTitle: "Jellyfish", target: nil, action: nil)
-    private let jellyMenu = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let jellySize = Knob("Jellyfish size", -0.95...2, step: 0.001) { String(format: "%+.1f%%", $0 * 100) }
-    private let jellySpread = StageControls.spreadKnob()
-    private let tentacles = Knob("Tentacles", -0.9...3, step: 0.01) { String(format: "%+.0f%%", $0 * 100) }
-    private let tentaclesSpread = StageControls.spreadKnob()
-    private let mouthArms = Knob("Mouth arms", -0.9...2, step: 0.01) { String(format: "%+.0f%%", $0 * 100) }
-    private let armsSpread = StageControls.spreadKnob()
-    private let weight = Knob("Weight", -0.8...1, step: 0.05) { String(format: "%+.0f%%", $0 * 100) }
-    private let weightSpread = StageControls.spreadKnob()
+    /// a block for each species, as `Panel` lays them out
+    private var species: [SpeciesControls] = []
     /// what stands or grows in the scene, each shown or left out; only those of the scene on show are in view
     private let scenery: [(Scenery, NSButton)] = Scenery.allCases.map { ($0, NSButton(checkboxWithTitle: $0.title, target: nil, action: nil)) }
-    /// each knob with a spread of its own under it
-    private var pairs: [(Knob, Knob)] {
-        [(lowest, lowestSpread), (fishSize, spread), (crabSize, crabSpread), (jellySize, jellySpread),
-         (tentacles, tentaclesSpread), (mouthArms, armsSpread), (weight, weightSpread)]
-    }
 
     init(stage: StageView) {
         self.stage = stage
@@ -249,36 +294,17 @@ final class StageControls: NSObject {
         sceneMenu.toolTip = "What the screen saver shows: the reef with the anemone, the aquarium, "
             + "the kelp forest with its jellyfish, or one of the three picked each time it starts."
         shownTabs.toolTip = "The scene shown here, and the one the options below belong to."
-        legsMenu.addItems(withTitles: ["Outlined", "Strokes"])
-        legsMenu.toolTip = "How the crab's legs are drawn: with an outline and a filling, like its claws, "
-            + "or as strokes that run along them."
-        countMenu.addItems(withTitles: (1...5).map(String.init))
-        jellyMenu.addItems(withTitles: (1...5).map(String.init))
-        crabMenu.addItems(withTitles: (1...5).map(String.init))
-        for (_, under) in pairs {
-            under.row.toolTip = "With more than one: how far they are from one another in this, either way. "
-                + "The first stays as set above; no two things are spread the same way round."
-        }
-        mouthArms.row.toolTip = "How large the four frilled arms that hang from the middle of a jellyfish are."
-        tentacles.row.toolTip = "How long the tentacles round the edge of a jellyfish's bell are, next to a moon jellyfish's own short ones."
-        weight.row.toolTip = "How much heavier than the water a jellyfish is. A lighter one hangs in the water between "
-            + "beats and swims gently; a heavier one sinks sooner and has to beat harder and more often."
-        lowest.row.toolTip = "How far down the fish swims, as a share of its highest level: "
-            + "0.00 lets it go all the way down, 1.00 keeps it at the top."
         for (_, box) in scenery {
             box.toolTip = "Shown in the scene, or left out of it. The scene starts over when this changes."
         }
-        for c in [musicBox, hudBox, rateMenu, sceneMenu, shownTabs, fishBox, countMenu, crabBox, crabMenu, legsMenu, jellyBox, jellyMenu]
-                + scenery.map(\.1) as [NSControl] {
+        for c in [musicBox, hudBox, rateMenu, sceneMenu, shownTabs] + scenery.map(\.1) as [NSControl] {
             c.target = self
             c.action = #selector(changed)
         }
         charSize.row.toolTip = "The size of the characters. Smaller characters draw the scene "
             + "on a finer grid, with more columns and rows, and take more work; larger ones a coarser grid. "
             + "Each step is one pixel of a character's width."
-        for k in [volume] + pairs.flatMap({ [$0.0, $0.1] }) {
-            k.onChange = { [weak self] in self?.changed(nil) }
-        }
+        volume.onChange = { [weak self] in self?.changed(nil) }
         charSize.onChange = { [weak self] in
             guard let self = self else { return }
             Settings.charSize = self.charSize.value
@@ -323,12 +349,17 @@ final class StageControls: NSObject {
         let shownRow = row("Shown here", shownTabs)
         // a creature and how many of it, on one line
         func head(_ box: NSButton, _ menu: NSPopUpButton) -> NSStackView {
-            let r = NSStackView(views: [box, NSView(), NSTextField(labelWithString: "How many"), menu])
+            let r = NSStackView(views: [box, NSView(), NSTextField(labelWithString: Panel.count), menu])
             r.orientation = .horizontal
             r.spacing = 8
             return r
         }
-        let legsRow = row("Crab's legs", legsMenu)
+        species = Panel.blocks.map { SpeciesControls($0, row: row, head: head) }
+        for c in species.flatMap(\.controls) {
+            c.target = self
+            c.action = #selector(changed)
+        }
+        for k in species.flatMap(\.knobs) { k.onChange = { [weak self] in self?.changed(nil) } }
         let done = button("Done", #selector(finish))
         done.keyEquivalent = "\r"
         let zoom = button("Zoom", #selector(zoom))
@@ -338,14 +369,11 @@ final class StageControls: NSObject {
 
         // What the scene on show has of its own; it changes when the scene does. Every creature: whether
         // and how many, then each thing that can be set about it with its spread under it.
-        let inner = column([head(fishBox, countMenu), lowest.row, lowestSpread.row, fishSize.row, spread.row, line(),
-                            head(jellyBox, jellyMenu), jellySize.row, jellySpread.row, tentacles.row, tentaclesSpread.row,
-                            mouthArms.row, armsSpread.row, weight.row, weightSpread.row, line(),
-                            head(crabBox, crabMenu), legsRow, crabSize.row, crabSpread.row, line(),
-                            button("Sizes to 0%", #selector(resetSizes)), line(), NSTextField(labelWithString: "Scenery")]
-                            + scenery.map(\.1),
+        let inner = column(species.flatMap { $0.views + [line()] }
+                           + [button(Panel.reset, #selector(resetSizes)), line(), NSTextField(labelWithString: "Scenery")]
+                           + scenery.map(\.1),
                            spacing: 7)
-        for (over, _) in pairs { inner.setCustomSpacing(3, after: over.row) }
+        for s in species.flatMap(\.sliders) { inner.setCustomSpacing(3, after: s.knob.row) }
         inner.translatesAutoresizingMaskIntoConstraints = false
         // on a low screen there is not room for all of it: it scrolls
         let page = FlippedView()
@@ -432,27 +460,7 @@ final class StageControls: NSObject {
     private func loadScene() {
         let o = Settings.options(for: kind)
         stage.kind = kind
-        fishBox.state = o.fish ? .on : .off
-        crabBox.state = o.crab ? .on : .off
-        countMenu.selectItem(at: o.fishCount - 1)
-        crabMenu.selectItem(at: o.crabCount - 1)
-        legsMenu.selectItem(at: o.outline ? 0 : 1)
-        lowest.value = o.lowest
-        lowestSpread.value = o.lowestSpread
-        fishSize.value = o.fishSize
-        spread.value = o.fishSpread
-        crabSize.value = o.crabSize
-        crabSpread.value = o.crabSpread
-        tentaclesSpread.value = o.tentaclesSpread
-        armsSpread.value = o.armsSpread
-        weightSpread.value = o.weightSpread
-        jellyBox.state = o.jelly ? .on : .off
-        jellyMenu.selectItem(at: o.jellyCount - 1)
-        jellySize.value = o.jellySize
-        jellySpread.value = o.jellySpread
-        tentacles.value = o.tentacles
-        mouthArms.value = o.arms
-        weight.value = o.weight
+        for c in species { c.load(o.options(for: c.block.species)) }
         for (thing, box) in scenery {
             box.isHidden = thing.scene != kind
             box.state = o.hidden.contains(thing) ? .off : .on
@@ -463,19 +471,7 @@ final class StageControls: NSObject {
     private func enable() {
         let o = Settings.options(for: kind)
         volume.isEnabled = Settings.music
-        for k in [lowest, fishSize] { k.isEnabled = o.fish }
-        countMenu.isEnabled = o.fish
-        for k in [lowestSpread, spread] { k.isEnabled = o.fish && o.fishCount > 1 }
-        // no floor in the kelp forest, so no crab
-        let crab = o.crab && kind.hasFloor
-        crabBox.isEnabled = kind.hasFloor
-        crabSize.isEnabled = crab
-        crabMenu.isEnabled = crab
-        legsMenu.isEnabled = crab
-        crabSpread.isEnabled = crab && o.crabCount > 1
-        for k in [jellySize, tentacles, mouthArms, weight] { k.isEnabled = o.jelly }
-        jellyMenu.isEnabled = o.jelly
-        for k in [jellySpread, tentaclesSpread, armsSpread, weightSpread] { k.isEnabled = o.jelly && o.jellyCount > 1 }
+        for c in species { c.enable(o.options(for: c.block.species), in: kind) }
     }
 
     @objc private func changed(_ sender: NSControl?) {
@@ -490,27 +486,11 @@ final class StageControls: NSObject {
             Settings.hud = hudBox.state == .on
             Settings.fps = Settings.rates[max(rateMenu.indexOfSelectedItem, 0)]
             var o = Settings.options(for: kind)
-            o.fish = fishBox.state == .on
-            o.crab = crabBox.state == .on
-            o.outline = legsMenu.indexOfSelectedItem == 0
-            o.fishCount = countMenu.indexOfSelectedItem + 1
-            o.crabCount = crabMenu.indexOfSelectedItem + 1
-            o.lowest = lowest.value
-            o.lowestSpread = lowestSpread.value
-            o.fishSize = fishSize.value
-            o.fishSpread = spread.value
-            o.crabSize = crabSize.value
-            o.crabSpread = crabSpread.value
-            o.tentaclesSpread = tentaclesSpread.value
-            o.armsSpread = armsSpread.value
-            o.weightSpread = weightSpread.value
-            o.jelly = jellyBox.state == .on
-            o.jellyCount = jellyMenu.indexOfSelectedItem + 1
-            o.jellySize = jellySize.value
-            o.jellySpread = jellySpread.value
-            o.tentacles = tentacles.value
-            o.arms = mouthArms.value
-            o.weight = weight.value
+            for c in species {
+                var so = o.options(for: c.block.species)
+                c.save(&so)
+                o.set(so, for: c.block.species)
+            }
             o.hidden = Set(scenery.filter { $0.0.scene == kind && $0.1.state == .off }.map(\.0))
             Settings.set(o, for: kind)
             enable()
@@ -521,19 +501,11 @@ final class StageControls: NSObject {
 
     @objc private func resetSizes() {
         var o = Settings.options(for: kind)
-        o.fishSize = 0
-        o.crabSize = 0
-        o.fishSpread = 0
-        o.jellySize = 0
-        o.jellySpread = 0
-        o.tentacles = 0
-        o.arms = 0
-        o.weight = 0
-        o.lowestSpread = 0
-        o.crabSpread = 0
-        o.tentaclesSpread = 0
-        o.armsSpread = 0
-        o.weightSpread = 0
+        for c in species {
+            var so = o.options(for: c.block.species)
+            c.block.reset(&so)
+            o.set(so, for: c.block.species)
+        }
         Settings.set(o, for: kind)
         loadScene()
         onChange?()

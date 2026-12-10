@@ -284,7 +284,7 @@ For each scene on its own:
 - **Fish.** Whether the fish lives in the scene. On for the reef, off for the
   aquarium and the kelp forest by default: turn it on in the aquarium and a
   small clownfish shares the tank.
-- **How many.** One to five fish. The default is one.
+- **How many.** One to nine fish. The default is one.
 - **Fish's lowest.** How far down the fish swims. At 0.00 it goes all the way
   down: on the reef in among the arms of the anemone and low over the sand, in
   the aquarium down to the grass and the stones. At 1.00 it stays near the top
@@ -297,7 +297,7 @@ For each scene on its own:
   and no two things are spread the same way round, so the largest is not also
   the heaviest.
 - **Jellyfish.** Whether moon jellyfish drift through the scene, and **how
-  many**: one to five, each in a colour of its own. On for the reef, off for
+  many**: one to nine, each in a colour of its own. On for the reef, off for
   the aquarium, and three of them in the kelp forest by default.
 - **Jellyfish size.** As for the fish.
 - **Tentacles.** How long the tentacles round the edge of the bell are, from
@@ -308,7 +308,7 @@ For each scene on its own:
   +100%. A lighter one hangs in the water between beats and swims gently; a
   heavier one sinks sooner and has to beat harder and more often.
 - **Crab.** Whether a crab lives in the scene, and **how many**: one to
-  five. They go round each other and give up a place another has taken. On by
+  nine. They go round each other and give up a place another has taken. On by
   default on the reef and in the aquarium; the kelp forest has no floor, so no
   crab.
 - **Crab's legs.** How the crab's legs are drawn: **Strokes**, as lines that
@@ -413,6 +413,18 @@ call now and then, all in a large reverb. The loop is 192 seconds long and
 periodic, so it repeats without a seam. `make music` renders it again; change
 the seed or the chords in the source to get a different piece.
 
+## Animals from others
+
+Anyone can add an animal: give your AI coding agent the line in
+[ADD_YOUR_CREATURE.md](ADD_YOUR_CREATURE.md), with your animal at the end, and
+it opens a pull request. [docs/CREATURES.md](docs/CREATURES.md) is what an
+animal is written against. [docs/CHOOSING_A_MODEL.md](docs/CHOOSING_A_MODEL.md)
+shows what four models made of the same prompt. Those that came in so far:
+
+<!-- One line each, newest last:
+- **The seahorse** (`seahorse`, the reef and the aquarium): it swims upright and snaps up food. By @login.
+-->
+
 ## Working on the code
 
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): how a frame is made, what is in
@@ -420,8 +432,10 @@ the seed or the chords in the source to get a different piece.
   tools for looking at a scene, `reefctl` for driving the macOS screen saver
   from a terminal, and how the music is generated.
 - [docs/PLATFORMS.md](docs/PLATFORMS.md): which folder owns what, what to touch
-  on every platform when a creature, a scene or an option is added, and what to
-  run before a pull request.
+  on every platform when a scene or an option is added, and what to run before
+  a pull request.
+- [docs/CREATURES.md](docs/CREATURES.md): writing an animal, what it may use,
+  the rules it is held to, how to look at it, and a worked example.
 - [web/README.md](web/README.md): the site, where the scenes run in a browser
   as WebAssembly.
 - [CHANGELOG.md](CHANGELOG.md): what each version brought.

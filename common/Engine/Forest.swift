@@ -6,7 +6,7 @@ import simd
 /// Open water with kelp rising through it from somewhere far below: room for jellyfish.
 final class Forest: Habitat {
     let seabed: Seabed
-    private(set) var cam = Camera()
+    var cam = Camera()
     var movers: [Mover] = []
     /// where the fish begins, and the eye as it was set up, before it began to drift
     private let fishStart: V3, eye: V3

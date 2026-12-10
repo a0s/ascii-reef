@@ -19,7 +19,9 @@ struct Options {
     var anyKey = false
     var fish: Bool?, crab: Bool?, outlined = false, count: Int?
     var charSize: Float?, lowest: Float?, fishScale: Float?, crabScale: Float?, spread: Float?
-    var volume: Int?, frames: Int?, snapshot: String?, text = false, fixedStart = false
+    var volume: Int?, frames: Int?, snapshot: String?, text = false, fixedStart = false, printOptions = false
+    /// `--set` and `--<animal> N`, over the settings file
+    var extra = SceneFlags()
     var time: Float = 0
 
     static let help = """
@@ -31,7 +33,7 @@ struct Options {
       --no-hud            Hide status line. --char-size 0.05...2 scales cells.
       --dismiss-on-mouse  Exit the screensaver on mouse movement or click.
       --wake-on-input     Exit it on any key as well as the mouse (how ascii-reef-idle starts it).
-      --fish | --no-fish  Override the scene's setting. --fish-count 1...5
+      --fish | --no-fish  Override the scene's setting. --fish-count 1...9
       --no-crab           Hide crab. --outlined uses outlined legs.
       --lowest 0...1      Fish depth. --fish-scale and --crab-scale 0.05...3
       --spread 0...0.5    Vary school sizes.
@@ -40,14 +42,17 @@ struct Options {
       --snapshot FILE     Save one GPU-rendered PNG and exit.
       --text              Print one ASCII frame without opening a window.
       --time SECONDS      Advance simulation before capture (0...21600).
+      --print-options     Print each scene's options as the settings and these flags make them, and exit.
+      \(SceneFlags.help.replacingOccurrences(of: "\n", with: "\n  "))
     """
 
     init(_ arguments: [String]) throws {
-        var args = arguments.dropFirst().makeIterator()
-        while let arg = args.next() {
+        var args = Array(arguments.dropFirst())
+        while !args.isEmpty {
+            let arg = args.removeFirst()
             func value() throws -> String {
-                guard let s = args.next(), !s.isEmpty else { throw Failure("missing value for \(arg)") }
-                return s
+                guard !args.isEmpty, !args[0].isEmpty else { throw Failure("missing value for \(arg)") }
+                return args.removeFirst()
             }
             func integer(_ range: ClosedRange<Int>) throws -> Int {
                 guard let v = Int(try value()), range.contains(v) else { throw Failure("invalid \(arg), expected \(range)") }
@@ -84,7 +89,7 @@ struct Options {
             case "--no-fish": fish = false
             case "--no-crab": crab = false
             case "--outlined": outlined = true
-            case "--fish-count": count = try integer(1...5)
+            case "--fish-count": count = try integer(1...Fish.species.most)
             case "--lowest": lowest = try number(0...1)
             case "--fish-scale": fishScale = try number(0.05...3)
             case "--crab-scale": crabScale = try number(0.05...3)
@@ -94,7 +99,9 @@ struct Options {
             case "--fixed-start": fixedStart = true
             case "--snapshot": snapshot = try value()
             case "--text": text = true
-            default: throw Failure("unknown option \(arg), see --help")
+            case "--print-options": printOptions = true
+            default:
+                if try !extra.take(arg, &args) { throw Failure("unknown option \(arg), see --help") }
             }
         }
         if snapshot != nil && (text || saver) { throw Failure("--snapshot needs one graphical view") }
@@ -103,14 +110,18 @@ struct Options {
     /// A scene's options from the settings, with what the command line says over them.
     func scene(_ kind: SceneKind, _ prefs: Preferences) -> SceneOptions {
         var o = prefs.options(for: kind)
-        if let v = fish { o.fish = v }
-        if let v = crab { o.crab = v }
-        if outlined { o.outline = true }
-        if let v = count { o.fishCount = v }
-        if let v = lowest { o.lowest = v }
-        if let v = fishScale { o.fishSize = v - 1 }
-        if let v = crabScale { o.crabSize = v - 1 }
-        if let v = spread { o.fishSpread = v }
+        o.change(Fish.species) {
+            if let v = fish { $0.on = v }
+            if let v = count { $0.count = v }
+            if let v = lowest { $0.amounts["lowest"] = v }
+            if let v = fishScale { $0.size = v - 1 }
+            if let v = spread { $0.spread = v }
+        }
+        o.change(Crab.species) {
+            if let v = crab { $0.on = v }
+            if outlined { $0.choices["outline"] = "outlined" }
+            if let v = crabScale { $0.size = v - 1 }
+        }
         return o
     }
 }
@@ -143,6 +154,7 @@ final class Display {
     let seed: UInt64
     var scene: ReefScene?
     var lastWidth: Int32 = 0, lastHeight: Int32 = 0
+    private var day = DayKeeper()
 
     init(_ index: Int32, name: String, options: Options, choice: SceneChoice, seed: UInt64) throws {
         self.name = name
@@ -174,7 +186,10 @@ final class Display {
         }
         guard let scene else { return false }
         scene.fps = fps
-        if options.snapshot == nil { scene.advance(dt) }
+        if options.snapshot == nil {
+            day.keep(scene, at: Double(DispatchTime.now().uptimeNanoseconds) / 1e9)
+            scene.advance(dt)
+        }
         scene.render()
         let (top, deep) = scene.water, tint = ReefScene.hudTint
         guard viewer_frame(scene.cells, scene.glow, scene.backdrop,
@@ -191,6 +206,11 @@ func run(_ options: Options) throws {
     if let read = SettingsFile.load(options.settings) {
         prefs = read.values
         for p in read.problems { fputs("ascii-reef: \(options.settings), \(p)\n", stderr) }
+    }
+    options.extra.apply(to: &prefs)
+    if options.printOptions {
+        for kind in SceneKind.shown { print("[\(kind.rawValue)]\n" + options.scene(kind, prefs).listing) }
+        return
     }
     let choice = options.scene ?? prefs.scene
     let seed = options.seed ?? UInt64.random(in: 1...UInt64.max >> 1)

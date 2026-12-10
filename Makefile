@@ -37,7 +37,7 @@ else
 NOTARY_AUTH := --keychain-profile "$(NOTARY_PROFILE)"
 endif
 
-.PHONY: all saver install uninstall run reef aquarium forest check crab jelly stage music thumbnail frame promo zip notarize dmg clean
+.PHONY: all saver install uninstall run reef aquarium forest check creature crab jelly stage music thumbnail frame promo zip notarize dmg clean
 
 all: saver
 
@@ -95,21 +95,16 @@ build/reef-render: $(CORE) macos/Tools/render/main.swift
 	@mkdir -p build
 	$(SWIFTC) $(OPT) -swift-version 5 -module-name ReefRender $(CORE) macos/Tools/render/main.swift -o $@
 
-# the crab alone, close up, in a window: 1 switches how its legs are drawn, 2 its restless fits
-build/reef-crab: $(CORE) macos/Tools/crab/main.swift
+# one animal alone, close up, in a window: `make creature NAME=<key>`; its keys are on its status line
+build/reef-creature: $(CORE) macos/Tools/creature/main.swift
 	@mkdir -p build
-	$(SWIFTC) $(OPT) -swift-version 5 -module-name ReefCrab $(CORE) macos/Tools/crab/main.swift -o $@
+	$(SWIFTC) $(OPT) -swift-version 5 -module-name ReefCreature $(CORE) macos/Tools/creature/main.swift -o $@
 
-crab: build/reef-crab
-	build/reef-crab
+creature: build/reef-creature
+	build/reef-creature $(NAME)
 
-# a jellyfish in open water: 1-5 how many, [ and ] its tentacles, , and . its mouth arms, ; and ' its weight, - and = its size
-build/reef-jelly: $(CORE) macos/Tools/jelly/main.swift
-	@mkdir -p build
-	$(SWIFTC) $(OPT) -swift-version 5 -module-name ReefJelly $(CORE) macos/Tools/jelly/main.swift -o $@
-
-jelly: build/reef-jelly
-	build/reef-jelly
+crab jelly: build/reef-creature
+	build/reef-creature $@
 
 # what "Options…" opens: a scene in a window with its options beside it, changed while it runs
 stage: $(SAVER) build/reef-host

@@ -16,9 +16,6 @@ final class Tank {
         guard let l = Layout(width: width, height: height, scale: scale, charSize: charSize) else { return nil }
         layout = l
         cast = kind.defaults
-        // the close-ups have one creature each
-        if kind == .stage { cast.fish = false; cast.jelly = false }
-        if kind == .water { cast.fish = false; cast.crab = false }
         cast.hidden = hidden
         scene = ReefScene(cols: l.cols, rows: l.rows, cellAspect: l.cellAspect, seed: seed, kind: kind,
                           density: l.density, scattered: true, hidden: hidden)
@@ -118,6 +115,7 @@ public func reefSet(_ id: Int32, _ field: Int32, _ value: Float) {
     case .flag: f.put(&tank.cast, .flag(value != 0))
     case .whole, .wholes: f.put(&tank.cast, .whole(Int(value.rounded())))
     case .number: f.put(&tank.cast, .number(Double(value)))
+    case .word(let all) where all.indices.contains(Int(value)): f.put(&tank.cast, .word(all[Int(value)]))
     default: break
     }
 }
@@ -130,6 +128,9 @@ public func reefGet(_ id: Int32, _ field: Int32) -> Float {
     case .flag(let on): return on ? 1 : 0
     case .whole(let n): return Float(n)
     case .number(let x): return Float(x)
+    case .word(let w):
+        if case .word(let all) = SceneOptions.fields[Int(field)].kind { return Float(all.firstIndex(of: w) ?? 0) }
+        return 0
     default: return 0
     }
 }
@@ -145,3 +146,47 @@ let keyList: UnsafeMutablePointer<UInt8> = {
 @_expose(wasm, "reef_keys")
 @_cdecl("reef_keys")
 public func reefKeys() -> UnsafeMutablePointer<UInt8> { keyList }
+
+/// Every species as the options windows lay it out, for the page to make a group of options for those it has none
+/// for: `[{key, count, title, most, walks, rows: [{key, spread, title, min, max, step, percent} | {key, title, items}]}]`,
+/// a choice set by the place of its word.
+let speciesList: UnsafeMutablePointer<UInt8> = {
+    func text(_ s: String) -> String {
+        var out = "\""
+        for c in s {
+            if c == "\"" || c == "\\" { out.append("\\") }
+            out.append(c)
+        }
+        return out + "\""
+    }
+    let blocks = Panel.blocks.map { b -> String in
+        let rows = b.rows.map { row -> String in
+            switch row {
+            case .slider(let s):
+                return "{\"key\":\(text(s.key)),\"spread\":\(text(s.spreadKey)),\"title\":\(text(s.title)),"
+                    + "\"min\":\(s.range.lowerBound),\"max\":\(s.range.upperBound),\"step\":\(s.step),"
+                    + "\"percent\":\(s.shows(1).hasSuffix("%"))}"
+            case .choice(let c):
+                return "{\"key\":\(text(c.key)),\"title\":\(text(c.title)),\"items\":[\(c.items.map(text).joined(separator: ","))]}"
+            }
+        }
+        return "{\"key\":\(text(b.key)),\"count\":\(text(b.countKey)),\"title\":\(text(b.title)),\"most\":\(b.counts.upperBound),"
+            + "\"walks\":\(b.species.realm == .floor),\"rows\":[\(rows.joined(separator: ","))]}"
+    }
+    let bytes = Array(("[" + blocks.joined(separator: ",") + "]").utf8) + [0]
+    let p = UnsafeMutablePointer<UInt8>.allocate(capacity: bytes.count)
+    p.update(from: bytes, count: bytes.count)
+    return p
+}()
+
+@_expose(wasm, "reef_species")
+@_cdecl("reef_species")
+public func reefSpecies() -> UnsafeMutablePointer<UInt8> { speciesList }
+
+/// The day outside, as the page has it: the hour, 0..<24 in local time, and the day of the year, 1...366.
+@_expose(wasm, "reef_clock")
+@_cdecl("reef_clock")
+public func reefClock(_ id: Int32, _ hour: Float, _ day: Int32) {
+    guard let tank = tanks[id], hour.isFinite else { return }
+    tank.scene.clock = Clock(hour: min(max(hour, 0), 23.999), day: Int(min(max(day, 1), 366)))
+}

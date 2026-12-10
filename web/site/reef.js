@@ -93,9 +93,15 @@ export function loadEngine(url) {
         const x = instance.exports;
         x._initialize();
         const bytes = new Uint8Array(x.memory.buffer);
-        let at = x.reef_keys(), keys = '';
-        while (bytes[at]) keys += String.fromCharCode(bytes[at++]);
-        return { x, fields: Object.fromEntries(keys.split(' ').map((key, i) => [key, i])) };
+        const text = (at) => {
+            let end = at;
+            while (bytes[end]) end++;
+            return new TextDecoder().decode(bytes.subarray(at, end));
+        };
+        const keys = text(x.reef_keys());
+        // every species as the options windows lay it out
+        const species = JSON.parse(text(x.reef_species()));
+        return { x, fields: Object.fromEntries(keys.split(' ').map((key, i) => [key, i])), species };
     })();
     return engine;
 }
@@ -135,10 +141,11 @@ function atlas(cw, ch) {
 
 /// One scene on one canvas.
 export class Tank {
-    constructor(canvas, { x, fields }, { kind = 'reef', charSize = 1, hidden = [], maxScale = 2, options = {} } = {}) {
+    constructor(canvas, { x, fields, species = [] }, { kind = 'reef', charSize = 1, hidden = [], maxScale = 2, options = {} } = {}) {
         this.canvas = canvas;
         this.x = x;
         this.fields = fields;
+        this.species = species;
         this.kind = kind;
         this.charSize = charSize;
         this.hidden = new Set(hidden);
@@ -225,6 +232,14 @@ export class Tank {
         this.fit();
         if (!this.id) return;
         const { gl, x } = this;
+        // the day outside, when the scene begins and once a minute after
+        const now = new Date();
+        if (this.timed !== this.id || now - this.timeSet > 60000) {
+            const day = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+            x.reef_clock(this.id, now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600, day);
+            this.timed = this.id;
+            this.timeSet = now;
+        }
         const at = x.reef_step(this.id, dt);
         if (!at) return;
         const n = this.cols * this.rows * 4;

@@ -120,8 +120,9 @@ final class ReefScene {
     let shadows: ShadowMap
 
     /// `scattered`: the animals begin anywhere they might be, not at the one place the scene gives each.
+    /// `first`: what is done before the scene settles, such as leaving a species out; each is as its species says until then.
     init(cols: Int, rows: Int, cellAspect: Float, seed: UInt64, kind: SceneKind = .reef, density: Float = 1,
-         scattered: Bool = false, hidden: Set<Scenery> = []) {
+         scattered: Bool = false, hidden: Set<Scenery> = [], first: (ReefScene) -> Void = { _ in }) {
         self.seed = seed
         self.hidden = hidden
         self.cols = max(cols, 8)
@@ -152,6 +153,7 @@ final class ReefScene {
         stirRng = RNG(seed ^ 0x5717)
         placeDice = rng
         makeTroupes(scattered: scattered)
+        first(self)
         // let everything settle before the first frame
         for _ in 0..<90 { tick(1 / 60) }
     }
@@ -182,6 +184,12 @@ final class ReefScene {
 
     /// The troupe of a species, by its key.
     func troupe(_ key: String) -> Troupe? { troupes.first { $0.species.key == key } }
+
+    /// What the animals would be told now: for drawing one of them with an eye of one's own, as `make mesh` does.
+    func worldNow() -> World {
+        cast()
+        return makeWorld()
+    }
 
     /// The index in `Creatures.all` of the species whose animal owns the object id drawn at cell `i`, or nil.
     func speciesIndex(ofCell i: Int) -> Int? {
@@ -402,9 +410,13 @@ final class ReefScene {
 
     // MARK: drawing
 
-    func render() {
+    /// `eye`: this frame as that eye sees it, in place of the place's own, as `make mesh` looks closer.
+    func render(eye: Camera? = nil) {
         cast()
         place.look(time)
+        let own = place.cam
+        if let eye = eye { place.cam = eye }
+        defer { place.cam = own }
         let seen = guests.isEmpty ? nil : makeWorld()
         castShadows(seen)
         buf.clear()

@@ -9,18 +9,20 @@ import simd
 final class Jellyfish: Creature {
     static let species = Species(
         key: "jelly", name: "jellyfish", names: "jellyfish", about: "The moon jellyfish.",
-        realm: .water, home: [.reef, .forest, .stage, .water], size: 0.7, sizes: [.aquarium: 0.36], most: 5, parts: 40,
+        realm: .water, home: [.reef, .forest, .stage, .water], size: 0.7, sizes: [.aquarium: 0.36], most: 9, parts: 40,
         heft: 0.4,
         knobs: [
             Species.Knob(key: "tentacles", title: "Tentacles",
-                         about: "How long a jellyfish's tentacles are next to the usual: 0 the usual, -0.9 short, 3 long.",
+                         about: "How long the tentacles round the edge of a jellyfish's bell are, next to a moon jellyfish's "
+                             + "own short ones.",
                          kind: .amount(-0.9...3), storedKey: "tentacles"),
             Species.Knob(key: "arms", title: "Mouth arms",
-                         about: "How large the arms round its mouth are next to the usual: 0 the usual, -0.9 small, 2 large.",
+                         about: "How large the four frilled arms that hang from the middle of a jellyfish are.",
                          kind: .amount(-0.9...2), storedKey: "arms"),
             Species.Knob(key: "weight", title: "Weight",
-                         about: "How much heavier than the water it is next to the usual: -0.8 light, 0 the usual, 1 heavy.",
-                         kind: .amount(-0.8...1), storedKey: "weight"),
+                         about: "How much heavier than the water a jellyfish is. A lighter one hangs in the water between "
+                             + "beats and swims gently; a heavier one sinks sooner and has to beat harder and more often.",
+                         kind: .amount(-0.8...1), step: 0.05, storedKey: "weight"),
         ],
         // three in the kelp forest, not quite of one size
         crowds: [.forest: Species.Crowd(count: 3, spread: 0.25)])
