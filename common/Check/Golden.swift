@@ -43,3 +43,81 @@ func checkGolden() {
         expect(at == nil, "\(name) is not its golden copy from line \((at ?? 0) + 1): \(at.map { $0 < got.count ? String(got[$0]) : "(ends)" } ?? "")")
     }
 }
+
+/// The options windows as they were drawn by hand, row by row: what `Panel` makes of the three species must be that,
+/// but for the crab's block coming before the jellyfish's and the crab's legs offering "Strokes" first.
+func checkPanel() {
+    typealias Row = (title: String, range: ClosedRange<Float>?, step: Float?, shows: String, spread: String, tip: String?)
+    let jelly = "a jellyfish"
+    let table: [(title: String, fits: [SceneKind], rows: [Row])] = [
+        ("Fish", [.reef, .aquarium, .forest], [
+            ("Fish's lowest", 0...1, 0.01, "0.25", "±0.10", "How far down the fish swims, as a share of its highest level: "
+                + "0.00 lets it go all the way down, 1.00 keeps it at the top."),
+            ("Fish size", -0.95...2, 0.001, "+25.0%", "±10.0%", nil)]),
+        ("Crab", [.reef, .aquarium], [
+            ("Crab's legs", nil, nil, "Strokes Outlined", "", "How the crab's legs are drawn: with an outline and a filling, "
+                + "like its claws (true), or as strokes that run along them (false)."),
+            ("Crab size", -0.95...2, 0.001, "+25.0%", "±10.0%", nil)]),
+        ("Jellyfish", [.reef, .aquarium, .forest], [
+            ("Jellyfish size", -0.95...2, 0.001, "+25.0%", "±10.0%", nil),
+            ("Tentacles", -0.9...3, 0.01, "+25%", "±10.0%",
+             "How long the tentacles round the edge of \(jelly)'s bell are, next to a moon jellyfish's own short ones."),
+            ("Mouth arms", -0.9...2, 0.01, "+25%", "±10.0%", "How large the four frilled arms that hang from the middle of \(jelly) are."),
+            ("Weight", -0.8...1, 0.05, "+25%", "±10.0%", "How much heavier than the water \(jelly) is. A lighter one hangs in the "
+                + "water between beats and swims gently; a heavier one sinks sooner and has to beat harder and more often.")]),
+    ]
+    let blocks = Panel.blocks.filter { olderSpecies.contains($0.species.key) }
+    expect(blocks.map(\.title) == table.map(\.title), "the windows' blocks are \(blocks.map(\.title))")
+    for (b, want) in zip(blocks, table) {
+        expect(b.counts == 1...5, "\(b.title): how many is \(b.counts)")
+        expect(SceneKind.shown.filter(b.fits) == want.fits, "\(b.title) fits \(SceneKind.shown.filter(b.fits))")
+        expect(b.rows.count == want.rows.count, "\(b.title) has \(b.rows.count) rows")
+        for (row, w) in zip(b.rows, want.rows) {
+            switch row {
+            case .slider(let s):
+                expect(s.title == w.title && s.range == w.range && s.step == w.step && s.shows(0.25) == w.shows
+                       && s.spreadShows(0.1) == w.spread && s.tip == w.tip, "\(b.title): the slider \(s.title) is not \(w.title)'s")
+            case .choice(let c):
+                expect(c.title == w.title && c.items.joined(separator: " ") == w.shows && c.tip == w.tip,
+                       "\(b.title): the choice \(c.title) is not \(w.title)'s")
+            }
+        }
+    }
+    expect(Panel.spreadTip.hasPrefix("With more than one") && Panel.reset == "Sizes to 0%" && Panel.count == "How many",
+           "the windows' own words have changed")
+
+    // every row reaches what the old windows set, and "Sizes to 0%" sets back what theirs did
+    var full = optionSets(of: .reef)[1].options
+    var each = full
+    for b in blocks {
+        var o = each.options(for: b.species)
+        for row in b.rows {
+            if case .slider(let s) = row {
+                s.put(&o, s.range.upperBound)
+                s.putSpread(&o, 0.5)
+            }
+        }
+        each.set(o, for: b.species)
+    }
+    expect(each.lowest == 1 && each.fishSize == 2 && each.crabSize == 2 && each.jellySize == 2 && each.tentacles == 3
+           && each.arms == 2 && each.weight == 1 && each.lowestSpread == 0.5 && each.fishSpread == 0.5 && each.crabSpread == 0.5
+           && each.jellySpread == 0.5 && each.tentaclesSpread == 0.5 && each.armsSpread == 0.5 && each.weightSpread == 0.5,
+           "a slider of the windows sets something other than it did")
+    var old = full
+    old.fishSize = 0; old.crabSize = 0; old.jellySize = 0; old.tentacles = 0; old.arms = 0; old.weight = 0
+    old.fishSpread = 0; old.lowestSpread = 0; old.crabSpread = 0; old.jellySpread = 0
+    old.tentaclesSpread = 0; old.armsSpread = 0; old.weightSpread = 0
+    for b in blocks {
+        var o = full.options(for: b.species)
+        b.reset(&o)
+        full.set(o, for: b.species)
+    }
+    expect(full == old, "\"Sizes to 0%\" sets back something other than it did")
+
+    // an added species gets a block of its own, a slider or a choice for every knob
+    Creatures.with([Probe.self]) {
+        let probe = Panel.blocks.last
+        expect(probe?.species.key == Probe.species.key && probe?.rows.count == Probe.species.knobs.count + 1,
+               "an added species has no block of its own in the windows")
+    }
+}

@@ -55,6 +55,7 @@ desktop in `linux/` and the site, with the scenes running in a browser, in
 | `common/Engine/Clam.swift` | The giant clam: two fluted valves and the bright mantle between them. It shuts when something comes close, and opens again slowly. |
 | `common/Engine/Core.swift` | Small things everything uses: vectors, the random number generator, the camera. |
 | `common/Kit/Options.swift` | The options and their defaults, each with its key, a sentence saying what it does, and its range. |
+| `common/Kit/Panel.swift` | How the options windows lay out every species, from what each says of itself: a block each with its box and how many, a slider for every level and amount with a spread under it, a popup for every choice. |
 | `common/Kit/Scenes.swift` | The list of scenes every menu, tab, settings file and property list is built from. |
 | `common/Kit/OptionNames.swift` | The options of the three animals that came with the project, under the names the options windows, the terminal and the site use for them. |
 | `common/Kit/Clock.swift` | The time of day, read from the system for whoever shows a scene. The engine itself never reads the clock. |

@@ -26,6 +26,8 @@ struct Species {
     let name: String
     /// "seahorses"
     let names: String
+    /// "Seahorse", on its box in the options windows
+    let title: String
     /// One sentence for a tooltip and the settings file: "The seahorse: it holds on to the grass with its tail."
     let about: String
     /// whether it swims or walks
@@ -48,12 +50,14 @@ struct Species {
     /// how many of it a scene has until the user says otherwise, and how far from one size, where that is not one
     let crowds: [SceneKind: Crowd]
 
-    init(key: String, name: String, names: String, about: String, realm: Realm, home: [SceneKind] = [], size: Float,
-         sizes: [SceneKind: Float] = [:], most: Int = 5, parts: Int = 8, heft: Float = 1, knobs: [Knob] = [],
+    /// `title`: its name with a capital unless it says otherwise.
+    init(key: String, name: String, names: String, title: String? = nil, about: String, realm: Realm, home: [SceneKind] = [],
+         size: Float, sizes: [SceneKind: Float] = [:], most: Int = 5, parts: Int = 8, heft: Float = 1, knobs: [Knob] = [],
          crowds: [SceneKind: Crowd] = [:]) {
         self.key = key
         self.name = name
         self.names = names
+        self.title = title ?? name.prefix(1).uppercased() + name.dropFirst()
         self.about = about
         self.realm = realm
         self.home = home
@@ -65,9 +69,6 @@ struct Species {
         self.knobs = knobs
         self.crowds = crowds
     }
-
-    /// its name with a capital, for a menu
-    var title: String { name.prefix(1).uppercased() + name.dropFirst() }
 
     /// What a scene has of it until the user says otherwise: in each of its homes, its crowd there, or one of one size.
     func defaults(in kind: SceneKind) -> SpeciesOptions {
@@ -105,17 +106,21 @@ struct Species {
         /// one sentence about what it does
         let about: String
         let kind: Kind
+        /// how far one press of an arrow moves a slider: 0.01 unless it says otherwise
+        let step: Float?
         /// For the species that came with the project, whose keys are older than this scheme: the key it is stored
         /// under in place of the one `SceneOptions.key` makes. Refused for any other species.
         let storedKey: String?
         /// For the same: a choice of two words stored as a flag, false for the first and true for the second.
         let storedAsFlag: Bool
 
-        init(key: String, title: String, about: String, kind: Kind, storedKey: String? = nil, storedAsFlag: Bool = false) {
+        init(key: String, title: String, about: String, kind: Kind, step: Float? = nil, storedKey: String? = nil,
+             storedAsFlag: Bool = false) {
             self.key = key
             self.title = title
             self.about = about
             self.kind = kind
+            self.step = step
             self.storedKey = storedKey
             self.storedAsFlag = storedAsFlag
         }

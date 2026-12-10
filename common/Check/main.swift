@@ -101,6 +101,7 @@ func expect(_ ok: Bool, _ what: @autoclosure () -> String) {
 
 // before any species is added, what must not change has not
 checkGolden()
+checkPanel()
 
 // the checks of an added species: one is added for all of them, and two more each for its own
 Creatures.with([Probe.self]) {

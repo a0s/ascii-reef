@@ -10,8 +10,9 @@ final class Crab: Creature {
         key: "crab", name: "crab", names: "crabs", about: "The crab.",
         realm: .floor, home: [.reef, .aquarium, .stage], size: Crab.baseW, sizes: [.aquarium: Crab.baseW], most: 5, parts: 53, heft: 3,
         knobs: [
-            Species.Knob(key: "outline", title: "Legs",
-                         about: "The crab's legs outlined and filled (true) or drawn as strokes (false).",
+            Species.Knob(key: "outline", title: "Crab's legs",
+                         about: "How the crab's legs are drawn: with an outline and a filling, like its claws (true), "
+                             + "or as strokes that run along them (false).",
                          kind: .choice(["strokes", "outlined"]), storedKey: "outline", storedAsFlag: true),
         ])
     /// shell width in world units
