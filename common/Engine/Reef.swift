@@ -39,6 +39,8 @@ final class Reef: Habitat {
     private let topY: Float
     /// the eye kept still, close to the sand or up in the water
     private let still: Bool
+    /// up in the water, the sand under the bottom of the picture: no floor in it
+    private let open: Bool
     /// what the anemone and the sea fans keep of the light from the sand, worked out when it is first drawn
     private(set) lazy var shade = bake()
     /// how much of its light the sand keeps in full shadow, and how many times over the anemone and the fans count
@@ -51,6 +53,7 @@ final class Reef: Habitat {
     init(grid: Grid, seed: UInt64, rng: inout RNG, bare: Bool, open: Bool = false, hidden: Set<Scenery> = []) {
         self.grid = grid
         still = bare
+        self.open = open
         // Fit the view: a landscape screen shows more water to the sides,
         // a portrait one more water above.
         let gridAspect = grid.aspect
@@ -113,8 +116,8 @@ final class Reef: Habitat {
         marks += posts.map { Landmark(.post, at: $0) }
         if let s = stage { marks.append(Landmark(.stage, at: s)) }
         let zLo: Float = -0.7, zHi: Float = 1.1
-        return Room(hasFloor: walkable, depth: (zLo - 1.6)...(zHi + 0.3), floorDepth: -1.7...zFront, eye: eye, seabed: seabed,
-                    top: top, halfWidth: halfW, walkHalfWidth: halfW, walkEye: eye, landmarks: marks)
+        return Room(hasFloor: walkable && !open, depth: (zLo - 1.6)...(zHi + 0.3), floorDepth: -1.7...zFront, eye: eye,
+                    seabed: seabed, top: top, halfWidth: halfW, walkHalfWidth: halfW, walkEye: eye, landmarks: marks)
     }()
 
     private func makeCoral(at base: V3, height: Float, rng: inout RNG) -> Coral {

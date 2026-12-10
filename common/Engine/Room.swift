@@ -5,7 +5,7 @@ import simd
 
 /// Where an animal may be, asked for a body of a given radius, whatever the place is.
 struct Room {
-    /// whether there is a floor to stand on
+    /// whether there is a floor in the picture to stand on: not in the kelp forest, nor in the close-up up in the water
     let hasFloor: Bool
     /// whether the water has glass round it and a surface, where the edge of the picture is not a wall
     var enclosed: Bool { glass != nil }
@@ -188,10 +188,11 @@ struct Room {
         return fit(V3(x, y, z), radius: radius)
     }
 
-    /// Anywhere on the sand a walker may stand.
+    /// Anywhere on the sand a walker may stand, in the picture and in a tank inside the glass. A swimmer that wants a
+    /// place on the floor passes it through `fit`: the floor's depths are not the water's.
     func somewhereOnFloor(_ dice: inout RNG) -> V3 {
         let z = dice.range(floorDepth.lowerBound, floorDepth.upperBound)
-        return stand(V3(dice.range(-1, 1) * walkHalfW, 0, z))
+        return stand(V3(dice.range(-1, 1) * min(walkWidth(z), glass?.side ?? .greatestFiniteMagnitude), 0, z))
     }
 }
 
