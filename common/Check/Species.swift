@@ -410,8 +410,6 @@ func checkVeterans() {
     expect(keys == olderSpecies, "the species that came with the project are \(keys), in this order")
     guard let fish = reef.troupe(Fish.species.key), let crab = reef.troupe(Crab.species.key),
           reef.troupe(Jellyfish.species.key) != nil else { expect(false, "the reef has not every veteran"); return }
-    expect(reef.place.dragging.count == 5 && zip(reef.place.dragging, fish.active).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
-           "the sea fans go along with \(reef.place.dragging.count) animals, not with the five fish")
     let movers = reef.place.movers, along = Array(fish.active) + Array(crab.active)
     expect(movers.count == 10 && zip(movers, along).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
            "the place is told of its movers in another order")

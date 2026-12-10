@@ -15,13 +15,10 @@ final class Commons {
 protocol Veteran: Creature {
     /// Made with the scene's commons, where an added species has only its `Birth`.
     init(_ birth: Birth, commons: Commons)
-    /// whether the sea fans go along with the water it drags past
-    static var dragsFans: Bool { get }
 }
 
 extension Veteran {
     init(_ birth: Birth) { preconditionFailure("\(Self.self) is made with the scene's commons") }
-    static var dragsFans: Bool { false }
 }
 
 extension Creatures {

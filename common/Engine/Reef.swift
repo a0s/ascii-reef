@@ -11,13 +11,19 @@ final class Reef: Habitat {
     var bounds: SwimBounds
     private(set) var cam = Camera()
     var movers: [Mover] = []
-    var dragging: [(pos: V3, vel: V3)] = []
     let crabStart: V3
     let fishStart: V3
 
     private struct Snow { var p: V3; var ph: Float; var sp: Float; var drift: Float }
     private struct Bubble { var p: V3; var v: Float; var ph: Float; var size: Float; var delay: Float }
-    private struct Coral { var segs: [(a: V3, b: V3)]; var tips: [V3]; var ph: Float; var tint: V3; var foot: Float }
+    /// A sea fan: its branches and knobs as they rest, and for each end of a branch and each knob, in that order, how
+    /// far those that came through it have bent it; `mid` and `span` the ball round it.
+    private struct Coral {
+        var segs: [(a: V3, b: V3)]; var tips: [V3]; var ph: Float; var tint: V3; var foot: Float
+        var bend: [V3] = [], mid = V3.zero, span: Float = 0
+        /// those near enough this tick for their wake or their body to reach it
+        var near: [Mover] = []
+    }
 
     private let grid: Grid
     private var snow: [Snow] = []
@@ -125,11 +131,18 @@ final class Reef: Habitat {
             }
         }
         grow(base, rng.range(-0.15, 0.15), height * 0.3, 3)
+        let all = c.segs.flatMap { [$0.a, $0.b] } + c.tips
+        let lo = all.reduce(V3(repeating: .greatestFiniteMagnitude)) { pointwiseMin($0, $1) }
+        let hi = all.reduce(V3(repeating: -.greatestFiniteMagnitude)) { pointwiseMax($0, $1) }
+        c.mid = (lo + hi) / 2
+        c.span = simd_length(hi - lo) / 2
+        c.bend = [V3](repeating: .zero, count: all.count)
         return c
     }
 
     func step(dt h: Float, t time: Float, rng: inout RNG) {
         anemone.step(dt: h, t: time, movers: movers)
+        bendCorals(h, time)
         seabed.relax(h)
 
         for i in 0..<snow.count {
@@ -192,14 +205,46 @@ final class Reef: Habitat {
     }
 
     /// Where a point of a sea fan is now. It sways with the water and, like
-    /// the arms of the anemone, goes along with the water the fish drags
+    /// the arms of the anemone, goes along with the water anyone drags
     /// past. The higher up the fan, the more it gives; the foot stays put.
     @inline(__always) private func swayed(_ p: V3, _ c: Coral, _ time: Float) -> V3 {
         let up = p.y - c.foot
         let q = p + V3(0.05 * up * sin(time * 0.6 + c.ph + up * 2), 0, 0)
         var drag = V3.zero
-        for m in dragging { drag += m.vel * exp(-simd_length_squared(p - m.pos) / 0.2) }
+        for m in c.near { drag += m.vel * exp(-simd_length_squared(p - m.pos) / 0.2) }
         return q + drag * (0.5 * up)
+    }
+
+    /// Who is near each fan, and how far those who came through it have bent it: a point of it inside a body is pushed
+    /// out, the more the higher up it is, and the bend eases back over about a second. Nobody is stopped by a fan.
+    private func bendCorals(_ dt: Float, _ time: Float) {
+        let ease = exp(-dt)
+        for k in corals.indices {
+            // beyond this their wake is less than a thousandth of what it is at them
+            let reach = corals[k].span + 1.2, mid = corals[k].mid
+            corals[k].near = movers.filter { simd_length_squared($0.pos - mid) < reach * reach }
+            let c = corals[k], ends = 2 * c.segs.count
+            if c.near.isEmpty {
+                for n in c.bend.indices { corals[k].bend[n] *= ease }
+                continue
+            }
+            for n in c.bend.indices {
+                let rest = n >= ends ? c.tips[n - ends] : n % 2 == 0 ? c.segs[n / 2].a : c.segs[n / 2].b
+                corals[k].bend[n] = bent(rest, c.bend[n] * ease, c, time)
+            }
+        }
+    }
+
+    private func bent(_ rest: V3, _ was: V3, _ c: Coral, _ time: Float) -> V3 {
+        let give = clampf((rest.y - c.foot) / 0.5, 0, 1)
+        guard give > 0 else { return .zero }
+        var bend = was
+        let at = swayed(rest, c, time)
+        for m in c.near {
+            if let q = m.pushOut(at + bend, margin: 0.02) { bend += (q - at - bend) * (0.6 * give) }
+        }
+        let l = simd_length(bend), most = 0.3 * give
+        return l > most ? bend * (most / l) : bend
     }
 
     /// `rest`: every fan where it rests, as the light the sand keeps sees it. A branch is a thread that carries which
@@ -207,14 +252,14 @@ final class Reef: Habitat {
     private func drawCorals(_ buf: CellBuffer, _ time: Float, _ eye: Camera, rest: Bool = false) {
         for (k, c) in corals.enumerated() {
             let oid = UInt16(Reef.fanOid + k)
-            for s in c.segs {
-                let a = eye.project(rest ? s.a : swayed(s.a, c, time))
-                let b = eye.project(rest ? s.b : swayed(s.b, c, time))
+            for (n, s) in c.segs.enumerated() {
+                let a = eye.project(rest ? s.a : swayed(s.a, c, time) + c.bend[2 * n])
+                let b = eye.project(rest ? s.b : swayed(s.b, c, time) + c.bend[2 * n + 1])
                 let lit = min((0.35 + 0.9 * (s.b.y - c.foot)) * eye.fog(b.z), 0.85)
                 buf.thread(a, b, mat: Mat.fan, oid: oid, lumA: lit, lumB: lit, par: V3(b.x - a.x, b.y - a.y, 0))
             }
             for (i, t) in c.tips.enumerated() {
-                let p = eye.project((rest ? t : swayed(t, c, time)) + V3(0, 0.02, 0))
+                let p = eye.project((rest ? t : swayed(t, c, time) + c.bend[2 * c.segs.count + i]) + V3(0, 0.02, 0))
                 let lit = min((0.5 + 0.9 * (t.y - c.foot)) * eye.fog(p.z), 1)
                 buf.dot(p, mat: Mat.fan, oid: oid, lum: lit, par: V3(0, 0, i % 3 == 0 ? 1 : 2))
             }

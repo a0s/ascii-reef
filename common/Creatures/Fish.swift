@@ -51,8 +51,6 @@ final class Fish: Veteran {
         if birth.scattered { scatter(&dice, water) }
     }
 
-    static let dragsFans = true
-
     var facing: V3 { F }
     var radius: Float { 0.27 * size }
     var reach: Float { 0.45 * size }

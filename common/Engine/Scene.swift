@@ -208,7 +208,6 @@ final class ReefScene {
     private func cast() {
         guests.removeAll(keepingCapacity: true)
         guestTags.removeAll(keepingCapacity: true)
-        var dragging: [(pos: V3, vel: V3)] = []
         var movers: [Mover] = []
         for (n, t) in troupes.enumerated() {
             for (i, a) in t.active.enumerated() {
@@ -216,11 +215,9 @@ final class ReefScene {
                 guests.append(a)
                 guestTags.append((t.species.key, t.firstId + i, t.species.heft, t.species.realm == .floor, k))
                 movers.append(kept[k])
-                if t.veteran?.dragsFans == true { dragging.append((kept[k].pos, kept[k].vel)) }
             }
         }
         place.movers = movers
-        place.dragging = dragging
     }
 
     private func tick(_ h: Float) {
