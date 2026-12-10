@@ -229,10 +229,10 @@ then how many failures name none (the first three or the engine, failing with it
 | It gets a block in the options windows, a slider or a popup for every knob | `checkPanel` |
 | `--<key> N`, `--no-<key>` and `--set <key>…=…` reach it on every command line | `checkFlags` |
 | It changes nothing that was there: the settings, the property list's keys, the site's keys | `checkGolden` |
-| In all five scenes, its home or not (a walker only where there is a floor), six of it, spread 0.5: it draws, its colours are numbers, all of it is in the room, one seed gives one run | `checkAdded` |
+| In all five scenes, its home or not (a walker only where there is a floor), three of it, spread 0.5: it draws, its colours are numbers, all of it is in the room, one seed gives one run | `checkAdded` |
 | No two animals are in one another by more than 0.02, and none is in the clam by more than 0.01 | `checkKeepingApart` |
 | Fish and crabs do nothing otherwise before it comes near them | `checkNewcomersChangeNobody` |
-| Each of nine of it costs at most twice what a jellyfish does | `checkCost` |
+| Each of three of it costs at most twice what a jellyfish does | `checkCost` |
 | On the reef or in the tank of its home, drawn once more for its shadow, nobody does anything otherwise | `checkShadows` |
 | Its object ids are its own, above every place's | `checkIds` |
 | Not scattered, its first one begins at the `.start` landmark of its realm | `checkStarts` |

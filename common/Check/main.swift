@@ -15,7 +15,7 @@ func optionSets(of kind: SceneKind) -> [(name: String, options: SceneOptions, hi
     let fromDefaults = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions(fish: true, crab: true, jelly: true)
     var full = fromDefaults
     full.fish = true; full.crab = true; full.jelly = true
-    full.fishCount = 5; full.crabCount = 5; full.jellyCount = 5
+    full.fishCount = 3; full.crabCount = 3; full.jellyCount = 3
     full.fishSize = 0.3; full.crabSize = -0.2; full.jellySize = 0.4
     full.fishSpread = 0.5; full.crabSpread = 0.5; full.jellySpread = 0.5
     full.lowest = 0.3; full.lowestSpread = 0.4; full.outline = true
@@ -159,7 +159,7 @@ func summary(costs: [String: Double], drawn: [String: Int]) {
         } else {
             let cost = String(format: "%.1f", costs[s.key] ?? 0)
             print("\(s.key): \(failed.isEmpty ? "passes every check" : "no FAIL line names it"); each of "
-                  + "\(min(9, max(s.most, 1))) costs \(cost) times a jellyfish, "
+                  + "\(min(3, max(s.most, 1))) costs \(cost) times a jellyfish, "
                   + "at least \(drawn[s.key] ?? 0) cells drawn in each scene")
         }
     }

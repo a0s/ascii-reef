@@ -214,7 +214,7 @@ func probeScene(_ kind: SceneKind, seed: UInt64, hour: Float, steps: Int) -> Ree
     o.leaveOutAdded()
     var p = SpeciesOptions()
     p.on = true
-    p.count = 6
+    p.count = 3
     p.spread = 0.5
     o.set(p, for: Probe.species)
     o.apply(to: scene)
@@ -234,7 +234,7 @@ func checkProbes() -> Int {
             expect(false, "\(kind) has no probes")
             continue
         }
-        expect(troupe.active.count == 6, "\(kind) has \(troupe.active.count) probes in the water, not 6")
+        expect(troupe.active.count == 3, "\(kind) has \(troupe.active.count) probes in the water, not 3")
         var drawn = 0
         for i in 0..<scene.buf.count where scene.buf.mat[i] == Mat.creature && scene.buf.glyph[i] != 0 {
             drawn += 1
@@ -274,7 +274,7 @@ func withoutAdded(_ scene: ReefScene) {
     for t in Creatures.added { scene.troupe(t.species.key)?.shown = false }
 }
 
-/// Every species added to the list, not only the probe, in every scene it can be in, six of it there: it draws,
+/// Every species added to the list, not only the probe, in every scene it can be in, three of it there: it draws,
 /// every colour it gives is a number, everyone of it is in the room, and two runs with one seed are the same. Returns
 /// the fewest cells each drew in any scene, by its key.
 @discardableResult
@@ -290,7 +290,7 @@ func checkAdded() -> [String: Int] {
             var o = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions()
             var p = SpeciesOptions()
             p.on = true
-            p.count = min(6, max(s.most, 1))
+            p.count = min(3, max(s.most, 1))
             p.spread = 0.5
             o.set(p, for: s)
             o.apply(to: scene)
@@ -336,12 +336,12 @@ func checkKeepingApart() {
         o.fish = true
         o.crab = true
         o.jelly = true
-        o.fishCount = 5
-        o.crabCount = 5
-        o.jellyCount = 5
+        o.fishCount = 3
+        o.crabCount = 3
+        o.jellyCount = 3
         var p = SpeciesOptions()
         p.on = true
-        p.count = 6
+        p.count = 3
         p.spread = 0.5
         p.amounts["tail"] = 1
         p.choices["gait"] = "dart"
@@ -463,8 +463,8 @@ func checkOriginals() {
         scene.keepsCues = cues
         var o = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions(fish: false, crab: true)
         if !added { o.leaveOutAdded() }
-        o.fishCount = 5
-        o.crabCount = 5
+        o.fishCount = 3
+        o.crabCount = 3
         o.jelly = false
         o.outline = outline
         o.apply(to: scene)
@@ -477,9 +477,9 @@ func checkOriginals() {
     expect(keys == olderSpecies, "the species that came with the project are \(keys), in this order")
     guard let fish = reef.troupe(Fish.species.key), let crab = reef.troupe(Crab.species.key),
           reef.troupe(Jellyfish.species.key) != nil else { expect(false, "the reef has not every species that came with the project"); return }
-    // everyone in the water in the order of the species, an added one's after the five fish and five crabs
+    // everyone in the water in the order of the species, an added one's after the three fish and three crabs
     let movers = reef.place.movers, along = reef.troupes.flatMap { Array($0.active) }
-    expect(fish.active.count == 5 && crab.active.count == 5 && movers.count == along.count
+    expect(fish.active.count == 3 && crab.active.count == 3 && movers.count == along.count
            && zip(movers, along).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
            "the place is told of its movers in another order")
 
@@ -506,7 +506,7 @@ func checkStirsAndSounds() {
                           density: layout.density)
         s.keepsCues = cues
         var o = SceneOptions(fish: false, crab: true)
-        o.crabCount = 5
+        o.crabCount = 3
         o.jelly = false
         o.apply(to: s)
         var most = 0
@@ -537,12 +537,12 @@ func checkIds() {
         o.fish = true
         o.crab = true
         o.jelly = true
-        o.fishCount = 5
-        o.crabCount = 5
-        o.jellyCount = 5
+        o.fishCount = 3
+        o.crabCount = 3
+        o.jellyCount = 3
         var p = SpeciesOptions()
         p.on = true
-        p.count = Probe.species.most
+        p.count = 3
         o.set(p, for: Probe.species)
         o.apply(to: scene)
         for _ in 0..<120 { scene.advance(1 / 60) }

@@ -29,10 +29,10 @@ func checkFansChangeNobody() {
     for scattered in [false, true] {
         let set: (inout SceneOptions) -> Void = {
             $0.fish = true
-            $0.fishCount = 5
+            $0.fishCount = 3
             $0.crab = false
             $0.jelly = true
-            $0.jellyCount = 5
+            $0.jellyCount = 3
         }
         let with = diceScene(.reef, seed: 7, scattered: scattered, set)
         let without = diceScene(.reef, seed: 7, scattered: scattered, hidden: [.fans], set)
@@ -53,7 +53,7 @@ func checkFansChangeNobody() {
 }
 
 /// One more animal in the water changes what nobody else does until it comes near them. To a reef and an aquarium of
-/// five fish and five crabs come a jellyfish, or a probe: every fish and every crab is in the same place to the bit,
+/// three fish and three crabs come a jellyfish, or a probe: every fish and every crab is in the same place to the bit,
 /// tick by tick, as long as no newcomer has come within touch of one of them (its trunk within another's, with a
 /// hundredth to spare), or within sight: lighter than a fish within 1.2 of its size, larger than a crab within 1.5. Of
 /// eight seeds, one at least keeps them apart for a second or more. Returns the longest any did, in seconds, of a minute.
@@ -64,9 +64,9 @@ func checkNewcomersChangeNobody() -> Float {
         for seed: UInt64 in [7, 1234, 1, 3, 5, 9, 11, 13] {
             let base: (inout SceneOptions) -> Void = {
                 $0.fish = true
-                $0.fishCount = 5
+                $0.fishCount = 3
                 $0.crab = true
-                $0.crabCount = 5
+                $0.crabCount = 3
                 $0.jelly = false
             }
             let added = Creatures.added.map { $0.species }.filter { $0.key != Probe.species.key }

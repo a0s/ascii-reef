@@ -169,8 +169,9 @@ species: an animal knows the others by their `Body`. Every animal draws from
 dice of its own, from the seed, its species and which one it is, and the
 check holds to that: with the sea fans hidden, the fish and the jellyfish go
 the same way to the bit, and a jellyfish or a probe added to fish and crabs
-changes nothing they do until it comes near them. The Mac's
-`make check` and the terminal's run it too.
+changes nothing they do until it comes near them. No check puts more than
+three animals of one kind in a scene, nor do `frames` and `metrics` below. The
+Mac's `make check` and the terminal's run it too.
 [PLATFORMS.md](PLATFORMS.md#before-a-pull-request) says what to run before a
 pull request.
 
@@ -183,7 +184,7 @@ platforms.
 A change that is meant to alter what the animals do is held to numbers instead.
 `build/check metrics SEEDS MINUTES` runs the reef, the aquarium and the kelp
 forest without drawing them, each with three sets of options (as the scene
-begins; five of each of the three animals; and those with nine probes besides),
+begins; three of each of the three animals; and those with three probes besides),
 for that many seeds of that many minutes, and prints one line a measure: how
 deep any two trunks are in one another, how far anyone goes below the sand,
 into the clam, past the glass or out of its room, who stops on its way, how
@@ -193,8 +194,8 @@ puts its claws up to the jellyfish's beat. The lines named `timing.` depend on
 the machine. `build/check metrics-diff BASE NEW` puts two such reports side by
 side and says of each measure whether the new one is within the tolerances at
 the top of `common/Check/MetricsDiff.swift`; a file of tolerances given after
-the two comes before them. Eight seeds of ten minutes take about four minutes on
-an M2 Max and ten on an M2. Seeds go two apart from the first (`FIRST`, 1 unless given):
+the two comes before them. Eight seeds of ten minutes take about three minutes on
+an M2 Max and six on an M2. Seeds go two apart from the first (`FIRST`, 1 unless given):
 the dice of a place begin alike for an odd seed and the one after it.
 
 ## Looking at a scene on a Mac

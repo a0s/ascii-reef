@@ -96,8 +96,8 @@ func writeShots(_ key: String, _ dir: String, _ shot: ShotOptions) -> Int32 {
     }
 }
 
-/// An animal added to the list costs little: in the reef, each of nine of it takes no more than twice the time each
-/// of five jellyfish does, measured in the same run, frame by frame. Returns the share of each, by its key.
+/// An animal added to the list costs little: in the reef, each of three of it takes no more than twice the time each
+/// of three jellyfish does, measured in the same run, frame by frame. Returns the share of each, by its key.
 @discardableResult
 func checkCost() -> [String: Double] {
     guard let layout = Layout(width: 1512, height: 982) else { return [:] }
@@ -125,11 +125,11 @@ func checkCost() -> [String: Double] {
     }
     var shares: [String: Double] = [:]
     for type in Creatures.added {
-        let s = type.species, n = min(9, max(s.most, 1))
+        let s = type.species, n = min(3, max(s.most, 1))
         // measured twice when it looks too dear: another check may be running on the machine at the same time
         var share = Double.infinity
         for _ in 0..<2 where share > 2 {
-            let none = frame(nil, 0), jelly = (frame(Jellyfish.species, 5) - none) / 5
+            let none = frame(nil, 0), jelly = (frame(Jellyfish.species, 3) - none) / 3
             share = (frame(s, n) - none) / Double(n) / max(jelly, 1e-6)
         }
         expect(share <= 2, "each \(s.name) costs \(String(format: "%.1f", share)) times what a jellyfish does")

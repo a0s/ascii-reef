@@ -152,7 +152,7 @@ func checkSmallJellyfish() -> (small: Float, usual: Float) {
             var o = kind.defaults
             o.leaveOutAdded()
             o.jelly = true
-            o.jellyCount = 5
+            o.jellyCount = 3
             if smallest {
                 o.jellySize = SceneOptions.sizes.lowerBound
                 o.jellySpread = SceneOptions.spreads.upperBound

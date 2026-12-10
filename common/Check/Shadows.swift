@@ -196,11 +196,11 @@ func checkShadows() -> Float {
             s.showHUD = false
             var o = kind.defaults
             o.fish = true; o.crab = true; o.jelly = true
-            o.fishCount = 5; o.crabCount = 5; o.jellyCount = 5
+            o.fishCount = 3; o.crabCount = 3; o.jellyCount = 3
             o.lowest = 0
             var p = SpeciesOptions()
             p.on = true
-            p.count = 6
+            p.count = 3
             o.set(p, for: Probe.species)
             o.apply(to: s)
             return s

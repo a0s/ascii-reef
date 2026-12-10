@@ -43,7 +43,7 @@ fish = true
 
 # How many clownfish.
 # a whole number from 1 to 9; default 1.
-fishCount = 5
+fishCount = 3
 
 # Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
 # a number from -0.95 to 2; default 0.
@@ -67,7 +67,7 @@ crab = true
 
 # How many crabs.
 # a whole number from 1 to 9; default 1.
-crabCount = 5
+crabCount = 3
 
 # Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
 # a number from -0.95 to 2; default 0.
@@ -87,7 +87,7 @@ jelly = true
 
 # How many jellyfish.
 # a whole number from 1 to 9; default 1.
-jellyCount = 5
+jellyCount = 3
 
 # Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
 # a number from -0.95 to 2; default 0.
@@ -135,7 +135,7 @@ fish = true
 
 # How many clownfish.
 # a whole number from 1 to 9; default 1.
-fishCount = 5
+fishCount = 3
 
 # Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
 # a number from -0.95 to 2; default 0.
@@ -159,7 +159,7 @@ crab = true
 
 # How many crabs.
 # a whole number from 1 to 9; default 1.
-crabCount = 5
+crabCount = 3
 
 # Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
 # a number from -0.95 to 2; default 0.
@@ -179,7 +179,7 @@ jelly = true
 
 # How many jellyfish.
 # a whole number from 1 to 9; default 1.
-jellyCount = 5
+jellyCount = 3
 
 # Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
 # a number from -0.95 to 2; default 0.
@@ -227,7 +227,7 @@ fish = true
 
 # How many clownfish.
 # a whole number from 1 to 9; default 1.
-fishCount = 5
+fishCount = 3
 
 # Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
 # a number from -0.95 to 2; default 0.
@@ -251,7 +251,7 @@ crab = true
 
 # How many crabs.
 # a whole number from 1 to 9; default 1.
-crabCount = 5
+crabCount = 3
 
 # Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
 # a number from -0.95 to 2; default 0.
@@ -271,7 +271,7 @@ jelly = true
 
 # How many jellyfish.
 # a whole number from 1 to 9; default 3.
-jellyCount = 5
+jellyCount = 3
 
 # Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
 # a number from -0.95 to 2; default 0.
