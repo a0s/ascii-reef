@@ -7,6 +7,8 @@ import Foundation
 enum Panel {
     /// A slider: what it is called, its range and step, how its value is shown, and where it is kept.
     struct Slider {
+        /// what it and its spread are kept under in the settings
+        let key: String, spreadKey: String
         let title: String
         let tip: String?
         let range: ClosedRange<Float>
@@ -22,6 +24,7 @@ enum Panel {
 
     /// A choice between words, shown with a capital, the species' own first.
     struct Choice {
+        let key: String
         let title: String
         let tip: String?
         let items: [String]
@@ -38,6 +41,9 @@ enum Panel {
         let species: Species
         let rows: [Row]
         var title: String { species.title }
+        /// what whether it is there and how many are kept under in the settings
+        var key: String { SceneOptions.key(species) }
+        var countKey: String { SceneOptions.key(species, "count") }
         var counts: ClosedRange<Int> { 1...max(species.most, 1) }
         /// whether it can be in this scene at all: one that walks needs a floor
         func fits(_ kind: SceneKind) -> Bool { species.realm != .floor || kind.hasFloor }
@@ -65,21 +71,22 @@ enum Panel {
         func percent(_ format: String) -> (Float) -> String { { String(format: format, $0 * 100) } }
         var own: [Row] = [], next: [Row] = []
         for k in s.knobs {
+            let stem = k.storedKey ?? SceneOptions.key(s, k.key)
             switch k.kind {
             case .level(let r, let usual):
-                own.append(.slider(Slider(title: k.title, tip: k.about, range: r, step: k.step ?? 0.01,
-                                          shows: { String(format: "%.2f", $0) },
+                own.append(.slider(Slider(key: stem, spreadKey: stem + "Spread", title: k.title, tip: k.about, range: r,
+                                          step: k.step ?? 0.01, shows: { String(format: "%.2f", $0) },
                                           get: { $0.amounts[k.key] ?? usual }, put: { $0.amounts[k.key] = $1 },
                                           spreadShows: { String(format: "±%.2f", $0) },
                                           spread: { $0.spreads[k.key] ?? 0 }, putSpread: { $0.spreads[k.key] = $1 })))
             case .amount(let r):
-                next.append(.slider(Slider(title: k.title, tip: k.about, range: r, step: k.step ?? 0.01,
-                                           shows: percent("%+.0f%%"),
+                next.append(.slider(Slider(key: stem, spreadKey: stem + "Spread", title: k.title, tip: k.about, range: r,
+                                           step: k.step ?? 0.01, shows: percent("%+.0f%%"),
                                            get: { $0.amounts[k.key] ?? 0 }, put: { $0.amounts[k.key] = $1 },
                                            spreadShows: percent("±%.1f%%"),
                                            spread: { $0.spreads[k.key] ?? 0 }, putSpread: { $0.spreads[k.key] = $1 })))
             case .choice(let words) where !words.isEmpty:
-                own.append(.choice(Choice(title: k.title, tip: k.about,
+                own.append(.choice(Choice(key: stem, title: k.title, tip: k.about,
                                           items: words.map { $0.prefix(1).uppercased() + $0.dropFirst() },
                                           get: { o in o.choices[k.key].flatMap(words.firstIndex) ?? 0 },
                                           put: { o, i in o.choices[k.key] = words[min(max(i, 0), words.count - 1)] })))
@@ -87,7 +94,8 @@ enum Panel {
                 break
             }
         }
-        let size = Slider(title: s.title + " size", tip: nil, range: SceneOptions.sizes, step: 0.001, shows: percent("%+.1f%%"),
+        let size = Slider(key: SceneOptions.key(s, "size"), spreadKey: SceneOptions.key(s, "spread"), title: s.title + " size",
+                          tip: nil, range: SceneOptions.sizes, step: 0.001, shows: percent("%+.1f%%"),
                           get: { $0.size }, put: { $0.size = $1 },
                           spreadShows: percent("±%.1f%%"), spread: { $0.spread }, putSpread: { $0.spread = $1 })
         return Block(species: s, rows: own + [.slider(size)] + next)

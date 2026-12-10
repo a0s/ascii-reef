@@ -125,6 +125,21 @@ func checkPanel() {
     }
     expect(full == old, "\"Sizes to 0%\" sets back something other than it did")
 
+    // every row is kept under a key of the settings, which the site sets it by
+    Creatures.with([Probe.self]) {
+        let keys = Set(SceneOptions.fields.map(\.key))
+        for b in Panel.blocks {
+            var all = [b.key, b.countKey]
+            for row in b.rows {
+                switch row {
+                case .slider(let s): all += [s.key, s.spreadKey]
+                case .choice(let c): all.append(c.key)
+                }
+            }
+            expect(all.allSatisfy(keys.contains), "\(b.title): a row of the windows is kept under no key: \(all.filter { !keys.contains($0) })")
+        }
+    }
+
     // an added species gets a block of its own, a slider or a choice for every knob
     Creatures.with([Probe.self]) {
         let probe = Panel.blocks.last

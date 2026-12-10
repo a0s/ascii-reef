@@ -93,9 +93,15 @@ export function loadEngine(url) {
         const x = instance.exports;
         x._initialize();
         const bytes = new Uint8Array(x.memory.buffer);
-        let at = x.reef_keys(), keys = '';
-        while (bytes[at]) keys += String.fromCharCode(bytes[at++]);
-        return { x, fields: Object.fromEntries(keys.split(' ').map((key, i) => [key, i])) };
+        const text = (at) => {
+            let end = at;
+            while (bytes[end]) end++;
+            return new TextDecoder().decode(bytes.subarray(at, end));
+        };
+        const keys = text(x.reef_keys());
+        // every species as the options windows lay it out
+        const species = JSON.parse(text(x.reef_species()));
+        return { x, fields: Object.fromEntries(keys.split(' ').map((key, i) => [key, i])), species };
     })();
     return engine;
 }
@@ -135,10 +141,11 @@ function atlas(cw, ch) {
 
 /// One scene on one canvas.
 export class Tank {
-    constructor(canvas, { x, fields }, { kind = 'reef', charSize = 1, hidden = [], maxScale = 2, options = {} } = {}) {
+    constructor(canvas, { x, fields, species = [] }, { kind = 'reef', charSize = 1, hidden = [], maxScale = 2, options = {} } = {}) {
         this.canvas = canvas;
         this.x = x;
         this.fields = fields;
+        this.species = species;
         this.kind = kind;
         this.charSize = charSize;
         this.hidden = new Set(hidden);
