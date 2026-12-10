@@ -99,6 +99,9 @@ func checkJellyfishResize() -> Float {
         let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
                               density: layout.density, scattered: true)
         var o = kind.defaults
+        // alone, so that nobody it comes to touch pushes it along
+        o.fish = false
+        o.crab = false
         o.jelly = true
         o.jellyCount = 1
         o.jellySize = size

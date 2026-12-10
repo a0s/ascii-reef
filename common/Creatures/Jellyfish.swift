@@ -100,7 +100,8 @@ final class Jellyfish: Veteran {
     }
 
     let look: Look
-    private let commons: Commons
+    /// where it may be: the same room for its whole life
+    private let space: Room
     var size: Float {
         didSet {
             guard size != oldValue else { return }
@@ -148,7 +149,8 @@ final class Jellyfish: Veteran {
     private var lean = SIMD2<Float>(0, 0)
 
     private var goal: V3
-    private var others: [Jellyfish] = []
+    /// the others of its kind while it decides where to go: where each is, and where it will be by the next beat as it goes
+    private var kin: [(at: V3, soon: V3)] = []
     private var want = V3(0, 1, 0)
     private var beatsLeft = 0
     private var hush = false
@@ -174,32 +176,36 @@ final class Jellyfish: Veteran {
 
     var mood: String { hush ? "hush" : "swim" }
     var facing: V3 { axis }
-    var radius: Float { 0.42 * size }
+    var radius: Float { 0.5 * size }
     var beatHz: Float { 1 / period }
     var pulledIn: Float { around.c[Jellyfish.rings / 2] }
 
+    private let id: Int
+
     init(_ birth: Birth, commons: Commons) {
-        self.commons = commons
+        id = birth.id
+        space = birth.world.room
         look = Jellyfish.looks[birth.index % Jellyfish.looks.count]
         size = birth.size
-        let p = Jellyfish.start(birth.index, in: commons.place)
-        pos = p
-        goal = p
+        pos = space.eye
+        goal = space.eye
         rng = birth.dice
         since = rng.range(0, 2)
+        pos = start(birth.index)
+        goal = pos
         rig()
-        if birth.scattered { scatter(bounds: commons.place.bounds, others: birth.kin.compactMap { $0 as? Jellyfish }) }
+        if birth.scattered { scatter(kin: birth.kin.map { ($0.pos, $0.pos) }) }
     }
 
-    /// Each begins in a part of the water of its own, further back than the fish.
-    private static func start(_ index: Int, in place: Habitat) -> V3 {
+    /// Each begins in a part of the water of its own, further back than the fish, between its lowest and its highest.
+    private func start(_ index: Int) -> V3 {
         let spots: [V3] = [V3(-0.55, 0.8, -0.5), V3(0.6, 0.55, -1.5), V3(0.1, 0.9, -1.0), V3(-0.8, 0.5, -1.9), V3(0.85, 0.85, 0.2)]
         let at = spots[index % spots.count]
-        let room = place.bounds
-        let z = room.wall != nil ? lerp(room.zLo, room.zHi, 0.5 + 0.25 * at.z) : at.z
-        let wide = room.wall ?? room.halfW * max(room.eye.z - z, 1) / room.eye.z
-        let low = room.bed(at.x * wide, z)
-        return V3(at.x * wide, lerp(low, room.ceiling(z) + 0.3 * place.fishSize, at.y), z)
+        let zs = depth()
+        let z = space.enclosed ? lerp(zs.lowerBound, zs.upperBound, 0.5 + 0.25 * at.z) : at.z
+        let wide = space.enclosed ? space.halfWidth(z) : space.halfWidth(0) * max(space.eye.z - z, 1) / space.eye.z
+        let x = at.x * wide
+        return V3(x, lerp(low(x, z), high(z), at.y), z)
     }
 
     func set(_ knob: String, to value: Float) {
@@ -213,39 +219,11 @@ final class Jellyfish: Veteran {
 
     /// What hangs from it comes to hang the way it is going.
     func wake(world: World) {
-        for _ in 0..<120 { update(dt: 1 / 60, bounds: commons.place.bounds, current: .zero, movers: [], others: []) }
+        for _ in 0..<120 { update(dt: 1 / 60, current: .zero, bodies: []) }
     }
 
     func step(dt: Float, world: World) {
-        var movers: [Mover] = []
-        var others: [Jellyfish] = []
-        for b in world.bodies {
-            if let j = b.mover as? Jellyfish {
-                if j !== self { others.append(j) }
-            } else {
-                movers.append(b.mover)
-            }
-        }
-        update(dt: dt, bounds: commons.place.bounds, current: world.current, movers: movers, others: others)
-    }
-
-    /// Bells make room for each other, and a fish and a bell for one another: the bell gives more.
-    static func makeRoom(_ troupe: Troupe, world: World) {
-        let all = troupe.active.compactMap { $0 as? Jellyfish }
-        let swimmers = world.bodies.compactMap { $0.mover as? Fish }
-        for (i, a) in all.enumerated() {
-            for b in all[(i + 1)...] { a.keepClear(of: b) }
-            for f in swimmers {
-                let reach = f.F * (0.45 * f.size)
-                let along = clampf(simd_dot(a.pos - f.pos, reach) / simd_length_squared(reach), -1, 1)
-                let d = a.pos - (f.pos + reach * along), dist = simd_length(d)
-                let room = 0.2 * f.size + 0.42 * a.size
-                guard dist < room else { continue }
-                let push = (dist > 1e-4 ? d / dist : V3(0, 1, 0)) * (room - dist)
-                a.pos += push * 0.7
-                f.pos -= push * 0.3
-            }
-        }
+        update(dt: dt, current: world.current, bodies: world.others(than: id))
     }
 
     private var tentacleLength: Float { 0.5 * size * tentacleScale }
@@ -288,12 +266,12 @@ final class Jellyfish: Veteran {
     }
 
     /// Put anywhere in its water, at any moment of a beat, tipped a little any way.
-    private func scatter(bounds b: SwimBounds, others: [Jellyfish]) {
-        self.others = others
-        pickGoal(b)
+    private func scatter(kin: [(at: V3, soon: V3)]) {
+        self.kin = kin
+        pickGoal()
         pos = goal
-        pickGoal(b)
-        self.others = []
+        pickGoal()
+        self.kin = []
         let tip = V3(rng.range(-0.5, 0.5), 1, rng.range(-0.3, 0.3))
         axis = norm(tip)
         frame()
@@ -379,49 +357,48 @@ final class Jellyfish: Veteran {
 
     /// As low as it keeps: what hangs from it clear of the sand, and where there is an anemone, over its
     /// arms or, further back, over where the eye sees them.
-    func low(_ b: SwimBounds, _ x: Float, _ z: Float) -> Float {
+    func low(_ x: Float, _ z: Float) -> Float {
         let hang = 0.3 * size + 0.35 * max(tentacleLength, armLength)
-        var floor = b.seabed.height(x, z)
-        if !b.seabed.bare {
-            let k = max(b.eye.z - z, 1) / b.eye.z
-            let behind = smooth(1.75, 1.25, abs(x) / (b.home * k)) * (z < 0 ? 1 : 0)
-            let over = max(smooth(1.7, 0.7, b.seabed.spread(x, z)), behind)
-            floor = max(floor, lerp(floor, b.eye.y + (1.2 - b.eye.y) * max(k, 1), over))
+        var floor = space.sand(x, z)
+        if let anemone = space.landmarks(.shelter).first {
+            let eye = space.eye
+            let k = max(eye.z - z, 1) / eye.z
+            let behind = smooth(1.75, 1.25, abs(x) / (anemone.across.x * k)) * (z < 0 ? 1 : 0)
+            let over = max(smooth(1.7, 0.7, anemone.spread(x, z)), behind)
+            floor = max(floor, lerp(floor, eye.y + (1.2 - eye.y) * max(k, 1), over))
         }
-        if let d = b.deep { floor = max(floor, b.eye.y - d * max(b.eye.z - z, 1) / b.eye.z) }
-        return min(floor + hang, high(b, z) - 0.2)
+        if let bottom = space.bottom(z) { floor = max(floor, bottom) }
+        return min(floor + hang, high(z) - 0.2)
     }
 
-    func high(_ b: SwimBounds, _ z: Float) -> Float {
-        if b.wall != nil { return b.top - 0.45 * size }
-        let k = max(b.eye.z - z, 1) / b.eye.z
-        return b.eye.y + (b.top - b.eye.y) * k - 0.4 * size
+    func high(_ z: Float) -> Float { space.ceiling(z) - (space.enclosed ? 0.45 : 0.4) * size }
+
+    func side(_ z: Float) -> Float {
+        if space.enclosed { return max(space.halfWidth(z) - 0.6 * size, 0.1) }
+        // the width at the scene's middle, as much narrower as the picture is here
+        return max(space.halfWidth(0) * max(space.eye.z - z, 1) / space.eye.z - 0.6 * size, 0.3)
     }
 
-    func side(_ b: SwimBounds, _ z: Float) -> Float {
-        if let w = b.wall { return max(w - 0.6 * size, 0.1) }
-        return max(b.halfW * max(b.eye.z - z, 1) / b.eye.z - 0.6 * size, 0.3)
+    func depth() -> ClosedRange<Float> {
+        let d = space.depth
+        return space.enclosed ? (d.lowerBound + 0.35)...(d.upperBound - 0.3) : d
     }
 
-    func depth(_ b: SwimBounds) -> ClosedRange<Float> {
-        b.wall != nil ? b.zLo...b.zHi : (b.zLo - 1.6)...(b.zHi + 0.3)
-    }
-
-    private func pickGoal(_ b: SwimBounds) {
+    private func pickGoal() {
         hush = rng.uni() < 0.3
         rests = hush
         beatsLeft = hush ? 2 + rng.int(3) : 6 + rng.int(12)
-        let zs = depth(b)
+        let zs = depth()
         // somewhere across the picture from here, and of a few such places the one with the most room to itself
         var room: Float = -1
         for _ in 0..<6 {
             let z = rng.range(zs.lowerBound, zs.upperBound)
-            let w = side(b, z)
+            let w = side(z)
             let x = rng.range(-w, w)
-            let lo = low(b, x, z)
-            let at = V3(x, lerp(lo, max(high(b, z) - 0.2 * size, lo), rng.uni()), z)
+            let lo = low(x, z)
+            let at = V3(x, lerp(lo, max(high(z) - 0.2 * size, lo), rng.uni()), z)
             var clear = min(abs(at.x - pos.x), 2 * size)
-            for o in others { clear = min(clear, simd_length(at - o.pos), simd_length(at - o.goal)) }
+            for o in kin { clear = min(clear, simd_length(at - o.at), simd_length(at - o.soon)) }
             if clear > room {
                 room = clear
                 goal = at
@@ -430,20 +407,20 @@ final class Jellyfish: Veteran {
     }
 
     /// What it decides between one beat and the next: where to head, how soon to beat again and how hard.
-    private func beginBeat(_ b: SwimBounds) {
+    private func beginBeat() {
         leftBefore = left
         left = pull(period, from: left)
         periodBefore = period
         since -= period
         beatsLeft -= 1
         // carried out of its water, it thinks again
-        let astray = abs(pos.x) > side(b, pos.z) + 0.5 * size && abs(goal.x) > abs(pos.x)
-        if beatsLeft <= 0 || astray || simd_length(goal - pos) < 0.6 * size { pickGoal(b) }
+        let astray = abs(pos.x) > side(pos.z) + 0.5 * size && abs(goal.x) > abs(pos.x)
+        if beatsLeft <= 0 || astray || simd_length(goal - pos) < 0.6 * size { pickGoal() }
         // It leans the way it is going and no further: bell up, it holds its height by how hard and how
         // often it beats, and sinks when it eases off.
         let to = goal - pos
         let across = (to.x * to.x + to.z * to.z).squareRoot()
-        let lo = low(b, pos.x, pos.z), hi = high(b, pos.z)
+        let lo = low(pos.x, pos.z), hi = high(pos.z)
         let aim = clampf(goal.y, lo, max(hi - 0.2 * size, lo))
         var eager = clampf(0.4 + 1.3 * (aim - pos.y) / size - 2.5 * vel.y / size, 0.05, 1)
         if hush { eager *= 0.6 }
@@ -487,14 +464,20 @@ final class Jellyfish: Veteran {
         period = max(min(period, 0.85 * tempo + max(pos.y - lo, 0) / (0.2 * size * weight.squareRoot())), 0.85 * tempo)
     }
 
-    private func update(dt: Float, bounds b: SwimBounds, current: V3, movers: [Mover], others: [Jellyfish]) {
-        self.others = others
+    /// `bodies`: everyone else.
+    private func update(dt: Float, current: V3, bodies: [Body]) {
         since += dt
-        if since >= period { beginBeat(b) }
-        self.others = []
+        if since >= period {
+            kin = bodies.filter { $0.species == Jellyfish.species.key }.map { ($0.pos, $0.pos + $0.vel * period) }
+            beginBeat()
+            kin = []
+        }
 
+        // the water those of other kinds drag along
         var water = current
-        for m in movers { water += m.vel * (0.5 * exp(-simd_length_squared(pos - m.pos) / 0.2)) }
+        for o in bodies where o.species != Jellyfish.species.key {
+            water += o.vel * (0.5 * exp(-simd_length_squared(pos - o.pos) / 0.2))
+        }
 
         // The bell as a whole is held back by the water it goes through: little, dome first; more, hollow
         // side first or sideways.
@@ -590,40 +573,31 @@ final class Jellyfish: Veteran {
         axis = norm(axis + simd_cross(spin, axis) * dt)
         frame()
 
-        let floor = b.seabed.height(pos.x, pos.z) + 0.3 * size
+        let floor = space.sand(pos.x, pos.z) + 0.3 * size
         if pos.y < floor {
             pos.y = floor
             vel.y = max(vel.y, 0)
         }
-        if let w = b.wall {
+        if space.enclosed {
             // the glass does not give, and neither does the surface
-            let room = w - 0.5 * size
+            let room = space.halfWidth(pos.z) - 0.5 * size
             if abs(pos.x) > room {
                 pos.x = clampf(pos.x, -room, room)
                 vel.x = 0
             }
-            let front = b.zHi + 0.3 - 0.5 * size, back = b.zLo - 0.35 + 0.5 * size
+            let front = space.depth.upperBound - 0.5 * size, back = space.depth.lowerBound + 0.5 * size
             if pos.z > front || pos.z < back {
                 pos.z = clampf(pos.z, back, front)
                 vel.z = 0
             }
-            if pos.y > b.top - 0.3 * size {
-                pos.y = b.top - 0.3 * size
+            let top = space.ceiling(pos.z)
+            if pos.y > top - 0.3 * size {
+                pos.y = top - 0.3 * size
                 vel.y = min(vel.y, 0)
             }
         }
 
-        trail(dt, b.seabed, current, movers, others)
-    }
-
-    /// Two bells cannot be in one place.
-    private func keepClear(of o: Jellyfish) {
-        let d = o.pos - pos, dist = simd_length(d)
-        let room = 0.5 * (size + o.size)
-        guard dist < room else { return }
-        let push = (dist > 1e-4 ? d / dist : V3(1, 0, 0)) * ((room - dist) * 0.5)
-        pos -= push
-        o.pos += push
+        trail(dt, current, bodies)
     }
 
     // MARK: what hangs from it
@@ -665,8 +639,11 @@ final class Jellyfish: Veteran {
         return pos + off + axis * (below - margin)
     }
 
-    private func trail(_ dt: Float, _ seabed: Seabed, _ still: V3, _ movers: [Mover], _ others: [Jellyfish]) {
+    private func trail(_ dt: Float, _ still: V3, _ bodies: [Body]) {
         let M = Jellyfish.rings
+        // only those near enough to be in the way of what hangs from it
+        let near = bodies.filter { simd_length($0.pos - pos) < 2 * span + $0.reach + $0.radius }
+        let dragging = bodies.filter { $0.species != Jellyfish.species.key }.map { (at: $0.pos, vel: $0.vel) }
         age += dt
         if age > 4000 { age -= 4000 }
         flutter += dt * (0.12 + 0.5 * simd_length(vel) / size)
@@ -682,7 +659,7 @@ final class Jellyfish: Veteran {
             for k in 1..<n {
                 let u = Float(k) / Float(n - 1)
                 var w = flow(from[k], still)
-                for m in movers { w += m.vel * (0.6 * exp(-simd_length_squared(from[k] - m.pos) / 0.15)) }
+                for o in dragging { w += o.vel * (0.6 * exp(-simd_length_squared(from[k] - o.at) / 0.15)) }
                 // the water is never quite still, and each strand is in a little of it that is its own
                 let q = from[k] * (5 / size)
                 let ph = s.phase
@@ -717,9 +694,8 @@ final class Jellyfish: Veteran {
             }
             for k in 1..<n {
                 var p = clearOfBell(s.p[k], margin: rad)
-                for m in movers { if let q = m.pushOut(p, margin: rad) { p = q } }
-                for o in others { if let q = o.pushOutOfBell(p, margin: rad) { p = q } }
-                p.y = max(p.y, seabed.height(p.x, p.z) + rad)
+                for o in near { if let q = o.clear(p, margin: rad) { p = q } }
+                p.y = max(p.y, space.sand(p.x, p.z) + rad)
                 s.p[k] = p
                 var v = (p - from[k]) / dt
                 let fast = simd_length(v), most = 2.5 * size

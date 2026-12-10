@@ -39,12 +39,11 @@ final class Probe: Creature {
     private var fleeing: Float = 0
     private var beat: Float
     private var shade: Float = 0.5
-    /// for the check: how often it has been woken, what it was told when it was made, how far any other's body it
-    /// was shown has been from where that animal was, and how many such bodies it has been shown
+    /// for the check: how often it has been woken, what it was told when it was made, and how many bodies of others
+    /// it has been shown
     private(set) var wakes = 0
     let kin: [Creature]
     let bornScattered: Bool
-    private(set) var lag: Float = 0
     private(set) var othersSeen = 0
 
     var radius: Float { 0.3 * size }
@@ -74,10 +73,7 @@ final class Probe: Creature {
     func set(_ knob: String, to word: String) { if knob == "gait" { gait = word } }
 
     func step(dt: Float, world: World) {
-        for b in world.bodies where b.species != Probe.species.key {
-            lag = max(lag, simd_length(b.pos - b.mover.pos))
-            othersSeen += 1
-        }
+        othersSeen += world.bodies.filter { $0.species != Probe.species.key }.count
         let room = world.room
         let night = world.clock.night
         let darting = gait == "dart"

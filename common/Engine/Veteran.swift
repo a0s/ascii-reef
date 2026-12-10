@@ -15,16 +15,12 @@ final class Commons {
 protocol Veteran: Creature {
     /// Made with the scene's commons, where an added species has only its `Birth`.
     init(_ birth: Birth, commons: Commons)
-    /// Its own pass among its kind and with the other veterans, once its kind has stepped. The keeping apart of
-    /// the scene leaves every pair of two veterans to these.
-    static func makeRoom(_ troupe: Troupe, world: World)
     /// whether the sea fans go along with the water it drags past
     static var dragsFans: Bool { get }
 }
 
 extension Veteran {
     init(_ birth: Birth) { preconditionFailure("\(Self.self) is made with the scene's commons") }
-    static func makeRoom(_ troupe: Troupe, world: World) {}
     static var dragsFans: Bool { false }
 }
 

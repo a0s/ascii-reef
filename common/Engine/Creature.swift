@@ -160,8 +160,65 @@ struct Body {
     let alarm: Float
     /// a word its species uses for what it is doing now; "" if it says nothing
     let mood: String
-    /// for its exact shape: `mover.pushOut(point, margin:)`
-    let mover: Mover
+}
+
+extension Body {
+    /// the line through the middle of its trunk, front end first
+    var spine: (front: V3, back: V3) { (pos + facing * reach, pos - facing * reach) }
+
+    /// How far its trunk is from another's, below 0 where the two are in one another; of two that walk, across the floor.
+    func gap(to o: Body) -> Float {
+        let a = spine, b = o.spine
+        let (pa, pb) = closest(a.front, a.back, b.front, b.back)
+        var d = pb - pa
+        if onFloor && o.onFloor { d.y = 0 }
+        return simd_length(d) - radius - o.radius
+    }
+
+    /// How far its trunk is from a ball at `p`, below 0 where the ball is in it.
+    func gap(to p: V3, radius r: Float) -> Float { simd_length(p - onSpine(p)) - radius - r }
+
+    /// Where a point that is within `margin` of its trunk goes to be out of it; nil if it is not in it.
+    func clear(_ p: V3, margin: Float) -> V3? {
+        let n = onSpine(p), off = p - n, len = simd_length(off), r = radius + margin
+        guard len < r else { return nil }
+        return n + (len > 1e-5 ? off / len : V3(0, 1, 0)) * r
+    }
+
+    private func onSpine(_ p: V3) -> V3 {
+        let s = spine, d = s.back - s.front, l2 = simd_length_squared(d)
+        return l2 > 1e-12 ? s.front + d * clamp01(simd_dot(p - s.front, d) / l2) : pos
+    }
+}
+
+/// The nearest points of two segments, either of which may be a single point.
+func closest(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> (V3, V3) {
+    let d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2
+    let a = simd_dot(d1, d1), e = simd_dot(d2, d2), f = simd_dot(d2, r)
+    let tiny: Float = 1e-8
+    if a <= tiny && e <= tiny { return (p1, p2) }
+    var s: Float = 0, t: Float = 0
+    if a <= tiny {
+        t = clamp01(f / e)
+    } else {
+        let c = simd_dot(d1, r)
+        if e <= tiny {
+            s = clamp01(-c / a)
+        } else {
+            let b = simd_dot(d1, d2)
+            let den = a * e - b * b
+            s = den > tiny ? clamp01((b * f - c * e) / den) : 0
+            t = (b * s + f) / e
+            if t < 0 {
+                t = 0
+                s = clamp01(-c / a)
+            } else if t > 1 {
+                t = 1
+                s = clamp01((b - c) / a)
+            }
+        }
+    }
+    return (p1 + d1 * s, p2 + d2 * t)
 }
 
 /// Where in the sand silt is to be raised, and what could be heard; the scene takes them once every animal has had its
@@ -286,7 +343,8 @@ protocol Creature: Mover {
     func step(dt: Float, world: World)
     /// Its kind has just been switched on: every one of them, in the water or not, is told once.
     func wake(world: World)
-    /// Moved out of something it ran into, or back into the room.
+    /// Moved out of another it ran into, or back into the room, once every animal has had its step: what it does not
+    /// move, the other one does.
     func shove(_ by: V3)
     /// Draws it, as `pen.cam` sees it.
     func draw(_ pen: Pen, world: World)

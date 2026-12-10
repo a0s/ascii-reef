@@ -57,28 +57,30 @@ func checkRoomBridge() -> Int {
             }
         }
 
-        // the jellyfish, at three sizes
+        // the jellyfish, at three sizes: what it now works out from the room is what the place's bounds gave it
         guard let jelly = scene.troupe(Jellyfish.species.key)?.animals.first as? Jellyfish else { continue }
         for s in [Float(0.2), 0.7, 1.6] {
             jelly.size = s
-            let range = jelly.depth(b)
-            let depth = room.enclosed ? (room.depth.lowerBound + 0.35)...(room.depth.upperBound - 0.3) : room.depth
+            let range = jelly.depth()
+            let depth = b.wall != nil ? b.zLo...b.zHi : (b.zLo - 1.6)...(b.zHi + 0.3)
             same(depth.lowerBound, range.lowerBound, "\(kind): the jellyfish's depths")
             same(depth.upperBound, range.upperBound, "\(kind): the jellyfish's depths")
             for z in depths(room.depth) {
-                let high = room.ceiling(z) - (room.enclosed ? 0.45 : 0.4) * s
-                same(high, jelly.high(b, z), "\(kind): the jellyfish's highest at z \(z), size \(s)")
-                same(max(room.halfWidth(z) - 0.6 * s, room.enclosed ? 0.1 : 0.3), jelly.side(b, z), "\(kind): the jellyfish's widest at z \(z)")
+                let k = max(b.eye.z - z, 1) / b.eye.z
+                let high = b.wall != nil ? b.top - 0.45 * s : b.eye.y + (b.top - b.eye.y) * k - 0.4 * s
+                same(high, jelly.high(z), "\(kind): the jellyfish's highest at z \(z), size \(s)")
+                let side = b.wall.map { max($0 - 0.6 * s, 0.1) } ?? max(b.halfW * max(b.eye.z - z, 1) / b.eye.z - 0.6 * s, 0.3)
+                same(side, jelly.side(z), "\(kind): the jellyfish's widest at z \(z)")
                 for x in xs {
                     let hang = 0.3 * s + 0.35 * max(0.5 * s * jelly.tentacleScale, 0.35 * s * jelly.armScale)
-                    var floor = room.floor(x, z)
-                    if let sh = shelter {
-                        let k = max(room.eye.z - z, 1) / room.eye.z
-                        let behind = smooth(1.75, 1.25, abs(x) / (sh.across.x * k)) * (z < 0 ? 1 : 0)
-                        let over = max(smooth(1.7, 0.7, sh.spread(x, z)), behind)
-                        floor = max(floor, lerp(floor, room.eye.y + (1.2 - room.eye.y) * max(k, 1), over))
+                    var floor = b.seabed.height(x, z)
+                    if !b.seabed.bare {
+                        let behind = smooth(1.75, 1.25, abs(x) / (b.home * k)) * (z < 0 ? 1 : 0)
+                        let over = max(smooth(1.7, 0.7, b.seabed.spread(x, z)), behind)
+                        floor = max(floor, lerp(floor, b.eye.y + (1.2 - b.eye.y) * max(k, 1), over))
                     }
-                    same(min(floor + hang, high - 0.2), jelly.low(b, x, z), "\(kind): the jellyfish's lowest at \(x), \(z), size \(s)")
+                    if let d = b.deep { floor = max(floor, b.eye.y - d * max(b.eye.z - z, 1) / b.eye.z) }
+                    same(min(floor + hang, high - 0.2), jelly.low(x, z), "\(kind): the jellyfish's lowest at \(x), \(z), size \(s)")
                 }
             }
         }

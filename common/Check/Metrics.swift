@@ -270,36 +270,6 @@ private func trunk(_ a: Creature) -> (front: V3, back: V3, radius: Float) {
     return (a.pos + f, a.pos - f, a.radius)
 }
 
-/// The nearest points of two segments, either of which may be a single point.
-func closest(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> (V3, V3) {
-    let d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2
-    let a = simd_dot(d1, d1), e = simd_dot(d2, d2), f = simd_dot(d2, r)
-    let tiny: Float = 1e-8
-    if a <= tiny && e <= tiny { return (p1, p2) }
-    var s: Float = 0, t: Float = 0
-    if a <= tiny {
-        t = clamp01(f / e)
-    } else {
-        let c = simd_dot(d1, r)
-        if e <= tiny {
-            s = clamp01(-c / a)
-        } else {
-            let b = simd_dot(d1, d2)
-            let den = a * e - b * b
-            s = den > tiny ? clamp01((b * f - c * e) / den) : 0
-            t = (b * s + f) / e
-            if t < 0 {
-                t = 0
-                s = clamp01(-c / a)
-            } else if t > 1 {
-                t = 1
-                s = clamp01((b - c) / a)
-            }
-        }
-    }
-    return (p1 + d1 * s, p2 + d2 * t)
-}
-
 private func finite(_ v: V3) -> Bool { v.x.isFinite && v.y.isFinite && v.z.isFinite }
 
 /// The option sets the measures are taken with: as a scene begins, five of each of the three species, and those

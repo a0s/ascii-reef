@@ -86,6 +86,7 @@ final class Kelp {
     }
 
     func step(dt: Float, t: Float, movers: [Mover]) {
+        let at = movers.map(\.pos), drift = movers.map(\.vel)
         for a in stems.indices {
             let n = stems[a].pos.count
             let reach = stems[a].reach, period = stems[a].period, phase = stems[a].phase
@@ -98,9 +99,9 @@ final class Kelp {
                 let sway = V3(reach * span * sin(wave) + 0.3 * reach * sin(TAU * u) * sin(second), 0, 0.6 * reach * span * cos(wave))
                 var bend = stems[a].bend[k] * exp(-dt / 1.6)
                 var p = stems[a].rest[k] + sway + bend
-                for m in movers {
-                    let near = exp(-simd_length_squared(p - m.pos) / 0.08)
-                    bend += m.vel * (near * span * 0.4 * dt)
+                for (i, m) in movers.enumerated() {
+                    let near = exp(-simd_length_squared(p - at[i]) / 0.08)
+                    bend += drift[i] * (near * span * 0.4 * dt)
                     if let q = m.pushOut(p, margin: stems[a].radius) {
                         bend += (q - p) * 0.6
                         p = q

@@ -17,6 +17,8 @@ final class Crab: Veteran {
     /// shell width in world units
     static let baseW: Float = 0.28
     private(set) var W = Crab.baseW
+    /// how much larger than itself one that swims is for it to keep an eye on
+    private static let watched: Float = 1
     /// its parts: the shell, the two eyes, then the legs, claws, stalks and mouth plates, each at its place from `limb`
     static let shell = 0, eye = 1, limb = 3
     static let ramp = shellRamp
@@ -190,15 +192,17 @@ final class Crab: Veteran {
     private var calmFor: Float = 0
     private var chewing = false
     private var clock: Float = 0
-    private let commons: Commons
+    /// where it walks, as the room has it
+    private let ground: Ground
     private var dice: RNG
     private let id: Int
 
     /// The first where the place puts it, the others anywhere it goes, clear of those made before; every one of them so
     /// when the scene begins scattered.
     init(_ birth: Birth, commons: Commons) {
-        self.commons = commons
-        let start = commons.place.crabStart, g = commons.place.ground
+        let room = birth.world.room
+        ground = Ground(room)
+        let start = room.landmarks(.start(.floor)).first?.at ?? room.stand(room.eye), g = ground
         W = birth.size
         dice = birth.dice
         id = birth.id
@@ -236,7 +240,7 @@ final class Crab: Veteran {
 
     var size: Float {
         get { W }
-        set { resize(newValue, ground: commons.place.ground) }
+        set { resize(newValue, ground: ground) }
     }
     var facing: V3 { F }
     var radius: Float { 0.62 * W }
@@ -246,13 +250,10 @@ final class Crab: Veteran {
         if knob == "outline" { outlinedLegs = word == "outlined" }
     }
 
-    /// Round the others where they stand now; what it did to the sand is done at once.
+    /// Round the others that walk, where they stood when this tick began; what it did to the sand is done at once.
     func step(dt: Float, world: World) {
-        var ground = commons.place.ground
-        let bodies = world.bodies
-        for k in bodies.indices where bodies[k].id != id && bodies[k].species == Crab.species.key {
-            ground.blocks.append((bodies[k].mover.pos, 0.85 * (W + bodies[k].size) + 0.1))
-        }
+        var ground = self.ground
+        for b in world.bodies where b.id != id && b.onFloor { ground.blocks.append((b.pos, 0.85 * (W + b.size) + 0.1)) }
         update(dt: dt, t: world.time, rng: &dice, ground: ground, world: world)
         for s in stirs {
             world.sound(s.kind.rawValue, at: s.at, force: s.force)
@@ -263,8 +264,7 @@ final class Crab: Veteran {
 
     /// What was lying loose on the sand goes up into the water, and the sand gives where it is dug into.
     private func stir(_ s: Stir, _ world: World) {
-        let seabed = commons.place.seabed
-        guard s.kind != .snap, seabed.bare || seabed.spread(s.at.x, s.at.z) > 1.05 else { return }
+        guard s.kind != .snap, ground.bare || ground.spread(s.at.x, s.at.z) > 1.05 else { return }
         var force = s.force
         if s.kind == .step {
             // only a foot coming down at a run raises anything, and not every one
@@ -274,23 +274,8 @@ final class Crab: Veteran {
         world.stir(at: s.at, force: force, dig: s.kind == .dig)
     }
 
-    /// Two shells cannot be in one place.
-    static func makeRoom(_ troupe: Troupe, world: World) {
-        let afoot = troupe.active.compactMap { $0 as? Crab }
-        for (i, a) in afoot.enumerated() {
-            for b in afoot[(i + 1)...] {
-                let d = V3(b.pos.x - a.pos.x, 0, b.pos.z - a.pos.z), dist = simd_length(d)
-                let room = 0.62 * (a.W + b.W)
-                guard dist < room else { continue }
-                let push = (dist > 1e-4 ? d / dist : V3(1, 0, 0)) * ((room - dist) * 0.5)
-                a.shove(-push)
-                b.shove(push)
-            }
-        }
-    }
-
     /// Put down at one of the places it goes to, facing any way, with not long to stay there.
-    func scatter(_ rng: inout RNG, ground g: CrabGround) {
+    private func scatter(_ rng: inout RNG, ground g: Ground) {
         guard g.stage == nil else { return }
         // each errand is picked from where the last one ended: a few of them reach every place
         for k in 0..<12 {
@@ -314,7 +299,7 @@ final class Crab: Veteran {
     }
 
     /// Grown or shrunk where it stands: the feet go down on the sand where the new legs reach, the shell at its height over them.
-    func resize(_ w: Float, ground g: CrabGround) {
+    private func resize(_ w: Float, ground g: Ground) {
         guard w != W else { return }
         W = w
         for i in legs.indices {
@@ -332,7 +317,7 @@ final class Crab: Veteran {
         pos + (F * l.x + U * l.y + S * l.z) * W
     }
 
-    private func home(_ l: Leg, _ g: CrabGround) -> V3 {
+    private func home(_ l: Leg, _ g: Ground) -> V3 {
         let f = V3(cos(yaw), 0, sin(yaw)), s = V3(-sin(yaw), 0, cos(yaw))
         // settled down, the feet stand further out from the hips
         let rest = l.hip + (l.rest - l.hip) * (1 + 0.3 * flat)
@@ -343,7 +328,7 @@ final class Crab: Veteran {
 
     // MARK: what it is up to
 
-    private func pickErrand(_ rng: inout RNG, _ g: CrabGround) {
+    private func pickErrand(_ rng: inout RNG, _ g: Ground) {
         walking = true
         legTime = 0
         detour = 0
@@ -367,7 +352,7 @@ final class Crab: Veteran {
             return
         }
         let r = rng.uni()
-        inAnemone = r < 0.1 && !g.seabed.bare
+        inAnemone = r < 0.1 && !g.bare
         if inAnemone {
             // up onto the crown from behind, in among the arms
             let a = rng.range(.pi + 0.2, TAU - 0.2), e = rng.range(0.5, 0.9)
@@ -396,7 +381,7 @@ final class Crab: Veteran {
         }
     }
 
-    private func arrive(_ rng: inout RNG, _ g: CrabGround) {
+    private func arrive(_ rng: inout RNG, _ g: Ground) {
         walking = false
         perk = 0
         // a foot or two is set down again once it has stopped
@@ -417,7 +402,7 @@ final class Crab: Veteran {
 
     /// Staying where it is: it feeds, sits a while, turns, takes a few steps to fresh sand,
     /// wipes an eye, tries a claw, stands up tall to look about, or stretches a leg.
-    private func fidget(_ rng: inout RNG, _ g: CrabGround) {
+    private func fidget(_ rng: inout RNG, _ g: Ground) {
         fidgetLeft = rng.range(4, 10)
         perk = 0
         var r = rng.uni()
@@ -481,8 +466,8 @@ final class Crab: Veteran {
         var near = false
         var from = V3.zero
         if let f = fish {
-            let half = f.facing * (0.45 * f.size)
-            for p in [f.pos, f.pos + half, f.pos - half] where simd_length(p - pos) < 0.75 * (f.size / 1.2) {
+            let s = f.spine
+            for p in [f.pos, s.front, s.back] where simd_length(p - pos) < 0.75 * (f.size / 1.2) {
                 near = true
                 from = p
             }
@@ -500,7 +485,7 @@ final class Crab: Veteran {
     }
 
     /// The way to go that keeps clear of the anemone: along its edge until the way is open.
-    private func around(_ dir: V3, _ g: CrabGround) -> V3 {
+    private func around(_ dir: V3, _ g: Ground) -> V3 {
         let ahead = pos + dir * 0.4
         let here = g.spread(pos.x, pos.z)
         guard !inAnemone, here < 1.5 || g.spread(ahead.x, ahead.z) < 1.5 else {
@@ -515,19 +500,9 @@ final class Crab: Veteran {
         return norm(tangent * detour + out * (1.45 - here) * 2)
     }
 
-    /// `world`: everyone as they are now; it keeps an eye on the nearest fish.
-    func update(dt: Float, t: Float, rng: inout RNG, ground g: CrabGround, world: World) {
-        let bodies = world.bodies
-        var at = -1
-        var nearest = Float.greatestFiniteMagnitude
-        for k in bodies.indices where bodies[k].species == Fish.species.key {
-            let d = simd_length(bodies[k].pos - pos)
-            if at < 0 || d < nearest {
-                at = k
-                nearest = d
-            }
-        }
-        let fish = at < 0 ? nil : bodies[at]
+    /// `world`: everyone as they are now; it keeps an eye on the nearest that swims and is larger than itself.
+    private func update(dt: Float, t: Float, rng: inout RNG, ground g: Ground, world: World) {
+        let fish = world.nearest(to: pos, not: id) { !$0.onFloor && $0.size > Crab.watched * W }
         clock = t
         let before = vel
         // alone, with nobody to be startled by, it shows its claws now and then anyway
@@ -543,14 +518,20 @@ final class Crab: Veteran {
             }
         }
 
-        // a place another has taken is given up for the nearest free one
+        // a place another has taken is given up for the nearest free one, and one at the foot of a fan it keeps clear of
+        // for the nearest it can reach
         if walking {
-            for b in g.blocks {
+            for b in g.blocks + g.posts.map({ (at: $0, r: Float(0.56)) }) {
                 let off = V3(target.x - b.at.x, 0, target.z - b.at.z), gap = simd_length(off)
                 if gap < b.r {
                     let away = gap > 1e-3 ? off / gap : norm(V3(pos.x - b.at.x, 0, pos.z - b.at.z), V3(1, 0, 0))
                     target = V3(b.at.x, target.y, b.at.z) + away * b.r
                 }
+            }
+            // and onto the floor the room holds it to; behind glass it holds itself in reach, as it always did
+            if g.haunts.isEmpty {
+                target.z = clampf(target.z, g.zBack, g.zFront)
+                target.x = clampf(target.x, -g.reach(target.z), g.reach(target.z))
             }
         }
         var to = V3(target.x - pos.x, 0, target.z - pos.z)
@@ -627,7 +608,13 @@ final class Crab: Veteran {
         if dartLeft > 0 {
             dartLeft -= dt
             let p = pos + flatS * (dart * 0.1)
-            if abs(p.x) < g.reach(p.z) + 0.2, p.z < g.zFront, p.z > g.zBack {
+            // it does not dart into what it keeps clear of, and once stopped it does not set off again
+            if g.blocks.contains(where: { b in
+                let d = simd_length(V3(p.x - b.at.x, 0, p.z - b.at.z))
+                return d < b.r && d < simd_length(V3(pos.x - b.at.x, 0, pos.z - b.at.z))
+            }) {
+                dartLeft = 0
+            } else if abs(p.x) < g.reach(p.z) + 0.2, p.z < g.zFront, p.z > g.zBack {
                 vel = flatS * (dart * dartSpeed * smooth(0, 0.15, dartLeft))
             }
         }
@@ -753,7 +740,7 @@ final class Crab: Veteran {
     }
 
     /// Two sets of four take turns: a foot stays where it was put until the body has left it behind.
-    private func stepLegs(_ dt: Float, _ rng: inout RNG, _ g: CrabGround) {
+    private func stepLegs(_ dt: Float, _ rng: inout RNG, _ g: Ground) {
         let pace = simd_length(vel)
         tapLeft -= dt
         if (fit > 0.5 || tapsOwed > 0) && pace < 0.02 && tapLeft <= 0 && !legs.contains(where: { $0.swing < 1 }) {
@@ -846,7 +833,7 @@ final class Crab: Veteran {
         }
     }
 
-    private func moveClaws(_ dt: Float, _ rng: inout RNG, _ g: CrabGround) {
+    private func moveClaws(_ dt: Float, _ rng: inout RNG, _ g: Ground) {
         // it picks at the sand whenever it stands still for long enough
         let feeding = rear < 0.3 && perk <= 0.05 && (walking ? pauseLeft > 0.9 : foraging)
         chewing = false
@@ -1026,7 +1013,7 @@ final class Crab: Veteran {
         }
     }
 
-    /// Moved bodily by another crab that is where it is: its feet catch up.
+    /// Moved bodily by another that is where it is, along the floor only: its feet catch up.
     func shove(_ by: V3) {
         pos += V3(by.x, 0, by.z)
     }
@@ -1320,4 +1307,40 @@ final class Crab: Veteran {
             pen.thread(p0, p1, lumA: mid[k], lumB: mid[k + 1], par: (pa + pb) / 2, part: part)
         }
     }
+}
+
+/// Where a crab walks, from the room: the floor a walker has, the anemone it keeps round, and what stands on the floor.
+private struct Ground {
+    let room: Room
+    let zBack: Float, zFront: Float
+    /// the anemone, where there is one
+    let shelter: Landmark?
+    /// the feet of the sea fans
+    let posts: [V3]
+    /// set to keep the crab to a small patch around this place, for looking at it
+    let stage: V3?
+    /// the places it goes between, and how much it likes each
+    let haunts: [(at: V3, spread: Float, liking: Float)]
+    /// things too big to climb over, and how far to keep from the middle of each
+    var blocks: [(at: V3, r: Float)]
+
+    init(_ room: Room) {
+        self.room = room
+        zBack = room.floorDepth.lowerBound
+        zFront = room.floorDepth.upperBound
+        shelter = room.landmarks(.shelter).first
+        posts = room.landmarks(.post).map(\.at)
+        stage = room.landmarks(.stage).first?.at
+        haunts = room.landmarks(.haunt).map { ($0.at, $0.across.x, $0.liking) }
+        blocks = room.landmarks(.block).map { ($0.at, $0.across.x) }
+    }
+
+    var bare: Bool { shelter == nil }
+    var home: Float { shelter?.across.x ?? 1 }
+    var homeZ: Float { shelter?.across.y ?? 0.7 }
+    func spread(_ x: Float, _ z: Float) -> Float { shelter?.spread(x, z) ?? .greatestFiniteMagnitude }
+    func height(_ x: Float, _ z: Float) -> Float { room.sand(x, z) }
+
+    /// How far to either side the whole crab is still in view at this depth.
+    func reach(_ z: Float) -> Float { max(room.walkWidth(z) - 0.42, 0.3) }
 }
