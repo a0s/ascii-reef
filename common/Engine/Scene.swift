@@ -292,27 +292,29 @@ final class ReefScene {
             spots.append(at)
         }
         for i in guests.indices { putBack(i) }
-        for _ in 0..<4 {
+        // one held at the edge of the picture and pushed against it from both sides: in a last sweep the picture gives
+        for sweep in 0..<5 {
             var pushed = false
             for i in guests.indices {
-                for j in (i + 1)..<guests.count where part(i, j) { pushed = true }
+                for j in (i + 1)..<guests.count where part(i, j, leashed: sweep < 4) { pushed = true }
             }
             if !pushed { break }
         }
         for tag in guestTags { kept[tag.k].check() }
     }
 
-    private func putBack(_ i: Int) {
+    /// `leashed` false: within what nothing may pass only.
+    private func putBack(_ i: Int, leashed: Bool = true) {
         let at = spots[i], t = trunks[i]
         // the clam is not solid to anyone yet
-        let to = t.walks ? room.onFloor(at, radius: t.radius) : room.contain(room.keep(at, t.leash), radius: 0, solids: false)
+        let to = t.walks ? room.onFloor(at, radius: t.radius) : room.contain(leashed ? room.keep(at, t.leash) : at, radius: 0, solids: false)
         guard to != at else { return }
         guests[i].shove(to - at)
         spots[i] = kept[guestTags[i].k].pos
     }
 
     /// Pushes two apart if they are more than a hair in one another; true if they were.
-    private func part(_ i: Int, _ j: Int) -> Bool {
+    private func part(_ i: Int, _ j: Int, leashed: Bool) -> Bool {
         let pa = spots[i], pb = spots[j], a = trunks[i], b = trunks[j]
         let walkers = a.walks && b.walks
         var apart = pb - pa
@@ -330,9 +332,9 @@ final class ReefScene {
         let all = away * (room - ReefScene.skin - dist)
         let both = a.heft + b.heft
         let share = both > 0 ? b.heft / both : 0.5
-        let left = shove(i, all * -share)
-        let back = shove(j, all * (1 - share) - left)
-        if simd_length_squared(back) > 1e-12 { _ = shove(i, -back) }
+        let left = shove(i, all * -share, leashed: leashed)
+        let back = shove(j, all * (1 - share) - left, leashed: leashed)
+        if simd_length_squared(back) > 1e-12 { _ = shove(i, -back, leashed: leashed) }
         return true
     }
 
@@ -340,11 +342,11 @@ final class ReefScene {
     private static let skin: Float = 0.002
 
     /// Moves one by this much as far as it lets itself be moved and the room lets it go; what it did not move.
-    private func shove(_ i: Int, _ by: V3) -> V3 {
+    private func shove(_ i: Int, _ by: V3, leashed: Bool) -> V3 {
         let was = spots[i]
         guests[i].shove(by)
         spots[i] = kept[guestTags[i].k].pos
-        putBack(i)
+        putBack(i, leashed: leashed)
         return by - (spots[i] - was)
     }
 

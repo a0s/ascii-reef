@@ -525,9 +525,10 @@ final class Crab: Veteran {
             }
         }
 
-        // a place another has taken is given up for the nearest free one
+        // a place another has taken is given up for the nearest free one, and one at the foot of a fan it keeps clear of
+        // for the nearest it can reach
         if walking {
-            for b in g.blocks {
+            for b in g.blocks + g.posts.map({ (at: $0, r: Float(0.56)) }) {
                 let off = V3(target.x - b.at.x, 0, target.z - b.at.z), gap = simd_length(off)
                 if gap < b.r {
                     let away = gap > 1e-3 ? off / gap : norm(V3(pos.x - b.at.x, 0, pos.z - b.at.z), V3(1, 0, 0))

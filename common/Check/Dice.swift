@@ -54,7 +54,7 @@ func checkFansChangeNobody() {
 /// One more animal in the water changes what nobody else does until it comes near them. To a reef and an aquarium of
 /// five fish and five crabs come a jellyfish, or a probe: every fish and every crab is in the same place to the bit,
 /// tick by tick, as long as no newcomer has come within touch of one of them (its trunk within another's, with a
-/// hundredth to spare). Of eight seeds, one at
+/// hundredth to spare) or, lighter than a fish, within its sight (1.2 of the fish's size). Of eight seeds, one at
 /// least keeps them apart for a second or more. Returns the longest any did, in seconds, of a minute.
 func checkNewcomersChangeNobody() -> Float {
     let keys = [Fish.species.key, Crab.species.key]
@@ -115,7 +115,9 @@ private func near(_ scene: ReefScene, _ key: String) -> Bool {
             let fa = norm(a.facing, V3(1, 0, 0)) * a.reach, fb = norm(b.facing, V3(1, 0, 0)) * b.reach
             let (pa, pb) = closest(a.pos + fa, a.pos - fa, b.pos + fb, b.pos - fb)
             let gap = simd_length(pb - pa)
-            if gap < a.radius + b.radius + 0.01 { return true }
+            // a fish sees one lighter than it a little way off, and turns aside
+            let seen = b is Fish && type(of: a).species.heft < Fish.species.heft
+            if gap < a.radius + b.radius + 0.01 + (seen ? 1.2 * b.size : 0) { return true }
         }
     }
     return false

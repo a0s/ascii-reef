@@ -72,6 +72,7 @@ final class Weed {
 
     func step(dt: Float, t: Float, movers: [Mover]) {
         let n = nodes
+        let at = movers.map(\.pos), drift = movers.map(\.vel)
         for a in blades.indices {
             let root = blades[a].root, link = blades[a].link
             let reach = link * Float(n - 1)
@@ -89,9 +90,9 @@ final class Weed {
                 own.x += gustWay * 0.22 * sway * reach * u * u * exp(-front * front * 0.7)
                 var bend = blades[a].bend[k] * exp(-dt / lerp(2.5, 5, u))
                 var p = blades[a].pos[k]
-                for m in movers {
-                    let near = exp(-simd_length_squared(p - m.pos) / 0.08)
-                    bend += m.vel * (near * u * 0.7 * dt)
+                for i in at.indices {
+                    let near = exp(-simd_length_squared(p - at[i]) / 0.08)
+                    bend += drift[i] * (near * u * 0.7 * dt)
                 }
                 let target = blades[a].rest[k] + surge + own + bend
                 let v = (p - blades[a].prev[k]) * 0.8

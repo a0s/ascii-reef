@@ -64,6 +64,8 @@ final class Anemone {
 
     func step(dt: Float, t: Float, movers: [Mover]) {
         let n = Anemone.nodes
+        // where each is and how it goes, asked once for all the arms
+        let at = movers.map(\.pos), drift = movers.map(\.vel)
         for a in 0..<arms.count {
             let root = arms[a].root
             let link = arms[a].link
@@ -86,9 +88,9 @@ final class Anemone {
                 var bend = arms[a].bend[k] * exp(-dt / lerp(0.7, 1.1, u))
                 var p = arms[a].pos[k]
                 // water dragged along by whoever is passing
-                for m in movers {
-                    let near = exp(-simd_length_squared(p - m.pos) / 0.2)
-                    bend += m.vel * (near * u * 0.8 * dt)
+                for i in at.indices {
+                    let near = exp(-simd_length_squared(p - at[i]) / 0.2)
+                    bend += drift[i] * (near * u * 0.8 * dt)
                 }
                 let target = arms[a].rest[k] + surge + own + bend
 
