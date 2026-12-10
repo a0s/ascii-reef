@@ -193,12 +193,11 @@ Creatures.with([Probe.self]) {
     checkPen()
     checkIds()
     checkTroupes()
-    let bridged = checkRoomBridge()
     checkContain()
     let probes = checkProbes()
     checkKeepingApart()
     checkTelling()
-    checkVeterans()
+    checkOriginals()
     checkStirsAndSounds()
     checkStarts()
     checkFansChangeNobody()
@@ -213,22 +212,20 @@ Creatures.with([Probe.self]) {
         print("\(failures) failed")
         exit(1)
     }
-    let veterans = Creatures.veterans.count
+    let first = Creatures.cameWith.count
     print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) options each and \(Preferences.fields.count) "
           + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
-          + "\(veterans) species that came with the project \(veterans == 1 ? "lives" : "live") on the Creature interface, "
-          + "\(veterans == 1 ? "keeps its" : "keep their") keys and still \(veterans == 1 ? "gets" : "get") what the seam "
-          + "gives (the sea fans), and what they stir up and what is heard of them goes through the world; each animal draws "
+          + "\(first) species that came with the project \(first == 1 ? "lives" : "live") on the Creature interface, "
+          + "\(first == 1 ? "keeps its" : "keep their") keys, and what they stir up and what is heard of them goes through the world; each animal draws "
           + "from dice of its own: with the sea fans "
           + "hidden every fish and jellyfish goes the same way, and a jellyfish or a probe come to fish and crabs change nothing "
           + "they do before they come near them, for as long as \(String(format: "%.1f", alone)) s; every animal draws with object "
           + "ids the scene gives it, above those of every place, and its size in each scene, the order it is spread in and whether "
           + "it is in the water while the scene settles come from what its species says of itself; "
-          + "each place's room says in \(bridged) numbers what its bounds tell the three animals today, and holds a body out of the "
-          + "sand, the clam and the glass; "
+          + "each place's room holds a body out of the sand, the clam and the glass; "
           + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
           + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
-          + "draws \(probes) cells or more in every scene, keeps to its room; no two animals of any kinds are in one another; "
+          + "draws \(probes) cells or more in every scene, keeps to its room; no two animals of any kinds are in one another, nor any in the clam; "
           + "whoever is low over the sand darkens it under them, \(String(format: "%.3f", astray)) from where the light puts the "
           + "shadow, and high in the water not at all; a crab's shadow is about as large as the crab seen from the light, and "
           + "drawing everyone again for the light changes nothing anyone does; what stands in a place keeps its light "

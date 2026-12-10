@@ -6,7 +6,7 @@ import simd
 /// A moon jellyfish, Aurelia aurita. Its bell is a sheet the ring muscle pulls in and the jelly springs back;
 /// the water its walls sweep aside is what moves and turns it. The tentacles round its edge and the four
 /// arms round its mouth are chains the water takes along.
-final class Jellyfish: Veteran {
+final class Jellyfish: Creature {
     static let species = Species(
         key: "jelly", name: "jellyfish", names: "jellyfish", about: "The moon jellyfish.",
         realm: .water, home: [.reef, .forest, .stage, .water], size: 0.7, sizes: [.aquarium: 0.36], most: 5, parts: 40,
@@ -182,7 +182,7 @@ final class Jellyfish: Veteran {
 
     private let id: Int
 
-    init(_ birth: Birth, commons: Commons) {
+    init(_ birth: Birth) {
         id = birth.id
         space = birth.world.room
         look = Jellyfish.looks[birth.index % Jellyfish.looks.count]
@@ -355,11 +355,11 @@ final class Jellyfish: Veteran {
 
     // MARK: where it goes
 
-    /// As low as it keeps: what hangs from it clear of the sand, and where there is an anemone, over its
+    /// As low as it keeps: what hangs from it clear of the sand or the clam, and where there is an anemone, over its
     /// arms or, further back, over where the eye sees them.
     func low(_ x: Float, _ z: Float) -> Float {
         let hang = 0.3 * size + 0.35 * max(tentacleLength, armLength)
-        var floor = space.sand(x, z)
+        var floor = space.over(x, z)
         if let anemone = space.landmarks(.shelter).first {
             let eye = space.eye
             let k = max(eye.z - z, 1) / eye.z

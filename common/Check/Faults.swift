@@ -74,7 +74,7 @@ func checkRogue() -> Int {
         let measured = heard.allSatisfy { $0.force >= 0 && $0.force <= 1 && $0.pan.isFinite && $0.kind.count <= 16 }
         expect(heard.count <= 64 * Int(scene.time * 60 + 1) && measured,
                "rogue \(fault): \(heard.count) sounds were kept, some of them out of measure")
-        for t in scene.troupes where t.veteran != nil {
+        for t in scene.troupes where olderSpecies.contains(t.species.key) {
             for (i, a) in t.active.enumerated() {
                 let v = a.vel, f = a.facing
                 expect(v.x.isFinite && v.y.isFinite && v.z.isFinite && f.x.isFinite && f.y.isFinite && f.z.isFinite,

@@ -4,7 +4,7 @@ import simd
 #endif
 
 /// A clownfish: a bending body of revolution plus fins made of single rays, threads of its own.
-final class Fish: Veteran {
+final class Fish: Creature {
     static let species = Species(
         key: "fish", name: "clownfish", names: "clownfish", about: "The clownfish.",
         realm: .water, home: [.reef], size: 1.2, most: 5, parts: 3, heft: 1,
@@ -36,7 +36,7 @@ final class Fish: Veteran {
     private var visiting: Int?
 
     /// The first where the place puts it, the others beside it; or anywhere in its water when the scene begins scattered.
-    init(_ birth: Birth, commons: Commons) {
+    init(_ birth: Birth) {
         size = birth.size
         dice = birth.dice
         id = birth.id
@@ -50,8 +50,6 @@ final class Fish: Veteran {
             : water.fit(start + V3(Float(i % 2 == 0 ? 1 : -1) * 0.7 * k * Float((i + 1) / 2), 0.25 * k * Float(i), -0.3 * k * Float(i)))
         if birth.scattered { scatter(&dice, water) }
     }
-
-    static let dragsFans = true
 
     var facing: V3 { F }
     var radius: Float { 0.27 * size }
@@ -752,10 +750,10 @@ private struct Water {
         return V3(clampf(p.x, -xr, xr), min(max(p.y, room.floor(p.x, p.z) + yLo), ceiling(p.z)), p.z)
     }
 
-    /// As low as it goes at a place. Over the anemone that is higher: the arms get out of its way, the crown they grow
-    /// from cannot.
+    /// As low as it goes at a place, over the clam too. Over the anemone that is higher: the arms get out of its way,
+    /// the crown they grow from cannot.
     func bed(_ x: Float, _ z: Float) -> Float {
-        var y = yLo + room.floor(x, z) + max(0.55 - yLo, 0) * smooth(1.3, 0.5, shelter?.spread(x, z) ?? .greatestFiniteMagnitude)
+        var y = yLo + max(room.floor(x, z), room.over(x, z)) + max(0.55 - yLo, 0) * smooth(1.3, 0.5, shelter?.spread(x, z) ?? .greatestFiniteMagnitude)
         for c in walkers {
             let dx = x - c.pos.x, dz = z - c.pos.z
             y = max(y, c.pos.y + 0.62 * k * smooth(0.8, 0.3, (dx * dx + dz * dz).squareRoot()))

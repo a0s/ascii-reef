@@ -21,9 +21,8 @@ func speciesProblems(_ type: Creature.Type) -> [String] {
     var wrong: [String] = []
     func expect(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { wrong.append(what()) } }
     let s = type.species
-    let older = type is Veteran.Type && olderSpecies.contains(s.key)
+    let older = olderSpecies.contains(s.key)
     expect((3...16).contains(s.key.count) && allOf(s.key, lowerOrDigit), "species key \(s.key): 3 to 16 lower-case letters and digits")
-    expect(!(type is Veteran.Type) || older, "\(s.key) is not one of the species that came with the project: it cannot be a Veteran")
     expect(!s.name.isEmpty && !s.names.isEmpty && !s.title.isEmpty, "\(s.key) has no name")
     expect(s.about.count > 5, "\(s.key) says nothing about itself")
     expect((1...9).contains(s.most), "\(s.key): most is \(s.most), not 1...9")
@@ -260,11 +259,12 @@ func checkProbes() -> Int {
 }
 
 /// With every animal in the water, no two are in one another at the end of a tick, by more than a fiftieth: the
-/// trunks of two that walk taken across the floor. And `Body` is a value that says it as each animal does.
+/// trunks of two that walk taken across the floor; and no trunk is in the clam by more than a hundredth. And `Body` is
+/// a value that says it as each animal does.
 func checkKeepingApart() {
-    for kind in [SceneKind.reef, .aquarium, .forest] {
+    for (kind, seed) in [(SceneKind.reef, UInt64(1234)), (.aquarium, 1234), (.aquarium, 7), (.aquarium, 11), (.forest, 1234)] {
         guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
-        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 1234, kind: kind,
+        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: seed, kind: kind,
                               density: layout.density, scattered: true)
         var o = kind.defaults
         o.fish = true
@@ -281,14 +281,19 @@ func checkKeepingApart() {
         p.choices["gait"] = "dart"
         o.set(p, for: Probe.species)
         o.apply(to: scene)
-        var deepest: Float = 0
-        var who = ""
+        var deepest: Float = 0, solid: Float = 0
+        var who = "", inSolid = ""
         for tick in 0..<1500 {
             scene.advance(1 / 60)
             // those just switched on come in anywhere, and are given half a second to part
             guard tick >= 30 else { continue }
             let all = rods(scene)
             for (n, a) in all.enumerated() {
+                let depth = scene.room.depth(a.pos + a.facing * a.reach, a.pos - a.facing * a.reach, radius: a.radius)
+                if depth > solid {
+                    solid = depth
+                    inSolid = "\(a.id) at tick \(tick)"
+                }
                 for b in all[(n + 1)...] {
                     let flat = a.walks && b.walks ? V3(1, 0, 1) : V3(1, 1, 1)
                     let gap = segmentGap((a.pos + a.facing * a.reach) * flat, (a.pos - a.facing * a.reach) * flat,
@@ -302,7 +307,8 @@ func checkKeepingApart() {
             }
         }
         expect(deepest < 0.02, "\(kind): \(who) by \(deepest)")
-        if arguments.contains("--verbose") { print("\(kind): deepest \(deepest) (\(who))") }
+        expect(solid <= 0.01, "\(kind) seed \(seed): \(inSolid) is in the clam by \(solid)")
+        if arguments.contains("--verbose") { print("\(kind) \(seed): deepest \(deepest) (\(who)), in the clam \(solid) (\(inSolid))") }
     }
 
     let a = Body(species: "a", id: 1, pos: V3(0, 1, 0), vel: .zero, facing: V3(1, 0, 0), size: 1, radius: 0.2, reach: 0.5, heft: 1,
@@ -381,8 +387,8 @@ func checkTelling() {
     }
 }
 
-/// What the veterans still get beyond the interface: the sea fans that go along with the fish.
-func checkVeterans() {
+/// The species that came with the project, in order; the place is told of everyone in the water; a crab draws in full.
+func checkOriginals() {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false) -> ReefScene {
         let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
@@ -399,12 +405,10 @@ func checkVeterans() {
         return scene
     }
     let reef = scene(.reef, scattered: false)
-    let keys = Creatures.veterans.map { $0.species.key }
+    let keys = Creatures.cameWith.map { $0.species.key }
     expect(keys == olderSpecies, "the species that came with the project are \(keys), in this order")
     guard let fish = reef.troupe(Fish.species.key), let crab = reef.troupe(Crab.species.key),
-          reef.troupe(Jellyfish.species.key) != nil else { expect(false, "the reef has not every veteran"); return }
-    expect(reef.place.dragging.count == 5 && zip(reef.place.dragging, fish.active).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
-           "the sea fans go along with \(reef.place.dragging.count) animals, not with the five fish")
+          reef.troupe(Jellyfish.species.key) != nil else { expect(false, "the reef has not every species that came with the project"); return }
     let movers = reef.place.movers, along = Array(fish.active) + Array(crab.active)
     expect(movers.count == 10 && zip(movers, along).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
            "the place is told of its movers in another order")

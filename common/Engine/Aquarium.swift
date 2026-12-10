@@ -7,13 +7,13 @@ import simd
 /// a lamp over the water. The tank is far wider than the glass shows: its ends are out of sight.
 final class Aquarium: Habitat {
     let seabed: Seabed
-    private(set) var ground: CrabGround
-    var bounds: SwimBounds
     private(set) var cam = Camera()
     var movers: [Mover] = []
-    let crabStart: V3
-    let fishStart: V3
-    let fishSize: Float = 0.52
+    /// a fish here is 0.52 long, where on the reef it is 1.2
+    let scale: Float = 0.52 / 1.2
+    /// what the room is made of: the eye, the floor a walker has, and the landmarks
+    private let eye: V3, walkHalfW: Float, walkEye: V3
+    private let places: [Landmark]
     /// everything is said in characters on dark water, as on the reef: no light behind them
     let water = (top: V3(0.006, 0.016, 0.044), deep: V3(0.002, 0.005, 0.014))
     /// the lamp a little over the water, aimed at `lampAt`: what stands to one side of it throws its shadow outwards
@@ -166,21 +166,17 @@ final class Aquarium: Habitat {
         // clear water: only the far end of the tank is a little dimmer
         cam.hazeFrom = eyeAway + 1.4
 
-        let small = fishSize / 1.2
-        bounds = SwimBounds(seabed: seabed, halfW: wide, top: top, eye: cam.pos, yLo: 0.3 * small, zLo: zB + 0.45,
-                            zHi: zF - 0.4, home: 1, homeZ: 0.7)
-        bounds.wall = wide
-        bounds.scale = small
-        if grass { bounds.nooks = [V3(-side * (wide - 0.75), y0 + 0.6, zB + 0.5), V3(-side * 0.1 * wide, y0 + 0.5, zB + 0.45)] }
-        ground = CrabGround(seabed: seabed, halfW: wide * cam.pos.z / eyeAway, eye: V3(0, eyeY, cam.pos.z), zBack: zB + 0.42, zFront: zF - 0.42,
-                            home: 1, homeZ: 0.7)
+        eye = cam.pos
+        walkHalfW = wide * cam.pos.z / eyeAway
+        walkEye = V3(0, eyeY, cam.pos.z)
+        let nooks = grass ? [V3(-side * (wide - 0.75), y0 + 0.6, zB + 0.5), V3(-side * 0.1 * wide, y0 + 0.5, zB + 0.45)] : []
         let slab = self.stones[0]
         lampAt = V3(0.5 * slab.x, 0, zF - 0.85)
         var over = Light(lamp: lampAt + V3(0, top + 0.5, 0), aim: V3(lampAt.x, seabed.height(lampAt.x, lampAt.z), lampAt.z))
         // the crab is as large here as on the reef, and twice as close
         over.grain = 0.02
         light = over
-        ground.haunts = [
+        var haunts: [(at: V3, spread: Float, liking: Float)] = [
             (V3(-side * 0.15 * wide, 0, zF - 0.5), 0.45, 3),
             (V3(slab.x, 0, slab.z), 0.1, 3),
             (V3(-side * (wide - 0.44), 0, zF - 0.7), 0.08, 1.2),
@@ -188,28 +184,28 @@ final class Aquarium: Habitat {
             (V3(-side * 0.04 * wide, 0, zB + 1.15), 0.1, 1.2),
         ]
         // as near as it gets to something it cannot climb, its legs all but touch it
-        ground.blocks = stones.isEmpty ? [] : stones[1..<heaped].map { (V3($0.x, 0, $0.z), max($0.ax, $0.az) + 0.3) }
-        if let clam = clam { ground.blocks.append((clam.at, clam.reach + 0.3)) }
+        var blocks: [(at: V3, r: Float)] = stones.isEmpty ? [] : stones[1..<heaped].map { (V3($0.x, 0, $0.z), max($0.ax, $0.az) + 0.3) }
+        if let clam = clam { blocks.append((clam.at, clam.reach + 0.3)) }
         // nowhere it wants to go is a place it cannot stand
-        let blocks = ground.blocks
-        ground.haunts.removeAll { h in blocks.contains { simd_length(V3(h.at.x - $0.at.x, 0, h.at.z - $0.at.z)) < $0.r + h.spread } }
-        crabStart = V3(-side * 0.2 * wide, 0, zF - 0.6)
-        fishStart = V3(-side * 0.5 * wide, y0 + 0.75, zB + 0.6)
+        haunts.removeAll { h in blocks.contains { simd_length(V3(h.at.x - $0.at.x, 0, h.at.z - $0.at.z)) < $0.r + h.spread } }
+        var places = [Landmark(.start(.water), at: V3(-side * 0.5 * wide, y0 + 0.75, zB + 0.6)),
+                      Landmark(.start(.floor), at: V3(-side * 0.2 * wide, 0, zF - 0.6))]
+        places += nooks.map { Landmark(.nook, at: $0) }
+        places += haunts.map { Landmark(.haunt, at: $0.at, across: SIMD2($0.spread, 0.5 * $0.spread), liking: $0.liking) }
+        places += blocks.map { Landmark(.block, at: $0.at, across: SIMD2($0.r, $0.r)) }
+        self.places = places
         look(0)
     }
 
     private(set) lazy var room: Room = {
-        var marks = [Landmark(.start(.water), at: fishStart), Landmark(.start(.floor), at: crabStart)]
-        marks += bounds.nooks.map { Landmark(.nook, at: $0) }
-        marks += ground.haunts.map { Landmark(.haunt, at: $0.at, across: SIMD2($0.spread, 0.5 * $0.spread), liking: $0.liking) }
-        marks += ground.blocks.map { Landmark(.block, at: $0.at, across: SIMD2($0.r, $0.r)) }
         let solids = Solids(clam.map { c in
             let box = c.bounds
             return [((box.lo + box.hi) / 2, (box.hi - box.lo) / 2)]
         } ?? [])
-        return Room(hasFloor: walkable, depth: (bounds.zLo - 0.35)...(bounds.zHi + 0.3), floorDepth: ground.zBack...ground.zFront,
-                    eye: bounds.eye, seabed: seabed, top: bounds.top, halfWidth: bounds.halfW, glass: (wide, zB...zF),
-                    walkHalfWidth: ground.halfW, walkEye: ground.eye, landmarks: marks, solids: solids)
+        let zLo = zB + 0.45, zHi = zF - 0.4
+        return Room(hasFloor: walkable, depth: (zLo - 0.35)...(zHi + 0.3), floorDepth: (zB + 0.42)...(zF - 0.42), eye: eye,
+                    seabed: seabed, top: top, halfWidth: wide, glass: (wide, zB...zF), walkHalfWidth: walkHalfW, walkEye: walkEye,
+                    landmarks: places, solids: solids)
     }()
 
     func step(dt: Float, t: Float, rng: inout RNG) {

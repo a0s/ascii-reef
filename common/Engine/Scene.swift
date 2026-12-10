@@ -84,7 +84,6 @@ final class ReefScene {
     /// The species in common/Creatures, each with its animals, in the order of `Creatures.all`.
     private(set) var troupes: [Troupe] = []
     /// what the scene shares with those that came with the project
-    private let commons: Commons
     /// who of them is in the water now, and what is not theirs to say about themselves
     private var guests: [Creature] = []
     private var guestTags: [(key: String, id: Int, heft: Float, onFloor: Bool, k: Int)] = []
@@ -152,7 +151,6 @@ final class ReefScene {
         shadows = ShadowMap(place.light)
         stirRng = RNG(seed ^ 0x5717)
         placeDice = rng
-        commons = Commons(place: place)
         makeTroupes(scattered: scattered)
         // let everything settle before the first frame
         for _ in 0..<90 { tick(1 / 60) }
@@ -163,7 +161,7 @@ final class ReefScene {
         for type in Creatures.all {
             cast()
             ownerFrom.append(owners.count)
-            let t = Troupe(type, place: place, commons: commons, seed: seed, firstOid: nextOid, firstId: nextId,
+            let t = Troupe(type, place: place, seed: seed, firstOid: nextOid, firstId: nextId,
                            scattered: scattered) { [unowned self] in self.makeWorld() }
             for (i, a) in t.animals.enumerated() {
                 let ids = t.oids[i]
@@ -208,7 +206,6 @@ final class ReefScene {
     private func cast() {
         guests.removeAll(keepingCapacity: true)
         guestTags.removeAll(keepingCapacity: true)
-        var dragging: [(pos: V3, vel: V3)] = []
         var movers: [Mover] = []
         for (n, t) in troupes.enumerated() {
             for (i, a) in t.active.enumerated() {
@@ -216,11 +213,9 @@ final class ReefScene {
                 guests.append(a)
                 guestTags.append((t.species.key, t.firstId + i, t.species.heft, t.species.realm == .floor, k))
                 movers.append(kept[k])
-                if t.veteran?.dragsFans == true { dragging.append((kept[k].pos, kept[k].vel)) }
             }
         }
         place.movers = movers
-        place.dragging = dragging
     }
 
     private func tick(_ h: Float) {
@@ -307,9 +302,17 @@ final class ReefScene {
 
     /// `leashed` false: within what nothing may pass only.
     private func putBack(_ i: Int, leashed: Bool = true) {
-        let at = spots[i], t = trunks[i]
-        // the clam is not solid to anyone yet
-        let to = t.walks ? room.onFloor(at, radius: t.radius) : room.contain(leashed ? room.keep(at, t.leash) : at, radius: 0, solids: false)
+        let at = spots[i], t = trunks[i], f = t.facing * t.reach
+        func hold(_ p: V3) -> V3 {
+            t.walks ? room.onFloor(p, radius: t.radius) : room.contain(leashed ? room.keep(p, t.leash) : p, radius: 0, solids: false)
+        }
+        var to = hold(at)
+        // out of what stands on the floor and held again; where the two will not agree, the solid wins
+        for _ in 0..<2 {
+            guard let by = room.clear(to + f, to - f, radius: t.radius, walks: t.walks) else { break }
+            to = hold(to + by)
+        }
+        if let by = room.clear(to + f, to - f, radius: t.radius, walks: t.walks) { to += by }
         guard to != at else { return }
         guests[i].shove(to - at)
         spots[i] = kept[guestTags[i].k].pos

@@ -325,9 +325,8 @@ private final class Run {
             for a in t.active { tracks.append(Track(kind: k, animal: a)) }
             sheet.kinds[k].animals += t.active.count
         }
-        let b = scene.place.bounds
-        // the glass is a little way beyond where the fish turn
-        tank = b.wall.map { ($0, b.zLo - 0.45, b.zHi + 0.4, b.top) }
+        let room = scene.room
+        tank = room.tank.map { ($0.side, $0.depth.lowerBound, $0.depth.upperBound, room.ceiling(0)) }
         clam = (scene.place as? Aquarium)?.clam.map { c in
             let box = c.bounds
             return ((box.lo + box.hi) / 2, (box.hi - box.lo) / 2)

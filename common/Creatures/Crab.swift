@@ -5,7 +5,7 @@ import simd
 
 /// A Sally Lightfoot crab: a flat shell on eight stepping legs and two claws it feeds with.
 /// Local coordinates are (forward, up, side) in shell widths.
-final class Crab: Veteran {
+final class Crab: Creature {
     static let species = Species(
         key: "crab", name: "crab", names: "crabs", about: "The crab.",
         realm: .floor, home: [.reef, .aquarium, .stage], size: Crab.baseW, sizes: [.aquarium: Crab.baseW], most: 5, parts: 53, heft: 3,
@@ -199,7 +199,7 @@ final class Crab: Veteran {
 
     /// The first where the place puts it, the others anywhere it goes, clear of those made before; every one of them so
     /// when the scene begins scattered.
-    init(_ birth: Birth, commons: Commons) {
+    init(_ birth: Birth) {
         let room = birth.world.room
         ground = Ground(room)
         let start = room.landmarks(.start(.floor)).first?.at ?? room.stand(room.eye), g = ground

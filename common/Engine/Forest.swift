@@ -6,12 +6,10 @@ import simd
 /// Open water with kelp rising through it from somewhere far below: room for jellyfish.
 final class Forest: Habitat {
     let seabed: Seabed
-    private(set) var ground: CrabGround
-    var bounds: SwimBounds
     private(set) var cam = Camera()
     var movers: [Mover] = []
-    let crabStart = V3.zero
-    let fishStart: V3
+    /// where the fish begins, and the eye as it was set up, before it began to drift
+    private let fishStart: V3, eye: V3
     /// the floor is too far down to be seen, or walked on
     let walkable = false
     let water = (top: V3(0.008, 0.030, 0.040), deep: V3(0.003, 0.008, 0.013))
@@ -46,10 +44,7 @@ final class Forest: Habitat {
         // deep enough for the foot of the furthest kelp to be under the picture
         let floor = eyeY - 0.85 * visH
         seabed = Seabed(x: -16...16, z: -6...4, cell: 0.5) { _, _ in (floor, 0) }
-        bounds = SwimBounds(seabed: seabed, halfW: min(visW / 2, 4.5), top: top, eye: cam.pos, yLo: bottom - floor + 0.35,
-                            zLo: -0.9, zHi: 0.9, home: 1, homeZ: 0.7)
-        bounds.deep = visH / 2
-        ground = CrabGround(seabed: seabed, halfW: visW / 2, eye: cam.pos, zBack: -1, zFront: 1, home: 1, homeZ: 0.7)
+        eye = cam.pos
         fishStart = V3(0.25 * visW, eyeY + 0.2, 0.4)
 
         kelp = Kelp(on: seabed)
@@ -78,10 +73,12 @@ final class Forest: Habitat {
 
     func current(_ t: Float) -> V3 { V3(0.008 + 0.005 * sin(t * 0.2), 0, 0) }
 
-    private(set) lazy var room = Room(hasFloor: walkable, depth: (bounds.zLo - 1.6)...(bounds.zHi + 0.3),
-                                      floorDepth: ground.zBack...ground.zFront, eye: bounds.eye, seabed: seabed, top: bounds.top,
-                                      halfWidth: bounds.halfW, deep: bounds.deep, walkHalfWidth: ground.halfW, walkEye: ground.eye,
-                                      landmarks: [Landmark(.start(.water), at: fishStart)])
+    private(set) lazy var room: Room = {
+        let zLo: Float = -0.9, zHi: Float = 0.9
+        return Room(hasFloor: walkable, depth: (zLo - 1.6)...(zHi + 0.3), floorDepth: -1...1, eye: eye, seabed: seabed,
+                    top: top, halfWidth: min(visW / 2, 4.5), deep: visH / 2, walkHalfWidth: visW / 2, walkEye: eye,
+                    landmarks: [Landmark(.start(.water), at: fishStart)])
+    }()
 
     func step(dt: Float, t: Float, rng: inout RNG) {
         kelp.step(dt: dt, t: t, movers: movers)
