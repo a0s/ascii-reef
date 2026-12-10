@@ -197,6 +197,7 @@ Creatures.with([Probe.self]) {
         }
     }
 
+    checkFlags()
     checkPen()
     checkIds()
     checkTroupes()

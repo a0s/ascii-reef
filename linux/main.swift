@@ -20,6 +20,8 @@ struct Options {
     var fish: Bool?, crab: Bool?, outlined = false, count: Int?
     var charSize: Float?, lowest: Float?, fishScale: Float?, crabScale: Float?, spread: Float?
     var volume: Int?, frames: Int?, snapshot: String?, text = false, fixedStart = false, printOptions = false
+    /// `--set` and `--<animal> N`, over the settings file
+    var extra = SceneFlags()
     var time: Float = 0
 
     static let help = """
@@ -41,14 +43,16 @@ struct Options {
       --text              Print one ASCII frame without opening a window.
       --time SECONDS      Advance simulation before capture (0...21600).
       --print-options     Print each scene's options as the settings and these flags make them, and exit.
+      \(SceneFlags.help.replacingOccurrences(of: "\n", with: "\n  "))
     """
 
     init(_ arguments: [String]) throws {
-        var args = arguments.dropFirst().makeIterator()
-        while let arg = args.next() {
+        var args = Array(arguments.dropFirst())
+        while !args.isEmpty {
+            let arg = args.removeFirst()
             func value() throws -> String {
-                guard let s = args.next(), !s.isEmpty else { throw Failure("missing value for \(arg)") }
-                return s
+                guard !args.isEmpty, !args[0].isEmpty else { throw Failure("missing value for \(arg)") }
+                return args.removeFirst()
             }
             func integer(_ range: ClosedRange<Int>) throws -> Int {
                 guard let v = Int(try value()), range.contains(v) else { throw Failure("invalid \(arg), expected \(range)") }
@@ -96,7 +100,8 @@ struct Options {
             case "--snapshot": snapshot = try value()
             case "--text": text = true
             case "--print-options": printOptions = true
-            default: throw Failure("unknown option \(arg), see --help")
+            default:
+                if try !extra.take(arg, &args) { throw Failure("unknown option \(arg), see --help") }
             }
         }
         if snapshot != nil && (text || saver) { throw Failure("--snapshot needs one graphical view") }
@@ -194,6 +199,7 @@ func run(_ options: Options) throws {
         prefs = read.values
         for p in read.problems { fputs("ascii-reef: \(options.settings), \(p)\n", stderr) }
     }
+    options.extra.apply(to: &prefs)
     if options.printOptions {
         for kind in SceneKind.shown { print("[\(kind.rawValue)]\n" + options.scene(kind, prefs).listing) }
         return

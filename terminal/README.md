@@ -34,6 +34,7 @@ screen saver's slider does.
 | `h` | the status line |
 | `f`, `c`, `j` | the fish, the crab, the jellyfish, on or off |
 | `o` | the crab's legs as strokes or outlined |
+| `1`–`9` | the first, second, … animal of the list, on or off (any added one too) |
 | `q`, Esc | quit |
 
 With `--saver` the arrow keys still change the scene, and any other key, a
@@ -64,7 +65,10 @@ the default, as in the screen saver), `--fps 30|60`, `--no-hud`, `--fish`,
 `--hide anemone,fans,stones,grass,clam,kelp`, `--seed`, and `--aspect` for the
 height of a cell over its width when the terminal does not report its pixel
 size. `--dump` prints frames as text, or in colour with `--ansi`, without a
-terminal; `--bench SECONDS` times the scene and the drawing.
+terminal; `--bench SECONDS` times the scene and the drawing. Any setting can be
+given as the settings file names it, `--set fishCount=3` for every scene or
+`--set aquarium.hidden=clam` for one, and any animal by its key, `--crab 2` or
+`--no-jelly`; `--print-options` shows what all of that makes of each scene.
 
 ## How it works
 

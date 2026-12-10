@@ -45,6 +45,8 @@ struct Opts {
     var rows = 0
     var bench: Float = 0
     var printOptions = false
+    /// `--set` and `--<animal> N`, over the settings file
+    var extra = SceneFlags()
 }
 
 let usage = """
@@ -57,7 +59,7 @@ asciireef - the ASCII Reef screen saver, in a terminal
 
   keys:  D-pad/arrows: left/right the scene before/after, up/down the same scene laid out anew
          space/n next scene   r start over   h status line   f fish   c crab   j jellyfish
-         o crab's legs outlined/strokes   q or Esc quit
+         o crab's legs outlined/strokes   1-9 the first, second... animal   q or Esc quit
   --saver: the D-pad changes the scene; any other key, a click or the trackball ends it
 
   headless:
@@ -65,6 +67,8 @@ asciireef - the ASCII Reef screen saver, in a terminal
   asciireef --bench SECONDS [--scene S] [--cols C --rows R]
   asciireef --check-settings [--settings FILE]
   asciireef --print-options [options]   each scene's options as the settings and these flags make them
+
+  \(SceneFlags.help.replacingOccurrences(of: "\n", with: "\n  "))
 
 The options not given here come from the settings file, the screen saver's own:
   \(SettingsFile.defaultPath())
@@ -128,7 +132,10 @@ func parseOpts() -> Opts {
         case "--rows": o.rows = int(4, 1000)
         case "--bench": guard let v = Float(value()), v > 0 else { fail("--bench takes seconds") }; o.bench = v
         case "--print-options": o.printOptions = true
-        default: fail("unknown option \(a)")
+        default:
+            do {
+                if try !o.extra.take(a, &args) { fail("unknown option \(a)") }
+            } catch { fail("\(error)") }
         }
     }
     return o
@@ -657,6 +664,13 @@ func runLive(_ o: Opts) -> Int32 {
             case .char(UInt8(ascii: "c")): cast.crab.toggle()
             case .char(UInt8(ascii: "j")): cast.jelly.toggle()
             case .char(UInt8(ascii: "o")): cast.outline.toggle()
+            case .char(let c) where c >= UInt8(ascii: "1") && c <= UInt8(ascii: "9"):
+                let all = Creatures.all.map({ $0.species }), i = Int(c - UInt8(ascii: "1"))
+                if i < all.count {
+                    var so = cast.options(for: all[i])
+                    so.on.toggle()
+                    cast.set(so, for: all[i])
+                }
             default: break
             }
         }
@@ -723,11 +737,15 @@ let opts = parseOpts()
 
 /// The settings file, read once: what it cannot make out is said on stderr, and the defaults hold for it.
 let prefs: Preferences = {
-    guard let read = SettingsFile.load(opts.settings) else { return Preferences() }
-    if !opts.checkSettings {
-        for p in read.problems { fputs("asciireef: \(opts.settings), \(p)\n", stderr) }
+    var p = Preferences()
+    if let read = SettingsFile.load(opts.settings) {
+        if !opts.checkSettings {
+            for p in read.problems { fputs("asciireef: \(opts.settings), \(p)\n", stderr) }
+        }
+        p = read.values
     }
-    return read.values
+    opts.extra.apply(to: &p)
+    return p
 }()
 
 /// What in the settings file cannot be read; with nothing wrong, the file is written out whole, every

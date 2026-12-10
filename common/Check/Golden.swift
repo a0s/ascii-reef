@@ -1,9 +1,20 @@
 // What must not change while the options windows, the flags and the site are made from the species: the settings
-// file, the keys of the macOS property list and the keys the site finds options by, as they were before.
+// file, the keys of the macOS property list and the keys the site finds options by, as they were before. A species
+// added to the list brings keys of its own: they are left out, so only what was there is held to its copy.
 import Foundation
 
-/// The settings file of the defaults and of a full set, the property list's keys and the site's option keys.
+/// The settings file of the defaults and of a full set, the property list's keys and the site's option keys, without
+/// what any added species brings.
 func goldenTexts() -> [(name: String, text: String)] {
+    let added = Set(Creatures.added.flatMap { SceneOptions.fields(of: $0.species).map(\.key) })
+    let keys = SceneOptions.fields.map(\.key).filter { !added.contains($0) }
+    /// a setting's lines run to the blank line after it; those of an added species go
+    func without(_ text: String) -> String {
+        text.components(separatedBy: "\n\n").filter { block in
+            guard let last = block.split(separator: "\n").last, let eq = last.range(of: " = ") else { return true }
+            return !added.contains(String(last[..<eq.lowerBound]))
+        }.joined(separator: "\n\n")
+    }
     var full = Preferences()
     full.scene = .aquarium
     full.music = false
@@ -15,11 +26,11 @@ func goldenTexts() -> [(name: String, text: String)] {
     for kind in SceneKind.shown {
         if let o = optionSets(of: kind).first(where: { $0.name == "full" })?.options { full.set(o, for: kind) }
     }
-    let plist = Preferences.fields.map(\.key) + SceneKind.shown.flatMap { kind in SceneOptions.fields.map { kind.plistKey($0.key) } }
-    return [("settings-default.toml", SettingsFile.render(Preferences())),
-            ("settings-full.toml", SettingsFile.render(full)),
+    let plist = Preferences.fields.map(\.key) + SceneKind.shown.flatMap { kind in keys.map { kind.plistKey($0) } }
+    return [("settings-default.toml", without(SettingsFile.render(Preferences()))),
+            ("settings-full.toml", without(SettingsFile.render(full))),
             ("plist-keys.txt", plist.joined(separator: "\n") + "\n"),
-            ("site-keys.txt", SceneOptions.fields.map(\.key).joined(separator: " ") + "\n")]
+            ("site-keys.txt", keys.joined(separator: " ") + "\n")]
 }
 
 /// `build/check golden DIR` writes them; the check reads them from `Check/golden`.
@@ -120,4 +131,32 @@ func checkPanel() {
         expect(probe?.species.key == Probe.species.key && probe?.rows.count == Probe.species.knobs.count + 1,
                "an added species has no block of its own in the windows")
     }
+}
+
+/// What every command line takes besides its own flags: `--set` in the settings file's words, for all scenes or one,
+/// and `--<animal> N` for every species, the added one too; a wrong one says so.
+func checkFlags() {
+    var flags = SceneFlags()
+    var args = ["--set", "reef.fishCount=3", "--set", "music=off", "--probe", "4", "--no-crab", "--set", "aquarium.hidden=clam"]
+    do {
+        while !args.isEmpty {
+            let a = args.removeFirst()
+            expect(try flags.take(a, &args), "\(a) is not taken")
+        }
+    } catch { expect(false, "a right flag is refused: \(error)") }
+    var p = Preferences()
+    flags.apply(to: &p)
+    let reef = p.options(for: .reef), tank = p.options(for: .aquarium)
+    expect(!p.music && reef.fishCount == 3 && tank.fishCount == Preferences().options(for: .aquarium).fishCount,
+           "--set does not set what it names, where it names it")
+    expect(SceneKind.shown.allSatisfy { p.options(for: $0).options(for: Probe.species).on && p.options(for: $0).options(for: Probe.species).count == 4
+                                         && !p.options(for: $0).crab }, "--probe 4 and --no-crab are not in every scene")
+    expect(tank.hidden == [.clam] && reef.hidden.isEmpty, "--set aquarium.hidden reaches another scene")
+    for bad in [["--set", "nonsense=1"], ["--set", "fishCount=99"], ["--probe", "10"], ["--set", "fps=45"], ["--set", "nope.fish=on"],
+                ["--set", "music"]] {
+        var f = SceneFlags(), rest = Array(bad.dropFirst())
+        expect((try? f.take(bad[0], &rest)) == nil, "\(bad.joined(separator: " ")) is taken")
+    }
+    var f = SceneFlags(), none: [String] = []
+    expect((try? f.take("--frobnicate", &none)) == false, "a flag of nobody's is taken")
 }
