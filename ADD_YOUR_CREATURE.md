@@ -16,10 +16,6 @@ That is all. The agent researches the real animal, builds it, puts it in the
 scenes, checks it, takes screenshots and opens a pull request. Expect it to work
 for an hour or more. It may ask you to log in to GitHub once.
 
-Give it a high reasoning effort if it has such a setting. We gave this page to
-four agents to add seahorses: on both models we tried, Claude Opus and Fable, high
-effort made the best animals, and Opus at medium effort an acceptable one.
-
 What you need:
 
 - an agent that can run commands on your computer and read web pages;
