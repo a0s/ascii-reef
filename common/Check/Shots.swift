@@ -43,10 +43,10 @@ func writeShots(_ key: String, _ dir: String) -> Int32 {
 }
 
 /// An animal added to the list costs little: in the reef, each of nine of it takes no more than twice the time each
-/// of five jellyfish does, measured in the same run, frame by frame. Returns the share, the most of any.
+/// of five jellyfish does, measured in the same run, frame by frame. Returns the share of each, by its key.
 @discardableResult
-func checkCost() -> Double {
-    guard let layout = Layout(width: 1512, height: 982) else { return 0 }
+func checkCost() -> [String: Double] {
+    guard let layout = Layout(width: 1512, height: 982) else { return [:] }
     /// how long a frame takes with `n` of it in the reef and nobody else, the median of many
     func frame(_ s: Species?, _ n: Int) -> Double {
         let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: .reef,
@@ -69,7 +69,7 @@ func checkCost() -> Double {
         }
         return times.sorted()[times.count / 2]
     }
-    var most = 0.0
+    var shares: [String: Double] = [:]
     for type in Creatures.added {
         let s = type.species, n = min(9, max(s.most, 1))
         // measured twice when it looks too dear: another check may be running on the machine at the same time
@@ -79,7 +79,7 @@ func checkCost() -> Double {
             share = (frame(s, n) - none) / Double(n) / max(jelly, 1e-6)
         }
         expect(share <= 2, "each \(s.name) costs \(String(format: "%.1f", share)) times what a jellyfish does")
-        most = max(most, share)
+        shares[s.key] = share
     }
-    return most
+    return shares
 }

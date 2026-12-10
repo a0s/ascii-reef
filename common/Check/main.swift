@@ -100,13 +100,71 @@ default:
     break
 }
 var failures = 0
+/// what failed, and in which check
+var failed: [(check: String, what: String)] = []
+var checking = "main"
 func expect(_ ok: Bool, _ what: @autoclosure () -> String) {
-    if !ok { failures += 1; print("FAIL: \(what())") }
+    guard !ok else { return }
+    let w = what()
+    failures += 1
+    failed.append((checking, w))
+    print("FAIL: \(w)")
+}
+
+/// One check, its name kept with whatever fails in it.
+func run<T>(_ name: String, _ check: () -> T) -> T {
+    checking = name
+    defer { checking = "main" }
+    return check()
+}
+
+/// Whether a line names this word on its own, not as part of a longer one.
+func names(_ line: String, _ word: String) -> Bool {
+    var from = line.startIndex
+    while let r = line.range(of: word, range: from..<line.endIndex) {
+        let before = r.lowerBound == line.startIndex ? nil : line[line.index(before: r.lowerBound)]
+        let after = r.upperBound == line.endIndex ? nil : line[r.upperBound]
+        if !(before?.isLetter ?? false) && !(after?.isLetter ?? false) { return true }
+        from = r.upperBound
+    }
+    return false
+}
+
+/// The checks some failures were in, each once, in the order they ran.
+func checks(of these: [Int]) -> String {
+    var seen: [String] = []
+    for i in these where !seen.contains(failed[i].check) { seen.append(failed[i].check) }
+    return seen.joined(separator: ", ")
+}
+
+/// The last lines of the check: one for each species added to the list, whether it passes and, if not, the checks
+/// whose failures name it; then those that name none of them.
+func summary(costs: [String: Double], drawn: [String: Int]) {
+    let added = Creatures.added.map { $0.species }.filter { $0.key != Probe.species.key }
+    var told = Set<Int>()
+    for s in added {
+        let words = [s.key, s.name, s.names]
+        var mine: [Int] = []
+        for (i, f) in failed.enumerated() where words.contains(where: { names(f.what, $0) }) { mine.append(i) }
+        told.formUnion(mine)
+        if let first = mine.first {
+            print("\(s.key): FAILS \(mine.count) in \(checks(of: mine)); the first: \(failed[first].what.prefix(160))")
+        } else {
+            let cost = String(format: "%.1f", costs[s.key] ?? 0)
+            print("\(s.key): \(failed.isEmpty ? "passes every check" : "no FAIL line names it"); each of "
+                  + "\(min(9, max(s.most, 1))) costs \(cost) times a jellyfish, "
+                  + "at least \(drawn[s.key] ?? 0) cells drawn in each scene")
+        }
+    }
+    let rest = failed.indices.filter { !told.contains($0) }
+    guard !rest.isEmpty else { return }
+    print("\(rest.count) more FAIL lines above name no added animal, in \(checks(of: rest))"
+          + (added.isEmpty ? "" : ": the first three or the engine fail with yours there"))
 }
 
 // before any species is added, what must not change has not
-checkGolden()
-checkPanel()
+run("checkGolden", checkGolden)
+run("checkPanel", checkPanel)
 
 // the checks of an added species: one is added for all of them, and two more each for its own
 Creatures.with([Probe.self]) {
@@ -124,7 +182,7 @@ Creatures.with([Probe.self]) {
     expect(Set(SceneKind.shown.map(\.plistPrefix)).count == SceneKind.shown.count, "two scenes share a property list prefix")
 
     // every option has its own name, a sentence and a range
-    checkSpecies()
+    run("checkSpecies", checkSpecies)
     for keys in [SceneOptions.fields.map(\.key), Preferences.fields.map(\.key)] {
         expect(Set(keys).count == keys.count, "an option's key is used twice: \(keys)")
     }
@@ -152,7 +210,7 @@ Creatures.with([Probe.self]) {
     let back = SettingsFile.parse(SettingsFile.render(changed))
     expect(back.problems.isEmpty && back.values == changed, "changed settings do not read back: \(back.problems)")
     let text = SettingsFile.render(Preferences())
-    checkSpeciesOptions()
+    run("checkSpeciesOptions", checkSpeciesOptions)
 
     // a whole number far out of its range, or no number at all, does not stop the program; nor is a number that is
     // not one kept, to be handed to a scene
@@ -203,31 +261,35 @@ Creatures.with([Probe.self]) {
         }
     }
 
-    checkFlags()
-    let cost = checkCost()
-    checkPen()
-    checkIds()
-    checkTroupes()
-    checkContain()
-    let probes = checkProbes()
-    checkAdded()
-    checkKeepingApart()
-    checkTelling()
-    checkOriginals()
-    checkStirsAndSounds()
-    checkStarts()
-    checkFansChangeNobody()
-    let alone = checkNewcomersChangeNobody()
-    let (astray, shade) = Creatures.with([Ball.self]) { (checkShadows(), checkFloorShade()) }
-    let faults = Creatures.with([Rogue.self]) { checkRogue() }
-    let pace = checkSmallJellyfish()
-    let resized = checkJellyfishResize()
-    let haze = checkSiltHaze()
+    run("checkFlags", checkFlags)
+    let costs = run("checkCost", checkCost)
+    let cost = costs.values.max() ?? 0
+    run("checkPen", checkPen)
+    run("checkIds", checkIds)
+    run("checkTroupes", checkTroupes)
+    run("checkContain", checkContain)
+    let probes = run("checkProbes", checkProbes)
+    let drawn = run("checkAdded", checkAdded)
+    run("checkKeepingApart", checkKeepingApart)
+    run("checkTelling", checkTelling)
+    run("checkOriginals", checkOriginals)
+    run("checkStirsAndSounds", checkStirsAndSounds)
+    run("checkStarts", checkStarts)
+    run("checkFansChangeNobody", checkFansChangeNobody)
+    let alone = run("checkNewcomersChangeNobody", checkNewcomersChangeNobody)
+    let astray = Creatures.with([Ball.self]) { run("checkShadows", checkShadows) }
+    let shade = Creatures.with([Ball.self]) { run("checkFloorShade", checkFloorShade) }
+    let faults = Creatures.with([Rogue.self]) { run("checkRogue", checkRogue) }
+    let pace = run("checkSmallJellyfish", checkSmallJellyfish)
+    let resized = run("checkJellyfishResize", checkJellyfishResize)
+    let haze = run("checkSiltHaze", checkSiltHaze)
 
     if failures > 0 {
+        summary(costs: costs, drawn: drawn)
         print("\(failures) failed")
         exit(1)
     }
+    defer { summary(costs: costs, drawn: drawn) }
     let first = Creatures.cameWith.count
     let addedFields = Creatures.added.flatMap({ SceneOptions.fields(of: $0.species) }).count
     print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.fields.count - addedFields) options each and \(Preferences.fields.count) "

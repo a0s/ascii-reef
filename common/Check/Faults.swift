@@ -24,10 +24,12 @@ func checkRogue() -> Int {
         Rogue.from = 1
         Rogue.unsound = 0
         Rogue.strayParts = 0
-        let scene = ReefScene(cols: cols, rows: rows, cellAspect: 2, seed: 7, kind: .reef, density: 0.8, scattered: true)
+        let scene = ReefScene(cols: cols, rows: rows, cellAspect: 2, seed: 7, kind: .reef, density: 0.8, scattered: true,
+                              first: withoutAdded)
         scene.showHUD = false
         scene.keepsCues = true
         var o = SceneKind.reef.defaults
+        o.leaveOutAdded()
         o.fish = true
         o.crab = true
         o.jelly = true
@@ -97,9 +99,10 @@ func checkJellyfishResize() -> Float {
     /// speed for its size on each tick, from `from` seconds on
     func run(_ kind: SceneKind, _ size: Float, then later: Float?, seconds: Int, from: Int) -> [Float] {
         let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
-                              density: layout.density, scattered: true)
+                              density: layout.density, scattered: true, first: withoutAdded)
         var o = kind.defaults
         // alone, so that nobody it comes to touch pushes it along
+        o.leaveOutAdded()
         o.fish = false
         o.crab = false
         o.jelly = true
@@ -145,8 +148,9 @@ func checkSmallJellyfish() -> (small: Float, usual: Float) {
     for kind in SceneKind.shown {
         for smallest in [true, false] {
             let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
-                                  density: layout.density, scattered: true)
+                                  density: layout.density, scattered: true, first: withoutAdded)
             var o = kind.defaults
+            o.leaveOutAdded()
             o.jelly = true
             o.jellyCount = 5
             if smallest {

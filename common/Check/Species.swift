@@ -208,9 +208,10 @@ func segmentGap(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> Float {
 func probeScene(_ kind: SceneKind, seed: UInt64, hour: Float, steps: Int) -> ReefScene {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: seed, kind: kind,
-                          density: layout.density, scattered: true)
+                          density: layout.density, scattered: true, first: withoutAdded)
     scene.showHUD = false
     var o = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions(fish: false, crab: kind == .stage, jelly: kind == .water)
+    o.leaveOutAdded()
     var p = SpeciesOptions()
     p.on = true
     p.count = 6
@@ -274,9 +275,12 @@ func withoutAdded(_ scene: ReefScene) {
 }
 
 /// Every species added to the list, not only the probe, in every scene it can be in, six of it there: it draws,
-/// every colour it gives is a number, everyone of it is in the room, and two runs with one seed are the same.
-func checkAdded() {
+/// every colour it gives is a number, everyone of it is in the room, and two runs with one seed are the same. Returns
+/// the fewest cells each drew in any scene, by its key.
+@discardableResult
+func checkAdded() -> [String: Int] {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
+    var fewest: [String: Int] = [:]
     for type in Creatures.added where type.species.key != Probe.species.key {
         let s = type.species
         func scene(_ kind: SceneKind, steps: Int) -> ReefScene {
@@ -308,6 +312,7 @@ func checkAdded() {
                 expect(c.x.isFinite && c.y.isFinite && c.z.isFinite, "\(kind): a cell of the \(s.names) has a colour that is not a number")
             }
             expect(drawn >= 20, "\(kind): the \(s.names) drew only \(drawn) cells")
+            fewest[s.key] = min(fewest[s.key] ?? .max, drawn)
             for (i, a) in troupe.active.enumerated() {
                 let p = a.pos, off = simd_length(here.room.contain(p, radius: 0, solids: false) - p)
                 expect(p.x.isFinite && p.y.isFinite && p.z.isFinite && off < 1e-3, "\(kind): \(s.name) \(i) is \(off) out of the room")
@@ -316,6 +321,7 @@ func checkAdded() {
                    "\(kind): two runs of the \(s.names) with one seed differ")
         }
     }
+    return fewest
 }
 
 /// With every animal in the water, no two are in one another at the end of a tick, by more than a fiftieth: the
@@ -450,11 +456,13 @@ func checkTelling() {
 /// The species that came with the project, in order; the place is told of everyone in the water; a crab draws in full.
 func checkOriginals() {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
-    func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false) -> ReefScene {
+    func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false,
+               added: Bool = true) -> ReefScene {
         let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
-                              density: layout.density, scattered: scattered)
+                              density: layout.density, scattered: scattered, first: added ? { _ in } : withoutAdded)
         scene.keepsCues = cues
         var o = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions(fish: false, crab: true)
+        if !added { o.leaveOutAdded() }
         o.fishCount = 5
         o.crabCount = 5
         o.jelly = false
@@ -478,7 +486,8 @@ func checkOriginals() {
     // every cell of a crab is a character, its legs drawn either way
     let crabIds = Set(crab.oids.joined())
     for outline in [false, true] {
-        let s = scene(.reef, scattered: true, steps: 600, outline: outline)
+        // nobody added stands in front of them
+        let s = scene(.reef, scattered: true, steps: 600, outline: outline, added: false)
         var drawn = 0
         for i in 0..<s.buf.count where s.buf.mat[i] == Mat.creature && crabIds.contains(Int(s.buf.oid[i])) {
             drawn += 1
