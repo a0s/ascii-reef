@@ -624,6 +624,7 @@ func runLive(_ o: Opts) -> Int32 {
     var last = 0.0
     var shownFps: Float = 0, counted = 0, countFrom = now()
     var due = now()
+    var day = DayKeeper()
     var pointer = PointerWatch(quietUntil: now() + 1)
     var edgeAt = 0.0, edgeSent = UInt32.max
     let frame = 1 / Double(o.fps ?? prefs.fps)
@@ -703,6 +704,7 @@ func runLive(_ o: Opts) -> Int32 {
         s.showHUD = hud
         s.fps = shownFps
         cast.apply(to: s)
+        day.keep(s, at: t)
         s.advance(Float(dt))
         s.render()
         p.paint(s, hud: hud ? hudOverlay(s, density: density) : nil)

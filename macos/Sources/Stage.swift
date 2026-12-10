@@ -8,6 +8,7 @@ final class StageView: NSView {
     private let canvas: SurfaceCanvas?
     private var scene: ReefScene?
     private var last: CFTimeInterval = 0
+    private var day = DayKeeper()
     private var timer: Timer?
     private var rate = 30
     var kind = SceneKind.reef { didSet { if kind != oldValue { scene = nil } } }
@@ -69,6 +70,7 @@ final class StageView: NSView {
         scene.showHUD = Settings.hud
         scene.fps = canvas.fps
         options.apply(to: scene)
+        day.keep(scene, at: now)
         scene.advance(Float(dt))
         scene.render()
         _ = canvas.show(scene)

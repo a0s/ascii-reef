@@ -150,6 +150,7 @@ final class Display {
     let seed: UInt64
     var scene: ReefScene?
     var lastWidth: Int32 = 0, lastHeight: Int32 = 0
+    private var day = DayKeeper()
 
     init(_ index: Int32, name: String, options: Options, choice: SceneChoice, seed: UInt64) throws {
         self.name = name
@@ -181,7 +182,10 @@ final class Display {
         }
         guard let scene else { return false }
         scene.fps = fps
-        if options.snapshot == nil { scene.advance(dt) }
+        if options.snapshot == nil {
+            day.keep(scene, at: Double(DispatchTime.now().uptimeNanoseconds) / 1e9)
+            scene.advance(dt)
+        }
         scene.render()
         let (top, deep) = scene.water, tint = ReefScene.hudTint
         guard viewer_frame(scene.cells, scene.glow, scene.backdrop,

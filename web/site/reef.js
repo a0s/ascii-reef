@@ -232,6 +232,14 @@ export class Tank {
         this.fit();
         if (!this.id) return;
         const { gl, x } = this;
+        // the day outside, when the scene begins and once a minute after
+        const now = new Date();
+        if (this.timed !== this.id || now - this.timeSet > 60000) {
+            const day = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+            x.reef_clock(this.id, now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600, day);
+            this.timed = this.id;
+            this.timeSet = now;
+        }
         const at = x.reef_step(this.id, dt);
         if (!at) return;
         const n = this.cols * this.rows * 4;

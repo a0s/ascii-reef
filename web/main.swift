@@ -182,3 +182,11 @@ let speciesList: UnsafeMutablePointer<UInt8> = {
 @_expose(wasm, "reef_species")
 @_cdecl("reef_species")
 public func reefSpecies() -> UnsafeMutablePointer<UInt8> { speciesList }
+
+/// The day outside, as the page has it: the hour, 0..<24 in local time, and the day of the year, 1...366.
+@_expose(wasm, "reef_clock")
+@_cdecl("reef_clock")
+public func reefClock(_ id: Int32, _ hour: Float, _ day: Int32) {
+    guard let tank = tanks[id], hour.isFinite else { return }
+    tank.scene.clock = Clock(hour: min(max(hour, 0), 23.999), day: Int(min(max(day, 1), 366)))
+}
