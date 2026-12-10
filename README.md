@@ -418,7 +418,8 @@ the seed or the chords in the source to get a different piece.
 Anyone can add an animal: give your AI coding agent the line in
 [ADD_YOUR_CREATURE.md](ADD_YOUR_CREATURE.md), with your animal at the end, and
 it opens a pull request. [docs/CREATURES.md](docs/CREATURES.md) is what an
-animal is written against. Those that came in so far:
+animal is written against. [docs/CHOOSING_A_MODEL.md](docs/CHOOSING_A_MODEL.md)
+shows what four models made of the same prompt. Those that came in so far:
 
 <!-- One line each, newest last:
 - **The seahorse** (`seahorse`, the reef and the aquarium): it swims upright and snaps up food. By @login.
