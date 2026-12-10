@@ -10,8 +10,6 @@ final class Troupe {
     static let mostParts = 64
 
     let species: Species
-    /// what it still gets as one of the species that came with the project
-    let veteran: Veteran.Type?
     let animals: [Creature]
     /// the object ids each animal draws with: its parts in order
     let oids: [Range<Int>]
@@ -43,12 +41,10 @@ final class Troupe {
     var active: ArraySlice<Creature> { shown && fits ? animals.prefix(count) : [] }
 
     /// `world` is the scene as it is now, for those that are made and those that are woken.
-    init(_ type: Creature.Type, place: Habitat, commons: Commons, seed: UInt64, firstOid: Int, firstId: Int,
+    init(_ type: Creature.Type, place: Habitat, seed: UInt64, firstOid: Int, firstId: Int,
          scattered: Bool, world: @escaping () -> World) {
         let s = type.species
-        let veteran = type as? Veteran.Type
         species = s
-        self.veteran = veteran
         self.firstId = firstId
         self.world = world
         fits = s.realm != .floor || place.walkable
@@ -64,7 +60,7 @@ final class Troupe {
             let dice = Troupe.dice(seed: seed, key: s.key, index: i)
             ids.append((firstOid + i * parts)..<(firstOid + (i + 1) * parts))
             let birth = Birth(index: i, id: firstId + i, dice: dice, size: born, world: now, kin: made, scattered: scattered)
-            made.append(veteran.map { $0.init(birth, commons: commons) } ?? type.init(birth))
+            made.append(type.init(birth))
         }
         animals = made
         oids = ids
@@ -171,7 +167,3 @@ final class Troupe {
     }
 }
 
-extension Habitat {
-    /// how large animals are here next to the reef
-    var scale: Float { fishSize / 1.2 }
-}

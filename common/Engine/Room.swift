@@ -23,6 +23,7 @@ struct Room {
     private let halfW: Float
     /// in a tank: how far to either side the glass is, and how far back and forward
     private let glass: (side: Float, depth: ClosedRange<Float>)?
+    var tank: (side: Float, depth: ClosedRange<Float>)? { glass }
     private let deep: Float?
     private let walkHalfW: Float
     private let walkEyeZ: Float

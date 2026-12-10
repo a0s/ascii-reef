@@ -134,7 +134,7 @@ func checkStarts() {
         let world = World(time: 0, clock: Clock(), scene: kind, room: scene.room, current: .zero, bodies: [], light: V3(0, 1, 0),
                           stirred: Stirred())
         func starts(_ type: Creature.Type, seed: UInt64) -> [V3] {
-            Troupe(type, place: scene.place, commons: Commons(place: scene.place), seed: seed, firstOid: Troupe.firstOid,
+            Troupe(type, place: scene.place, seed: seed, firstOid: Troupe.firstOid,
                    firstId: Troupe.firstId, scattered: false) { world }.animals.map(\.pos)
         }
         for type in [Fish.self, Crab.self, Jellyfish.self] as [Creature.Type] {
@@ -143,6 +143,6 @@ func checkStarts() {
             expect(same, "\(kind): the \(type.species.names) begin elsewhere with other dice: \(a) and \(b)")
         }
         let fish = starts(Fish.self, seed: 7)
-        expect(fish.first == scene.place.fishStart, "\(kind): the first fish begins at \(String(describing: fish.first)), not where the place puts it")
+        expect(fish.first == scene.room.landmarks(.start(.water)).first?.at, "\(kind): the first fish begins at \(String(describing: fish.first)), not where the place puts it")
     }
 }

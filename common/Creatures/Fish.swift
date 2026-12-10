@@ -4,7 +4,7 @@ import simd
 #endif
 
 /// A clownfish: a bending body of revolution plus fins made of single rays, threads of its own.
-final class Fish: Veteran {
+final class Fish: Creature {
     static let species = Species(
         key: "fish", name: "clownfish", names: "clownfish", about: "The clownfish.",
         realm: .water, home: [.reef], size: 1.2, most: 5, parts: 3, heft: 1,
@@ -36,7 +36,7 @@ final class Fish: Veteran {
     private var visiting: Int?
 
     /// The first where the place puts it, the others beside it; or anywhere in its water when the scene begins scattered.
-    init(_ birth: Birth, commons: Commons) {
+    init(_ birth: Birth) {
         size = birth.size
         dice = birth.dice
         id = birth.id

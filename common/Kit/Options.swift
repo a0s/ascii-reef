@@ -137,7 +137,7 @@ struct SceneOptions: Equatable {
     /// What every scene has whatever has been added: the options of the animals that came with the project, and
     /// what stands or grows there.
     static var builtIn: [Field<SceneOptions>] {
-        Creatures.veterans.flatMap { fields(of: $0.species) } + scenery
+        Creatures.cameWith.flatMap { fields(of: $0.species) } + scenery
     }
 
     private static let scenery: [Field<SceneOptions>] = [

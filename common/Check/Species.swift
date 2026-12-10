@@ -21,9 +21,8 @@ func speciesProblems(_ type: Creature.Type) -> [String] {
     var wrong: [String] = []
     func expect(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { wrong.append(what()) } }
     let s = type.species
-    let older = type is Veteran.Type && olderSpecies.contains(s.key)
+    let older = olderSpecies.contains(s.key)
     expect((3...16).contains(s.key.count) && allOf(s.key, lowerOrDigit), "species key \(s.key): 3 to 16 lower-case letters and digits")
-    expect(!(type is Veteran.Type) || older, "\(s.key) is not one of the species that came with the project: it cannot be a Veteran")
     expect(!s.name.isEmpty && !s.names.isEmpty && !s.title.isEmpty, "\(s.key) has no name")
     expect(s.about.count > 5, "\(s.key) says nothing about itself")
     expect((1...9).contains(s.most), "\(s.key): most is \(s.most), not 1...9")
@@ -388,8 +387,8 @@ func checkTelling() {
     }
 }
 
-/// What the veterans still get beyond the interface: the sea fans that go along with the fish.
-func checkVeterans() {
+/// The species that came with the project, in order; the place is told of everyone in the water; a crab draws in full.
+func checkOriginals() {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false) -> ReefScene {
         let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
@@ -406,10 +405,10 @@ func checkVeterans() {
         return scene
     }
     let reef = scene(.reef, scattered: false)
-    let keys = Creatures.veterans.map { $0.species.key }
+    let keys = Creatures.cameWith.map { $0.species.key }
     expect(keys == olderSpecies, "the species that came with the project are \(keys), in this order")
     guard let fish = reef.troupe(Fish.species.key), let crab = reef.troupe(Crab.species.key),
-          reef.troupe(Jellyfish.species.key) != nil else { expect(false, "the reef has not every veteran"); return }
+          reef.troupe(Jellyfish.species.key) != nil else { expect(false, "the reef has not every species that came with the project"); return }
     let movers = reef.place.movers, along = Array(fish.active) + Array(crab.active)
     expect(movers.count == 10 && zip(movers, along).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
            "the place is told of its movers in another order")

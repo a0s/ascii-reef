@@ -24,7 +24,7 @@ front-ends would have to write the same thing, it belongs in `common/`.
 
 ### A creature, or a new part of one, in a scene that exists
 
-This list is being replaced. A new animal is now one file in `common/Creatures` and a line in `All.swift`, and its options are made from what its species says about itself (`Species` in `common/Engine/Creature.swift`): the settings file and the macOS property list have them at once. The options windows, the terminal's flags and the site do not show them yet; steps 3 to 5 below still apply to those until they are made from the species too. Steps 1 and 2 are done by the species itself.
+This list is being replaced. A new animal is now one file in `common/Creatures` and a line in `All.swift`, written against `Creature.swift` and `Pen.swift` alone as the fish, the crab and the jellyfish are: it learns where it may be from the room it is born into (`Birth.world.room`), and of the others only their `Body`. Its options are made from what its species says about itself (`Species` in `common/Engine/Creature.swift`): the settings file and the macOS property list have them at once. The options windows, the terminal's flags and the site do not show them yet; steps 3 to 5 below still apply to those until they are made from the species too. Steps 1 and 2 are done by the species itself.
 
 1. `common/Engine`: its file, and its place in `Scene.swift` (made, advanced, drawn).
 2. If it has options: fields in `SceneOptions` (`common/Kit/Options.swift`), each

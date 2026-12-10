@@ -7,12 +7,16 @@ import simd
 final class Reef: Habitat {
     let seabed: Seabed
     let anemone: Anemone
-    private(set) var ground: CrabGround
-    var bounds: SwimBounds
     private(set) var cam = Camera()
     var movers: [Mover] = []
-    let crabStart: V3
-    let fishStart: V3
+    /// what the room is made of: half the width of the picture and its top at the anemone's depth, the eye there, the
+    /// nearest the floor a walker has comes, and where each realm begins
+    private let halfW: Float, top: Float, eye: V3, zFront: Float
+    private let starts: (water: V3, floor: V3)
+    /// the feet of the sea fans
+    private var posts: [V3] = []
+    /// set to keep the crab to a small patch around this place, for looking at it
+    private let stage: V3?
 
     private struct Snow { var p: V3; var ph: Float; var sp: Float; var drift: Float }
     private struct Bubble { var p: V3; var v: Float; var ph: Float; var size: Float; var delay: Float }
@@ -70,19 +74,18 @@ final class Reef: Habitat {
         let alone = bare || hidden.contains(.anemone)
         seabed = Seabed(rx: rx, rz: 0.7, seed: seed, bare: alone, level: bare)
         anemone = Anemone(on: seabed, count: alone ? 0 : Int(36 * rx / 0.9), rng: &rng)
-        bounds = SwimBounds(
-            seabed: seabed,
-            halfW: min(visW * 0.5, 3.8), top: min(topY, 3.6), eye: cam.pos,
-            yLo: 0.30, zLo: -0.7, zHi: 1.1, home: rx, homeZ: anemone.rz)
+        let halfW = min(visW * 0.5, 3.8)
+        self.halfW = halfW
+        top = min(topY, 3.6)
+        eye = cam.pos
 
         // as near as it comes, its feet are on the bottom row of the grid
         let rowsBelow = max(Float(grid.rows) - cam.cy - 0.5, 1)
-        let zFront = clampf(cam.pos.z - 0.48 * cam.focal / rowsBelow - 0.05, 1.1, 2.0)
-        ground = CrabGround(
-            seabed: seabed, halfW: min(visW * 0.5, 3.8), eye: cam.pos, zBack: -1.7, zFront: zFront, home: rx, homeZ: anemone.rz)
-        if bare { ground.stage = V3(0, 0, 1.3) }
-        crabStart = bare ? V3(0, 0, 1.3) : V3(-0.8 * ground.reach(-1.1), 0, -1.1)
-        fishStart = V3(rx * 0.9, 1.5, 0.6)
+        zFront = clampf(cam.pos.z - 0.48 * cam.focal / rowsBelow - 0.05, 1.1, 2.0)
+        stage = bare ? V3(0, 0, 1.3) : nil
+        // behind the anemone, as far to the side as the whole crab is in view there
+        let z: Float = -1.1, reach = max(halfW * (cam.pos.z - z) / cam.pos.z - 0.42, 0.3)
+        starts = (V3(rx * 0.9, 1.5, 0.6), bare ? V3(0, 0, 1.3) : V3(-0.8 * reach, 0, z))
 
         for _ in 0..<Int(70 * max(visW, visH) / 2.7) {
             snow.append(Snow(
@@ -98,20 +101,20 @@ final class Reef: Habitat {
             let footZ = rng.range(-0.3, 0.3)
             let foot = V3(x, seabed.height(x, footZ), footZ)
             corals.append(makeCoral(at: foot, height: rng.range(0.42, 0.66), rng: &rng))
-            ground.posts.append(foot)
+            posts.append(foot)
         }
     }
 
     private(set) lazy var room: Room = {
-        var marks = [Landmark(.start(.water), at: fishStart), Landmark(.start(.floor), at: crabStart)]
+        var marks = [Landmark(.start(.water), at: starts.water), Landmark(.start(.floor), at: starts.floor)]
         if !seabed.bare {
             marks.append(Landmark(.shelter, at: .zero, across: SIMD2(seabed.rx, seabed.rz), high: seabed.height(0, 0)))
         }
-        marks += ground.posts.map { Landmark(.post, at: $0) }
-        if let s = ground.stage { marks.append(Landmark(.stage, at: s)) }
-        return Room(hasFloor: walkable, depth: (bounds.zLo - 1.6)...(bounds.zHi + 0.3), floorDepth: ground.zBack...ground.zFront,
-                    eye: bounds.eye, seabed: seabed, top: bounds.top, halfWidth: bounds.halfW, deep: bounds.deep,
-                    walkHalfWidth: ground.halfW, walkEye: ground.eye, landmarks: marks)
+        marks += posts.map { Landmark(.post, at: $0) }
+        if let s = stage { marks.append(Landmark(.stage, at: s)) }
+        let zLo: Float = -0.7, zHi: Float = 1.1
+        return Room(hasFloor: walkable, depth: (zLo - 1.6)...(zHi + 0.3), floorDepth: -1.7...zFront, eye: eye, seabed: seabed,
+                    top: top, halfWidth: halfW, walkHalfWidth: halfW, walkEye: eye, landmarks: marks)
     }()
 
     private func makeCoral(at base: V3, height: Float, rng: inout RNG) -> Coral {
@@ -156,7 +159,7 @@ final class Reef: Habitat {
 
         if time >= nextBurst {
             nextBurst = time + rng.range(6, 15)
-            var o = V3(rng.range(-bounds.halfW, bounds.halfW) * 0.9, 0.05, rng.range(-0.6, 1.4))
+            var o = V3(rng.range(-halfW, halfW) * 0.9, 0.05, rng.range(-0.6, 1.4))
             o.y += seabed.height(o.x, o.z)
             var delay: Float = 0
             for _ in 0..<(4 + rng.int(6)) {

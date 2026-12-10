@@ -84,7 +84,6 @@ final class ReefScene {
     /// The species in common/Creatures, each with its animals, in the order of `Creatures.all`.
     private(set) var troupes: [Troupe] = []
     /// what the scene shares with those that came with the project
-    private let commons: Commons
     /// who of them is in the water now, and what is not theirs to say about themselves
     private var guests: [Creature] = []
     private var guestTags: [(key: String, id: Int, heft: Float, onFloor: Bool, k: Int)] = []
@@ -152,7 +151,6 @@ final class ReefScene {
         shadows = ShadowMap(place.light)
         stirRng = RNG(seed ^ 0x5717)
         placeDice = rng
-        commons = Commons(place: place)
         makeTroupes(scattered: scattered)
         // let everything settle before the first frame
         for _ in 0..<90 { tick(1 / 60) }
@@ -163,7 +161,7 @@ final class ReefScene {
         for type in Creatures.all {
             cast()
             ownerFrom.append(owners.count)
-            let t = Troupe(type, place: place, commons: commons, seed: seed, firstOid: nextOid, firstId: nextId,
+            let t = Troupe(type, place: place, seed: seed, firstOid: nextOid, firstId: nextId,
                            scattered: scattered) { [unowned self] in self.makeWorld() }
             for (i, a) in t.animals.enumerated() {
                 let ids = t.oids[i]
