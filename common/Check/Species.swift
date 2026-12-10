@@ -184,10 +184,12 @@ func checkSpeciesOptions() {
 }
 
 /// Everyone as the scene has them in the water, for the check of who is in whom.
-func rods(_ scene: ReefScene) -> [(id: String, pos: V3, facing: V3, radius: Float, reach: Float)] {
-    var all: [(id: String, pos: V3, facing: V3, radius: Float, reach: Float)] = []
+func rods(_ scene: ReefScene) -> [(id: String, pos: V3, facing: V3, radius: Float, reach: Float, walks: Bool)] {
+    var all: [(id: String, pos: V3, facing: V3, radius: Float, reach: Float, walks: Bool)] = []
     for t in scene.troupes {
-        for (i, a) in t.active.enumerated() { all.append(("\(t.species.key) \(i)", a.pos, a.facing, a.radius, a.reach)) }
+        for (i, a) in t.active.enumerated() {
+            all.append(("\(t.species.key) \(i)", a.pos, a.facing, a.radius, a.reach, t.species.realm == .floor))
+        }
     }
     return all
 }
@@ -257,9 +259,10 @@ func checkProbes() -> Int {
     return fewest
 }
 
-/// With every animal in the water, no probe is in another body at the end of a step.
+/// With every animal in the water, no two are in one another at the end of a tick, by more than a fiftieth: the
+/// trunks of two that walk taken across the floor. And `Body` is a value that says it as each animal does.
 func checkKeepingApart() {
-    for kind in [SceneKind.reef, .aquarium] {
+    for kind in [SceneKind.reef, .aquarium, .forest] {
         guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
         let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 1234, kind: kind,
                               density: layout.density, scattered: true)
@@ -280,13 +283,16 @@ func checkKeepingApart() {
         o.apply(to: scene)
         var deepest: Float = 0
         var who = ""
-        for _ in 0..<1500 {
+        for tick in 0..<1500 {
             scene.advance(1 / 60)
+            // those just switched on come in anywhere, and are given half a second to part
+            guard tick >= 30 else { continue }
             let all = rods(scene)
-            for a in all where a.id.hasPrefix("probe") {
-                for b in all where b.id != a.id {
-                    let gap = segmentGap(a.pos + a.facing * a.reach, a.pos - a.facing * a.reach,
-                                         b.pos + b.facing * b.reach, b.pos - b.facing * b.reach)
+            for (n, a) in all.enumerated() {
+                for b in all[(n + 1)...] {
+                    let flat = a.walks && b.walks ? V3(1, 0, 1) : V3(1, 1, 1)
+                    let gap = segmentGap((a.pos + a.facing * a.reach) * flat, (a.pos - a.facing * a.reach) * flat,
+                                         (b.pos + b.facing * b.reach) * flat, (b.pos - b.facing * b.reach) * flat)
                     let depth = a.radius + b.radius - gap
                     if depth > deepest {
                         deepest = depth
@@ -298,6 +304,25 @@ func checkKeepingApart() {
         expect(deepest < 0.02, "\(kind): \(who) by \(deepest)")
         if arguments.contains("--verbose") { print("\(kind): deepest \(deepest) (\(who))") }
     }
+
+    let a = Body(species: "a", id: 1, pos: V3(0, 1, 0), vel: .zero, facing: V3(1, 0, 0), size: 1, radius: 0.2, reach: 0.5, heft: 1,
+                 onFloor: true, alarm: 0, mood: "")
+    let b = Body(species: "b", id: 2, pos: V3(0.6, 1.5, 0.3), vel: .zero, facing: V3(0, 0, 1), size: 1, radius: 0.1, reach: 0, heft: 1,
+                 onFloor: true, alarm: 0, mood: "")
+    let c = Body(species: "c", id: 3, pos: b.pos, vel: .zero, facing: b.facing, size: 1, radius: 0.1, reach: 0, heft: 1,
+                 onFloor: false, alarm: 0, mood: "")
+    // two that walk across the floor, a walker and a swimmer as they are
+    expect(abs(a.gap(to: b) - (Float(0.1).squareRoot() - 0.3)) < 1e-5 && abs(a.gap(to: c) - (Float(0.35).squareRoot() - 0.3)) < 1e-5
+           && abs(a.gap(to: b) - b.gap(to: a)) < 1e-6, "Body.gap: \(a.gap(to: b)) and \(a.gap(to: c))")
+    expect(abs(a.gap(to: V3(-0.9, 1, 0), radius: 0.1) - 0.1) < 1e-5 && abs(a.gap(to: V3(0.2, 1.3, 0), radius: 0) - 0.1) < 1e-5,
+           "Body.gap to a ball")
+    let out = a.clear(V3(0.2, 1.1, 0), margin: 0.05)
+    expect(a.clear(V3(0.2, 1.3, 0), margin: 0) == nil && out.map { abs($0.x - 0.2) < 1e-5 && abs($0.y - 1.25) < 1e-5 } == true,
+           "Body.clear: \(String(describing: out))")
+    // a value: nothing in it reaches the animal itself
+    let held = Mirror(reflecting: a).children
+    expect(held.allSatisfy { !(type(of: $0.value) is AnyObject.Type) } && !held.contains { $0.label == "mover" },
+           "a Body holds more than values: \(held.compactMap(\.label))")
 }
 
 /// A species is woken once each time it is switched on, is told at its birth who of its kind came before it and
@@ -338,11 +363,21 @@ func checkTelling() {
         o.set(p, for: Probe.species)
         o.apply(to: scene)
         expect(wakes().allSatisfy { $0 == 2 }, "switched off and on again, the probes were woken \(wakes()) times")
+        // every time anyone is shown the others, each is where it is
+        var lag: Float = 0, bodies = 0
+        scene.bodiesShown = { shown in
+            for b in shown {
+                guard let t = scene.troupes.first(where: { $0.species.key == b.species }),
+                      t.active.indices.contains(b.id - t.firstId) else { lag = .infinity; continue }
+                lag = max(lag, simd_length(b.pos - t.active[t.active.startIndex + b.id - t.firstId].pos))
+                bodies += 1
+            }
+        }
         for _ in 0..<60 { scene.advance(1 / 60) }
+        scene.bodiesShown = nil
         let shown = probes.prefix(2)
-        expect(shown.allSatisfy { $0.othersSeen > 0 }, "the probes were shown nobody")
-        let lag = shown.map(\.lag).max() ?? 0
-        expect(lag == 0, "a probe was shown another animal \(lag) from where it was")
+        expect(shown.allSatisfy { $0.othersSeen > 0 } && bodies > 0, "the probes were shown nobody")
+        expect(lag == 0, "an animal was shown another \(lag) from where it was")
     }
 }
 
@@ -370,7 +405,8 @@ func checkVeterans() {
           reef.troupe(Jellyfish.species.key) != nil else { expect(false, "the reef has not every veteran"); return }
     expect(reef.place.dragging.count == 5 && zip(reef.place.dragging, fish.active).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
            "the sea fans go along with \(reef.place.dragging.count) animals, not with the five fish")
-    expect(reef.place.movers.count == 10 && reef.place.movers[5] === crab.animals[0],
+    let movers = reef.place.movers, along = Array(fish.active) + Array(crab.active)
+    expect(movers.count == 10 && zip(movers, along).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
            "the place is told of its movers in another order")
 
     // every cell of a crab is a character, its legs drawn either way

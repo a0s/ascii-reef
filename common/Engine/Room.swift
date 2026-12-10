@@ -88,11 +88,35 @@ struct Room {
         return V3(x, p.y.isNaN ? low : max(min(p.y, high), low), z)
     }
 
+    /// How far inside each edge of the room, as `fit` has it, something is: up to its radius, below 0 past that edge.
+    struct Leash {
+        var floor: Float, ceiling: Float, side: Float, back: Float, front: Float
+    }
+
+    /// How far inside each edge a ball of this radius at `p` is.
+    func leash(_ p: V3, radius: Float) -> Leash {
+        let radius = Room.measure(radius)
+        return Leash(floor: min(p.y - floor(p.x, p.z), radius), ceiling: min(ceiling(p.z) - p.y, radius),
+                     side: min(halfWidth(p.z) - abs(p.x), radius), back: min(p.z - depth.lowerBound, radius),
+                     front: min(depth.upperBound - p.z, radius))
+    }
+
+    /// The nearest point to `p` that is no nearer to any edge, or further past it, than the leash lets it be.
+    func keep(_ p: V3, _ l: Leash) -> V3 {
+        guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { return p }
+        let zLo = depth.lowerBound + l.back, zHi = depth.upperBound - l.front
+        let z = zLo <= zHi ? clampf(p.z, zLo, zHi) : p.z
+        let w = max(halfWidth(z) - l.side, 0)
+        let x = clampf(p.x, -w, w)
+        let low = floor(x, z) + l.floor, high = ceiling(z) - l.ceiling
+        return V3(x, low <= high ? clampf(p.y, low, high) : max(p.y, low), z)
+    }
+
     /// The nearest point to `p` where a ball of this radius is within what nothing may pass: not in the sand or in
     /// anything solid, and in a tank not through the glass or out of the water. In open water it may go out of the
     /// picture, only not far: `Room.leeway` past its sides and its top, and no nearer the eye than a unit. Unlike `fit`
-    /// it leaves an animal its own way of keeping in view.
-    func contain(_ p: V3, radius: Float) -> V3 {
+    /// it leaves an animal its own way of keeping in view. `solids` false leaves out what stands on the floor.
+    func contain(_ p: V3, radius: Float, solids: Bool = true) -> V3 {
         let radius = Room.measure(radius)
         guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { return fit(p, radius: radius) }
         var q = p
@@ -109,7 +133,7 @@ struct Room {
             q.y = min(q.y, ceiling(q.z) + Room.leeway - radius)
         }
         q.y = max(q.y, seabed.height(q.x, q.z) + radius)
-        return clear(q, radius: radius) ?? q
+        return solids ? clear(q, radius: radius) ?? q : q
     }
 
     /// how far past the edge of open water's picture `contain` lets anyone go: the fish goes 0.8 past its side and 1.3
@@ -122,11 +146,16 @@ struct Room {
 
     /// The point on the sand nearest to `p` where a walker of this radius is still in the picture.
     func stand(_ p: V3, radius: Float = 0) -> V3 {
+        let q = onFloor(p, radius: radius)
+        return V3(q.x, seabed.height(q.x, q.z), q.z)
+    }
+
+    /// The same across the floor only, at the height `p` is.
+    func onFloor(_ p: V3, radius: Float = 0) -> V3 {
         let radius = Room.measure(radius)
         let z = clampf(p.z, floorDepth.lowerBound, floorDepth.upperBound)
         let w = max(walkWidth(z) - radius, 0)
-        let x = clampf(p.x, -w, w)
-        return V3(x, seabed.height(x, z), z)
+        return V3(clampf(p.x, -w, w), p.y, z)
     }
 
     /// a radius that is not a number, below nothing or out of all measure is none

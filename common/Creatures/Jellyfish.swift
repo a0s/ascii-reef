@@ -148,7 +148,8 @@ final class Jellyfish: Veteran {
     private var lean = SIMD2<Float>(0, 0)
 
     private var goal: V3
-    private var others: [Jellyfish] = []
+    /// the others of its kind while it decides where to go: where each is, and where it will be by the next beat as it goes
+    private var kin: [(at: V3, soon: V3)] = []
     private var want = V3(0, 1, 0)
     private var beatsLeft = 0
     private var hush = false
@@ -174,12 +175,15 @@ final class Jellyfish: Veteran {
 
     var mood: String { hush ? "hush" : "swim" }
     var facing: V3 { axis }
-    var radius: Float { 0.42 * size }
+    var radius: Float { 0.5 * size }
     var beatHz: Float { 1 / period }
     var pulledIn: Float { around.c[Jellyfish.rings / 2] }
 
+    private let id: Int
+
     init(_ birth: Birth, commons: Commons) {
         self.commons = commons
+        id = birth.id
         look = Jellyfish.looks[birth.index % Jellyfish.looks.count]
         size = birth.size
         let p = Jellyfish.start(birth.index, in: commons.place)
@@ -188,7 +192,7 @@ final class Jellyfish: Veteran {
         rng = birth.dice
         since = rng.range(0, 2)
         rig()
-        if birth.scattered { scatter(bounds: commons.place.bounds, others: birth.kin.compactMap { $0 as? Jellyfish }) }
+        if birth.scattered { scatter(bounds: commons.place.bounds, kin: birth.kin.map { ($0.pos, $0.pos) }) }
     }
 
     /// Each begins in a part of the water of its own, further back than the fish.
@@ -213,39 +217,11 @@ final class Jellyfish: Veteran {
 
     /// What hangs from it comes to hang the way it is going.
     func wake(world: World) {
-        for _ in 0..<120 { update(dt: 1 / 60, bounds: commons.place.bounds, current: .zero, movers: [], others: []) }
+        for _ in 0..<120 { update(dt: 1 / 60, bounds: commons.place.bounds, current: .zero, bodies: []) }
     }
 
     func step(dt: Float, world: World) {
-        var movers: [Mover] = []
-        var others: [Jellyfish] = []
-        for b in world.bodies {
-            if let j = b.mover as? Jellyfish {
-                if j !== self { others.append(j) }
-            } else {
-                movers.append(b.mover)
-            }
-        }
-        update(dt: dt, bounds: commons.place.bounds, current: world.current, movers: movers, others: others)
-    }
-
-    /// Bells make room for each other, and a fish and a bell for one another: the bell gives more.
-    static func makeRoom(_ troupe: Troupe, world: World) {
-        let all = troupe.active.compactMap { $0 as? Jellyfish }
-        let swimmers = world.bodies.compactMap { $0.mover as? Fish }
-        for (i, a) in all.enumerated() {
-            for b in all[(i + 1)...] { a.keepClear(of: b) }
-            for f in swimmers {
-                let reach = f.F * (0.45 * f.size)
-                let along = clampf(simd_dot(a.pos - f.pos, reach) / simd_length_squared(reach), -1, 1)
-                let d = a.pos - (f.pos + reach * along), dist = simd_length(d)
-                let room = 0.2 * f.size + 0.42 * a.size
-                guard dist < room else { continue }
-                let push = (dist > 1e-4 ? d / dist : V3(0, 1, 0)) * (room - dist)
-                a.pos += push * 0.7
-                f.pos -= push * 0.3
-            }
-        }
+        update(dt: dt, bounds: commons.place.bounds, current: world.current, bodies: world.others(than: id))
     }
 
     private var tentacleLength: Float { 0.5 * size * tentacleScale }
@@ -288,12 +264,12 @@ final class Jellyfish: Veteran {
     }
 
     /// Put anywhere in its water, at any moment of a beat, tipped a little any way.
-    private func scatter(bounds b: SwimBounds, others: [Jellyfish]) {
-        self.others = others
+    private func scatter(bounds b: SwimBounds, kin: [(at: V3, soon: V3)]) {
+        self.kin = kin
         pickGoal(b)
         pos = goal
         pickGoal(b)
-        self.others = []
+        self.kin = []
         let tip = V3(rng.range(-0.5, 0.5), 1, rng.range(-0.3, 0.3))
         axis = norm(tip)
         frame()
@@ -421,7 +397,7 @@ final class Jellyfish: Veteran {
             let lo = low(b, x, z)
             let at = V3(x, lerp(lo, max(high(b, z) - 0.2 * size, lo), rng.uni()), z)
             var clear = min(abs(at.x - pos.x), 2 * size)
-            for o in others { clear = min(clear, simd_length(at - o.pos), simd_length(at - o.goal)) }
+            for o in kin { clear = min(clear, simd_length(at - o.at), simd_length(at - o.soon)) }
             if clear > room {
                 room = clear
                 goal = at
@@ -487,14 +463,20 @@ final class Jellyfish: Veteran {
         period = max(min(period, 0.85 * tempo + max(pos.y - lo, 0) / (0.2 * size * weight.squareRoot())), 0.85 * tempo)
     }
 
-    private func update(dt: Float, bounds b: SwimBounds, current: V3, movers: [Mover], others: [Jellyfish]) {
-        self.others = others
+    /// `bodies`: everyone else.
+    private func update(dt: Float, bounds b: SwimBounds, current: V3, bodies: [Body]) {
         since += dt
-        if since >= period { beginBeat(b) }
-        self.others = []
+        if since >= period {
+            kin = bodies.filter { $0.species == Jellyfish.species.key }.map { ($0.pos, $0.pos + $0.vel * period) }
+            beginBeat(b)
+            kin = []
+        }
 
+        // the water those of other kinds drag along
         var water = current
-        for m in movers { water += m.vel * (0.5 * exp(-simd_length_squared(pos - m.pos) / 0.2)) }
+        for o in bodies where o.species != Jellyfish.species.key {
+            water += o.vel * (0.5 * exp(-simd_length_squared(pos - o.pos) / 0.2))
+        }
 
         // The bell as a whole is held back by the water it goes through: little, dome first; more, hollow
         // side first or sideways.
@@ -613,17 +595,7 @@ final class Jellyfish: Veteran {
             }
         }
 
-        trail(dt, b.seabed, current, movers, others)
-    }
-
-    /// Two bells cannot be in one place.
-    private func keepClear(of o: Jellyfish) {
-        let d = o.pos - pos, dist = simd_length(d)
-        let room = 0.5 * (size + o.size)
-        guard dist < room else { return }
-        let push = (dist > 1e-4 ? d / dist : V3(1, 0, 0)) * ((room - dist) * 0.5)
-        pos -= push
-        o.pos += push
+        trail(dt, b.seabed, current, bodies)
     }
 
     // MARK: what hangs from it
@@ -665,8 +637,11 @@ final class Jellyfish: Veteran {
         return pos + off + axis * (below - margin)
     }
 
-    private func trail(_ dt: Float, _ seabed: Seabed, _ still: V3, _ movers: [Mover], _ others: [Jellyfish]) {
+    private func trail(_ dt: Float, _ seabed: Seabed, _ still: V3, _ bodies: [Body]) {
         let M = Jellyfish.rings
+        // only those near enough to be in the way of what hangs from it
+        let near = bodies.filter { simd_length($0.pos - pos) < 2 * span + $0.reach + $0.radius }
+        let dragging = bodies.filter { $0.species != Jellyfish.species.key }.map { (at: $0.pos, vel: $0.vel) }
         age += dt
         if age > 4000 { age -= 4000 }
         flutter += dt * (0.12 + 0.5 * simd_length(vel) / size)
@@ -682,7 +657,7 @@ final class Jellyfish: Veteran {
             for k in 1..<n {
                 let u = Float(k) / Float(n - 1)
                 var w = flow(from[k], still)
-                for m in movers { w += m.vel * (0.6 * exp(-simd_length_squared(from[k] - m.pos) / 0.15)) }
+                for o in dragging { w += o.vel * (0.6 * exp(-simd_length_squared(from[k] - o.at) / 0.15)) }
                 // the water is never quite still, and each strand is in a little of it that is its own
                 let q = from[k] * (5 / size)
                 let ph = s.phase
@@ -717,8 +692,7 @@ final class Jellyfish: Veteran {
             }
             for k in 1..<n {
                 var p = clearOfBell(s.p[k], margin: rad)
-                for m in movers { if let q = m.pushOut(p, margin: rad) { p = q } }
-                for o in others { if let q = o.pushOutOfBell(p, margin: rad) { p = q } }
+                for o in near { if let q = o.clear(p, margin: rad) { p = q } }
                 p.y = max(p.y, seabed.height(p.x, p.z) + rad)
                 s.p[k] = p
                 var v = (p - from[k]) / dt

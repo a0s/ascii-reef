@@ -87,7 +87,12 @@ final class ReefScene {
     private let commons: Commons
     /// who of them is in the water now, and what is not theirs to say about themselves
     private var guests: [Creature] = []
-    private var guestTags: [(key: String, id: Int, heft: Float, onFloor: Bool, veteran: Bool, k: Int)] = []
+    private var guestTags: [(key: String, id: Int, heft: Float, onFloor: Bool, k: Int)] = []
+    /// each guest's trunk as the keeping apart takes it, and how far inside each edge of the room it was before anyone
+    /// was pushed
+    private var trunks: [(facing: V3, radius: Float, reach: Float, heft: Float, walks: Bool, leash: Room.Leash)] = []
+    /// and where each is while they are pushed apart
+    private var spots: [V3] = []
     /// who draws with each object id: an index into `owners`, -1 for nobody
     private var ownerAt: [Int32] = []
     private var owners: [Creature] = []
@@ -101,8 +106,10 @@ final class ReefScene {
     private let stirred = Stirred()
     /// the day outside, as whoever shows the scene says
     var clock = Clock()
-    /// where the added species may be
+    /// where the animals may be
     private(set) lazy var room = place.room
+    /// For the checks: every time the animals are shown to one another, what they were shown.
+    var bodiesShown: (([Body]) -> Void)?
     private var glowA: [V3]
     private var glowB: [V3]
     private var lit: [V3]
@@ -207,8 +214,8 @@ final class ReefScene {
             for (i, a) in t.active.enumerated() {
                 let k = ownerFrom[n] + i
                 guests.append(a)
-                guestTags.append((t.species.key, t.firstId + i, t.species.heft, t.species.realm == .floor, t.veteran != nil, k))
-                movers.append(t.veteran != nil ? a : kept[k])
+                guestTags.append((t.species.key, t.firstId + i, t.species.heft, t.species.realm == .floor, k))
+                movers.append(kept[k])
                 if t.veteran?.dragsFans == true { dragging.append((kept[k].pos, kept[k].vel)) }
             }
         }
@@ -236,25 +243,24 @@ final class ReefScene {
             let k = kept[tag.k]
             bodies.append(Body(species: tag.key, id: tag.id, pos: k.pos, vel: k.vel, facing: Kept.unit(g.facing), size: Kept.measure(g.size),
                                radius: Kept.measure(g.radius), reach: Kept.measure(g.reach), heft: tag.heft, onFloor: tag.onFloor,
-                               alarm: clamp01(g.alarm), mood: g.mood, mover: tag.veteran ? g : k))
+                               alarm: clamp01(g.alarm), mood: g.mood))
         }
+        bodiesShown?(bodies)
         return World(time: time, clock: clock, scene: kind, room: room, current: place.current(time), bodies: bodies,
                      light: shadows.light.toward, stirred: stirred)
     }
 
-    /// A species' turn: told afresh where everyone is now, then those that came with the project make room among
-    /// themselves their own way.
+    /// A species' turn, told afresh where everyone is now.
     private func step(_ t: Troupe, _ h: Float) {
         let active = t.active
         guard !active.isEmpty else { return }
         let world = makeWorld()
         for a in active { a.step(dt: h, world: world) }
-        t.veteran?.makeRoom(t, world: world)
         for tag in guestTags { kept[tag.k].check() }
     }
 
-    /// Once everyone has stepped: the added ones are kept out of everyone, the silt they raised goes up, the sand gives
-    /// where it was dug into, and what they did is heard.
+    /// Once everyone has stepped: they are kept out of one another and in the room, the silt they raised goes up, the
+    /// sand gives where it was dug into, and what they did is heard.
     private func afterGuests() {
         keepGuestsApart()
         stirred.drain { at, force, dig in
@@ -270,95 +276,76 @@ final class ReefScene {
         }
     }
 
-    /// An animal of an added species cannot be where anyone else is. Each is a rod from its front to its back with
-    /// some thickness; where two go into each other both are pushed out along the line between them, the lighter
-    /// the further, and one that walks only along the floor. Then each is put back into the room. Two that came
-    /// with the project are left to their own passes.
+    /// No animal can be where another is. Each is a rod from its front to its back with some thickness, of two that
+    /// walk a ring on the floor; where two go into each other both are pushed out along the line between them, the
+    /// lighter the further, and what one does not move, because it will not or the room holds it, the other does. Pairs
+    /// in a fixed order, a few times over while anyone is still pushed. The room holds a walker on its floor, and a
+    /// swimmer within what nothing may pass and no further past any edge of the picture than it already was: nobody is
+    /// pushed out of it by another, and nobody who went out of it on its own is pulled in.
     private func keepGuestsApart() {
-        guard guestTags.contains(where: { !$0.veteran }) else { return }
+        trunks.removeAll(keepingCapacity: true)
+        spots.removeAll(keepingCapacity: true)
+        for (g, tag) in zip(guests, guestTags) {
+            let radius = Kept.measure(g.radius), at = kept[tag.k].pos
+            let leash = tag.onFloor ? Room.Leash(floor: 0, ceiling: 0, side: 0, back: 0, front: 0) : room.leash(at, radius: radius)
+            trunks.append((Kept.unit(g.facing), radius, Kept.measure(g.reach), tag.heft, tag.onFloor, leash))
+            spots.append(at)
+        }
+        for i in guests.indices { putBack(i) }
         for _ in 0..<4 {
             var pushed = false
-            for i in guests.indices where !guestTags[i].veteran {
-                for j in guests.indices where guestTags[j].veteran || j > i {
-                    if part(i, j) { pushed = true }
-                }
-            }
-            for (k, g) in guests.enumerated() where !guestTags[k].veteran {
-                let at = kept[guestTags[k].k].pos, radius = Kept.measure(g.radius)
-                let to: V3
-                if guestTags[k].onFloor {
-                    let s = room.stand(at, radius: radius)
-                    to = V3(s.x, at.y, s.z)
-                } else {
-                    to = room.fit(at, radius: radius)
-                }
-                if to != at { g.shove(to - at) }
+            for i in guests.indices {
+                for j in (i + 1)..<guests.count where part(i, j) { pushed = true }
             }
             if !pushed { break }
         }
         for tag in guestTags { kept[tag.k].check() }
     }
 
-    /// Pushes two apart if they are in one another; true if they were.
+    private func putBack(_ i: Int) {
+        let at = spots[i], t = trunks[i]
+        // the clam is not solid to anyone yet
+        let to = t.walks ? room.onFloor(at, radius: t.radius) : room.contain(room.keep(at, t.leash), radius: 0, solids: false)
+        guard to != at else { return }
+        guests[i].shove(to - at)
+        spots[i] = kept[guestTags[i].k].pos
+    }
+
+    /// Pushes two apart if they are more than a hair in one another; true if they were.
     private func part(_ i: Int, _ j: Int) -> Bool {
-        let ga = guests[i], gb = guests[j], ta = guestTags[i], tb = guestTags[j]
-        let a = (pos: kept[ta.k].pos, facing: Kept.unit(ga.facing), radius: Kept.measure(ga.radius), reach: Kept.measure(ga.reach),
-                 heft: ta.heft, onFloor: ta.onFloor)
-        let b = (pos: kept[tb.k].pos, facing: Kept.unit(gb.facing), radius: Kept.measure(gb.radius), reach: Kept.measure(gb.reach),
-                 heft: tb.heft, onFloor: tb.onFloor)
-        let (pa, pb) = ReefScene.nearest(a.pos + a.facing * a.reach, a.pos - a.facing * a.reach,
-                                         b.pos + b.facing * b.reach, b.pos - b.facing * b.reach)
-        var d = pb - pa
-        if a.onFloor && b.onFloor { d.y = 0 }
-        let dist = simd_length(d), room = a.radius + b.radius
-        guard dist < room else { return false }
-        let away = dist > 1e-4 ? d / dist : (a.onFloor && b.onFloor ? V3(1, 0, 0) : V3(0, 1, 0))
-        let all = away * (room - dist)
+        let pa = spots[i], pb = spots[j], a = trunks[i], b = trunks[j]
+        let walkers = a.walks && b.walks
+        var apart = pb - pa
+        if walkers { apart.y = 0 }
+        let room = a.radius + b.radius
+        let far = room + a.reach + b.reach
+        guard simd_length_squared(apart) < far * far else { return false }
+        let (ca, cb) = closest(pa + a.facing * a.reach, pa - a.facing * a.reach, pb + b.facing * b.reach, pb - b.facing * b.reach)
+        var d = cb - ca
+        if walkers { d.y = 0 }
+        let dist = simd_length(d)
+        guard dist < room - ReefScene.skin else { return false }
+        let away = dist > 1e-4 ? d / dist : (walkers ? V3(1, 0, 0) : V3(0, 1, 0))
+        // pushed to the skin, not past it: a resting touch is held still, not shaken
+        let all = away * (room - ReefScene.skin - dist)
         let both = a.heft + b.heft
         let share = both > 0 ? b.heft / both : 0.5
-        var ma = all * -share
-        var mb = all * (1 - share)
-        // what the one on the floor cannot do, the other does
-        if a.onFloor && !b.onFloor {
-            ma.y = 0
-            mb.y = all.y
-        } else if b.onFloor && !a.onFloor {
-            mb.y = 0
-            ma.y = -all.y
-        }
-        ga.shove(ma)
-        gb.shove(mb)
+        let left = shove(i, all * -share)
+        let back = shove(j, all * (1 - share) - left)
+        if simd_length_squared(back) > 1e-12 { _ = shove(i, -back) }
         return true
     }
 
-    /// The nearest points of two segments, either of which may be a single point.
-    private static func nearest(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> (V3, V3) {
-        let d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2
-        let a = simd_dot(d1, d1), e = simd_dot(d2, d2), f = simd_dot(d2, r)
-        let tiny: Float = 1e-8
-        if a <= tiny && e <= tiny { return (p1, p2) }
-        var s: Float = 0, t: Float = 0
-        if a <= tiny {
-            t = clamp01(f / e)
-        } else {
-            let c = simd_dot(d1, r)
-            if e <= tiny {
-                s = clamp01(-c / a)
-            } else {
-                let b = simd_dot(d1, d2)
-                let den = a * e - b * b
-                s = den > tiny ? clamp01((b * f - c * e) / den) : 0
-                t = (b * s + f) / e
-                if t < 0 {
-                    t = 0
-                    s = clamp01(-c / a)
-                } else if t > 1 {
-                    t = 1
-                    s = clamp01((b - c) / a)
-                }
-            }
-        }
-        return (p1 + d1 * s, p2 + d2 * t)
+    /// how far two may be in one another and stay as they are
+    private static let skin: Float = 0.002
+
+    /// Moves one by this much as far as it lets itself be moved and the room lets it go; what it did not move.
+    private func shove(_ i: Int, _ by: V3) -> V3 {
+        let was = spots[i]
+        guests[i].shove(by)
+        spots[i] = kept[guestTags[i].k].pos
+        putBack(i)
+        return by - (spots[i] - was)
     }
 
     /// Silt goes up from the sand at a place, and grains when it was dug into.
@@ -675,8 +662,8 @@ final class ReefScene {
     }
 }
 
-/// An animal as the scene keeps an eye on it: the last place it was that was a place at all, and, for an added
-/// species, how the others and the place see it move: never a number that is not one, or out of all measure.
+/// An animal as the scene keeps an eye on it: the last place it was that was a place at all, and how the others and
+/// the place see it move: never a number that is not one, or out of all measure.
 private final class Kept: Mover {
     let animal: Creature
     private var last: V3

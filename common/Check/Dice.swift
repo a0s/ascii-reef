@@ -53,8 +53,8 @@ func checkFansChangeNobody() {
 
 /// One more animal in the water changes what nobody else does until it comes near them. To a reef and an aquarium of
 /// five fish and five crabs come a jellyfish, or a probe: every fish and every crab is in the same place to the bit,
-/// tick by tick, as long as no newcomer has come within touch of one of them (a jellyfish's bell within the room it
-/// keeps from a fish's spine, a probe's trunk within another's, each with a hundredth to spare). Of eight seeds, one at
+/// tick by tick, as long as no newcomer has come within touch of one of them (its trunk within another's, with a
+/// hundredth to spare). Of eight seeds, one at
 /// least keeps them apart for a second or more. Returns the longest any did, in seconds, of a minute.
 func checkNewcomersChangeNobody() -> Float {
     let keys = [Fish.species.key, Crab.species.key]
@@ -112,18 +112,10 @@ private func near(_ scene: ReefScene, _ key: String) -> Bool {
     let others = [Fish.species.key, Crab.species.key].flatMap { scene.troupe($0)?.active.map { $0 } ?? [] }
     for a in scene.troupe(key)?.active ?? [] {
         for b in others {
-            if a is Jellyfish {
-                guard b is Fish else { continue }
-                // the jellyfish keeps its bell this far from a fish's spine
-                let spine = b.facing * (0.45 * b.size)
-                let along = clampf(simd_dot(a.pos - b.pos, spine) / simd_length_squared(spine), -1, 1)
-                if simd_length(a.pos - (b.pos + spine * along)) < 0.2 * b.size + 0.42 * a.size + 0.01 { return true }
-            } else {
-                let fa = norm(a.facing, V3(1, 0, 0)) * a.reach, fb = norm(b.facing, V3(1, 0, 0)) * b.reach
-                let (pa, pb) = closest(a.pos + fa, a.pos - fa, b.pos + fb, b.pos - fb)
-                let gap = simd_length(pb - pa)
-                if gap < a.radius + b.radius + 0.01 { return true }
-            }
+            let fa = norm(a.facing, V3(1, 0, 0)) * a.reach, fb = norm(b.facing, V3(1, 0, 0)) * b.reach
+            let (pa, pb) = closest(a.pos + fa, a.pos - fa, b.pos + fb, b.pos - fb)
+            let gap = simd_length(pb - pa)
+            if gap < a.radius + b.radius + 0.01 { return true }
         }
     }
     return false

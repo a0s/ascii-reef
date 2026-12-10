@@ -70,39 +70,6 @@ final class Fish: Veteran {
         update(dt: dt, t: world.time, rng: &dice, bounds: b)
     }
 
-    /// Two fish cannot be in one place: where their bodies, taken as a rod from snout to tail with some
-    /// thickness, would go into each other, each is pushed half the way out.
-    static func makeRoom(_ troupe: Troupe, world: World) {
-        let fish = troupe.active.compactMap { $0 as? Fish }
-        guard fish.count > 1 else { return }
-        for i in 0..<fish.count - 1 {
-            for j in (i + 1)..<fish.count {
-                let a = fish[i], b = fish[j]
-                let ra = 0.45 * a.size, rb = 0.45 * b.size
-                let (pa, pb) = closest(a.pos + a.F * ra, a.pos - a.F * ra, b.pos + b.F * rb, b.pos - b.F * rb)
-                let d = pb - pa, dist = simd_length(d)
-                let room = 0.27 * (a.size + b.size)
-                guard dist < room else { continue }
-                let away = dist > 1e-4 ? d / dist : V3(0, 1, 0)
-                let push = away * ((room - dist) * 0.5)
-                a.pos -= push
-                b.pos += push
-            }
-        }
-    }
-
-    /// The nearest points of two segments.
-    private static func closest(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> (V3, V3) {
-        let d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2
-        let a = simd_dot(d1, d1), e = simd_dot(d2, d2), f = simd_dot(d2, r)
-        let c = simd_dot(d1, r), b = simd_dot(d1, d2)
-        let den = a * e - b * b
-        var s = den > 1e-6 ? clampf((b * f - c * e) / den, 0, 1) : 0
-        var t = (b * s + f) / e
-        if t < 0 { t = 0; s = clampf(-c / a, 0, 1) } else if t > 1 { t = 1; s = clampf((b - c) / a, 0, 1) }
-        return (p1 + d1 * s, p2 + d2 * t)
-    }
-
     // half height of the body along its length (0 = nose, 1 = root of the tail)
     private static let profS: [Float] = [0, 0.02, 0.06, 0.12, 0.20, 0.30, 0.42, 0.55, 0.68, 0.80, 0.90, 1.0]
     private static let profH: [Float] = [0, 0.074, 0.124, 0.168, 0.206, 0.236, 0.248, 0.236, 0.194, 0.132, 0.086, 0.070]

@@ -246,13 +246,10 @@ final class Crab: Veteran {
         if knob == "outline" { outlinedLegs = word == "outlined" }
     }
 
-    /// Round the others where they stand now; what it did to the sand is done at once.
+    /// Round the others that walk, where they stood when this tick began; what it did to the sand is done at once.
     func step(dt: Float, world: World) {
         var ground = commons.place.ground
-        let bodies = world.bodies
-        for k in bodies.indices where bodies[k].id != id && bodies[k].species == Crab.species.key {
-            ground.blocks.append((bodies[k].mover.pos, 0.85 * (W + bodies[k].size) + 0.1))
-        }
+        for b in world.bodies where b.id != id && b.onFloor { ground.blocks.append((b.pos, 0.85 * (W + b.size) + 0.1)) }
         update(dt: dt, t: world.time, rng: &dice, ground: ground, world: world)
         for s in stirs {
             world.sound(s.kind.rawValue, at: s.at, force: s.force)
@@ -272,21 +269,6 @@ final class Crab: Veteran {
             force = 0.15 + 0.3 * force
         }
         world.stir(at: s.at, force: force, dig: s.kind == .dig)
-    }
-
-    /// Two shells cannot be in one place.
-    static func makeRoom(_ troupe: Troupe, world: World) {
-        let afoot = troupe.active.compactMap { $0 as? Crab }
-        for (i, a) in afoot.enumerated() {
-            for b in afoot[(i + 1)...] {
-                let d = V3(b.pos.x - a.pos.x, 0, b.pos.z - a.pos.z), dist = simd_length(d)
-                let room = 0.62 * (a.W + b.W)
-                guard dist < room else { continue }
-                let push = (dist > 1e-4 ? d / dist : V3(1, 0, 0)) * ((room - dist) * 0.5)
-                a.shove(-push)
-                b.shove(push)
-            }
-        }
     }
 
     /// Put down at one of the places it goes to, facing any way, with not long to stay there.
@@ -552,6 +534,9 @@ final class Crab: Veteran {
                     target = V3(b.at.x, target.y, b.at.z) + away * b.r
                 }
             }
+            // and on the floor it can stand on
+            target.z = clampf(target.z, g.zBack, g.zFront)
+            target.x = clampf(target.x, -g.reach(target.z), g.reach(target.z))
         }
         var to = V3(target.x - pos.x, 0, target.z - pos.z)
         var dist = simd_length(to)
@@ -1026,7 +1011,7 @@ final class Crab: Veteran {
         }
     }
 
-    /// Moved bodily by another crab that is where it is: its feet catch up.
+    /// Moved bodily by another that is where it is, along the floor only: its feet catch up.
     func shove(_ by: V3) {
         pos += V3(by.x, 0, by.z)
     }
