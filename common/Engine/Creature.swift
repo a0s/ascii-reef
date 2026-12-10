@@ -28,7 +28,7 @@ struct Species {
     let names: String
     /// "Seahorse", on its box in the options windows
     let title: String
-    /// One sentence for a tooltip and the settings file: "The seahorse: it holds on to the grass with its tail."
+    /// One sentence for a tooltip and the settings file: "The seahorse: it swims upright and snaps up food."
     let about: String
     /// whether it swims or walks
     let realm: Realm

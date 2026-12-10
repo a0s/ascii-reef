@@ -421,7 +421,7 @@ it opens a pull request. [docs/CREATURES.md](docs/CREATURES.md) is what an
 animal is written against. Those that came in so far:
 
 <!-- One line each, newest last:
-- **The seahorse** (`seahorse`, the reef and the aquarium): it holds on to the grass with its tail. By @login, #123.
+- **The seahorse** (`seahorse`, the reef and the aquarium): it swims upright and snaps up food. By @login.
 -->
 
 ## Working on the code
