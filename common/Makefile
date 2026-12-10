@@ -2,7 +2,7 @@
 # `make -C common frames` prints a hash of every scene's frames, to compare before and after a change.
 # `build/check cells DIR` and `build/check celldiff A B` say, cell by cell, what a change did to the picture.
 # `build/check metrics SEEDS MINUTES` measures what the animals do; `build/check metrics-diff A B` compares two of those.
-# `make shots NAME=<key>` and `make creature NAME=<key>` show one animal (see below).
+# `make shots NAME=<key>`, `make mesh NAME=<key>` and `make creature NAME=<key>` show one animal (see below).
 ifeq ($(shell uname -s),Darwin)
 SWIFTC ?= xcrun swiftc
 else
@@ -18,7 +18,7 @@ FORBIDDEN := CellBuffer ReefScene Mirror( Unmanaged unsafeBitCast withUnsafe .pl
 	Veteran Commons Habitat Seabed SwimBounds CrabGround Troupe .mover
 SPECIES := $(filter-out Creatures/All.swift,$(wildcard Creatures/*.swift))
 
-.PHONY: check lint frames clean shots creature
+.PHONY: check lint frames clean shots mesh creature
 
 check: lint build/check
 	build/check
@@ -45,6 +45,12 @@ frames: build/check
 shots: build/check
 	@[ -n "$(NAME)" ] || { echo "make shots NAME=<key>"; exit 2; }
 	build/check shots $(NAME) ../shots/$(NAME)
+
+# `make mesh NAME=<key>`: into shots/<key>/mesh/, the triangles, threads and dots it draws, seen from five sides at
+# three moments, a pixel to a cell, and a sheet of them all
+mesh: build/check
+	@[ -n "$(NAME)" ] || { echo "make mesh NAME=<key>"; exit 2; }
+	build/check mesh $(NAME) ../shots/$(NAME)/mesh
 
 creature:
 	@[ -n "$(NAME)" ] || { echo "make creature NAME=<key>"; exit 2; }

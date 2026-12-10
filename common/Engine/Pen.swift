@@ -7,29 +7,44 @@ struct Pen {
     let cam: Camera
     private let buf: CellBuffer
     private let ids: Ids
+    private let log: Log?
 
-    init(_ buf: CellBuffer, _ cam: Camera, ids: Ids) {
+    init(_ buf: CellBuffer, _ cam: Camera, ids: Ids, log: Log? = nil) {
         self.buf = buf
         self.cam = cam
         self.ids = ids
+        self.log = log
     }
 
     /// A triangle of points projected with `cam`. `part` is one of `Species.parts`, from 0: each part gets a rim of
     /// its own where it lies on another.
     @inline(__always) func surface(_ a: Vtx, _ b: Vtx, _ c: Vtx, part: Int = 0) {
         buf.tri(a, b, c, mat: Mat.creature, oid: ids.oid(part))
+        log?.marks.append(.surface(a, b, c, part: part))
     }
 
     /// A line thinner than a cell between two projected points, its light going from `lumA` to `lumB`: it keeps a
     /// limb narrower than a cell from breaking up.
     @inline(__always) func thread(_ a: V3, _ b: V3, lumA: Float, lumB: Float, par: V3, part: Int = 0) {
         buf.thread(a, b, mat: Mat.creature, oid: ids.oid(part), lumA: lumA, lumB: lumB, par: par)
+        log?.marks.append(.thread(a, b, lumA: lumA, lumB: lumB, par: par, part: part))
     }
 
     /// One cell at a projected point, for a feature smaller than a cell. It is kept a little nearer than it is, so
     /// that it shows on the surface it sits on: see `CellBuffer.dot`.
     @inline(__always) func dot(_ s: V3, lum: Float, par: V3, part: Int = 0) {
         buf.dot(s, mat: Mat.creature, oid: ids.oid(part), lum: lum, par: par)
+        log?.marks.append(.dot(s, lum: lum, par: par, part: part))
+    }
+
+    /// Everything a pen was given, in order, besides drawing it: for `make mesh`, which shows the triangles themselves.
+    final class Log {
+        enum Mark {
+            case surface(Vtx, Vtx, Vtx, part: Int)
+            case thread(V3, V3, lumA: Float, lumB: Float, par: V3, part: Int)
+            case dot(V3, lum: Float, par: V3, part: Int)
+        }
+        var marks: [Mark] = []
     }
 
     /// The object ids of one animal: its parts in order, in one run.

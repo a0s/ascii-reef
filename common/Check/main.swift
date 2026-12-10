@@ -81,6 +81,8 @@ case "metrics-diff" where (3...4).contains(arguments.count):
     exit(diffMetrics(arguments[1], arguments[2], tolerances: arguments.count == 4 ? arguments[3] : nil))
 case "shots" where arguments.count == 3:
     exit(writeShots(arguments[1], arguments[2]))
+case "mesh" where arguments.count == 3:
+    exit(writeMesh(arguments[1], arguments[2]))
 case "fields" where arguments.count == 1:
     printFields()
     exit(0)

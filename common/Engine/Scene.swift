@@ -185,6 +185,12 @@ final class ReefScene {
     /// The troupe of a species, by its key.
     func troupe(_ key: String) -> Troupe? { troupes.first { $0.species.key == key } }
 
+    /// What the animals would be told now: for drawing one of them with an eye of one's own, as `make mesh` does.
+    func worldNow() -> World {
+        cast()
+        return makeWorld()
+    }
+
     /// The index in `Creatures.all` of the species whose animal owns the object id drawn at cell `i`, or nil.
     func speciesIndex(ofCell i: Int) -> Int? {
         let k = Int(buf.oid[i])

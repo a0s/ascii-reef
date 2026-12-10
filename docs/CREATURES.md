@@ -122,6 +122,12 @@ pair of keys for each of its sliders (`[` `]`, `,` `.`, `;` `'`, `<` `>`, `{` `}
 `home` with three of it there, and `closeup.png` of it alone, at seed 7, 1512×982. They are drawn on the processor
 with a font of the project's own, so they work on Linux with no window server.
 
+`make -C common mesh NAME=<key>` shows it before it becomes characters, into `shots/<key>/mesh/`: alone where the
+close-up has it, at seed 7, 4, 8 and 12 s in, from the front, its left, behind, above and front left above, at one
+distance that holds all of it. Each view is drawn a pixel to a cell, 1000 across, from what its pen was given:
+`*-mesh.png` with a hue for each part shaded by `lum`, the triangles' edges dark, threads as lines and dots as discs,
+and `*-colour.png` in the colours its `cell` gives, glyphs left out. `sheet.png` has them all side by side.
+
 ## A worked example
 
 A comb jelly: an oval body that drifts from place to place and turns away from anything larger. It passes `make -C
