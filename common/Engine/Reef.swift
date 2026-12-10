@@ -7,7 +7,7 @@ import simd
 final class Reef: Habitat {
     let seabed: Seabed
     let anemone: Anemone
-    private(set) var cam = Camera()
+    var cam = Camera()
     var movers: [Mover] = []
     /// what the room is made of: half the width of the picture and its top at the anemone's depth, the eye there, the
     /// nearest the floor a walker has comes, and where each realm begins

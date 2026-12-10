@@ -255,6 +255,15 @@ going on from there (`HOUR=2` for the night), `SEED=3` from another seed, and `A
 scenes of its home; each picture is named for what was given, as `reef-at8-hour6.png`. Together:
 `make -C common shots NAME=<key> AT=8 HOUR=6 SEED=3 ALONE=1`.
 
+`make -C common mesh NAME=<key>` shows it before it becomes characters, into `shots/<key>/mesh/`: alone where the
+close-up has it, at seed 7, 4, 8 and 12 s in, from the front, its left, behind, above and front left above, at one
+distance that holds all of it. Each view is drawn a pixel to a cell, 1000 across, from what its pen was given:
+`*-mesh.png` with a hue for each part shaded by `lum`, the triangles' edges dark, threads as lines and dots as discs,
+and `*-colour.png` in the colours its `cell` gives, glyphs left out. `*-eye-ascii.png` is the close-up in characters
+as the saver draws it, looking where its eye looks and from as far, but the animal in the middle and the ball that holds
+all of it 0.9 of the picture's height across, whatever its size: one animal next to another comes out the same size.
+`sheet.png` has them all side by side.
+
 ## A worked example
 
 A comb jelly: an oval body that drifts from place to place and turns away from anything larger. It passes `make -C

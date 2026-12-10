@@ -86,6 +86,8 @@ case "shots" where arguments.count >= 3:
         exit(2)
     }
     exit(writeShots(arguments[1], arguments[2], shot))
+case "mesh" where arguments.count == 3:
+    exit(writeMesh(arguments[1], arguments[2]))
 case "fields" where arguments.count == 1:
     printFields()
     exit(0)
