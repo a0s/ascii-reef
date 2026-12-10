@@ -64,8 +64,8 @@ struct Room {
     /// Where the floor is out of sight, the lowest height in the picture at this depth; nil where the floor is in sight.
     func bottom(_ z: Float) -> Float? { deep.map { eye.y - $0 * max(eye.z - z, 1) / eye.z } }
 
-    /// The highest solid surface here: the floor, or the top of something that stands on it.
-    func over(_ x: Float, _ z: Float) -> Float { max(floor(x, z), solids.top(x, z) ?? -.greatestFiniteMagnitude) }
+    /// The highest solid surface here: the sand, or the top of something that stands on it.
+    func over(_ x: Float, _ z: Float) -> Float { max(sand(x, z), solids.top(x, z) ?? -.greatestFiniteMagnitude) }
 
     /// The highest a point may be at this depth: the top of the picture, or the water's surface in a tank.
     func ceiling(_ z: Float) -> Float {
@@ -151,6 +151,15 @@ struct Room {
     /// Where a ball of this radius at `p` is pushed to, out of what stands on the floor and is not part of it; nil if it
     /// is in none of it.
     func clear(_ p: V3, radius: Float) -> V3? { solids.clear(p, radius: Room.measure(radius)) }
+
+    /// How far a trunk from `a` to `b`, this thick, is to be moved to be out of what stands on the floor: the way out
+    /// nearest to hand but never down, and for one that walks across the floor only; nil if it is in none of it.
+    func clear(_ a: V3, _ b: V3, radius: Float, walks: Bool) -> V3? {
+        solids.clear(a, b, radius: Room.measure(radius), level: walks)
+    }
+
+    /// How deep a trunk from `a` to `b`, this thick, is in what stands on the floor; 0 or less where it is in none.
+    func depth(_ a: V3, _ b: V3, radius: Float) -> Float { solids.depth(a, b, radius: Room.measure(radius)) }
 
     /// The point on the sand nearest to `p` where a walker of this radius is still in the picture.
     func stand(_ p: V3, radius: Float = 0) -> V3 {
@@ -247,16 +256,104 @@ final class Solids {
         return best
     }
 
-    /// A ball in one of them is lifted straight up onto it: never into the sand, nor out through the glass.
+    /// A ball in one of them is lifted straight up until it rests on it: never into the sand, nor out through the glass.
     func clear(_ p: V3, radius: Float) -> V3? {
         var q = p, moved = false
-        for s in all {
-            let room = s.half + V3(repeating: radius)
-            let d = (q - s.mid) / room
-            guard simd_length_squared(d) < 1 else { continue }
-            q.y = s.mid.y + room.y * max(1 - d.x * d.x - d.z * d.z, 0).squareRoot() + 1e-4
+        for s in all where Solids.gap(q, s) < radius {
+            // along a vertical the gap only falls and then rises: one height between where it is that much
+            var lo = q.y, hi = max(q.y, s.mid.y + s.half.y + radius)
+            for _ in 0..<24 {
+                let m = (lo + hi) / 2
+                if Solids.gap(V3(q.x, m, q.z), s) < radius { lo = m } else { hi = m }
+            }
+            q.y = hi + 1e-4
             moved = true
         }
         return moved ? q : nil
+    }
+
+    func clear(_ a: V3, _ b: V3, radius: Float, level: Bool) -> V3? {
+        var by = V3.zero, moved = false
+        for s in all where Solids.near(a, b, radius, s) {
+            let (gap, u) = Solids.nearest(a + by, b + by, s)
+            guard gap < radius else { continue }
+            var out = (lerp(a, b, u) + by - s.mid) / (s.half * s.half)
+            out.y = level ? 0 : max(out.y, 0)
+            let way = simd_length_squared(out) > 1e-12 ? norm(out) : (level ? V3(1, 0, 0) : V3(0, 1, 0))
+            // moved along one way the gap of a straight trunk only falls and then rises too
+            var lo: Float = 0, hi = 2 * (max(s.half.x, s.half.y, s.half.z) + radius) + simd_length(b - a)
+            for _ in 0..<20 {
+                let m = (lo + hi) / 2
+                if Solids.nearest(a + by + way * m, b + by + way * m, s).gap < radius { lo = m } else { hi = m }
+            }
+            by += way * (hi + 1e-4)
+            moved = true
+        }
+        return moved ? by : nil
+    }
+
+    func depth(_ a: V3, _ b: V3, radius: Float) -> Float {
+        var most = -Float.greatestFiniteMagnitude
+        for s in all where Solids.near(a, b, radius, s) { most = max(most, radius - Solids.nearest(a, b, s).gap) }
+        return most
+    }
+
+    /// whether a trunk is near enough to one to look closer
+    private static func near(_ a: V3, _ b: V3, _ radius: Float, _ s: (mid: V3, half: V3)) -> Bool {
+        let ab = b - a, l = simd_length_squared(ab)
+        let u = l > 1e-12 ? clampf(simd_dot(s.mid - a, ab) / l, 0, 1) : 0
+        let reach = max(s.half.x, s.half.y, s.half.z) + radius
+        return simd_length_squared(a + ab * u - s.mid) < reach * reach
+    }
+
+    /// The point of a trunk nearest to one, as a share of the way from `a` to `b`, and how far that is from it: the gap
+    /// along a straight line falls and then rises, so a golden section finds it.
+    private static func nearest(_ a: V3, _ b: V3, _ s: (mid: V3, half: V3)) -> (gap: Float, u: Float) {
+        let k: Float = 0.618034
+        var lo: Float = 0, hi: Float = 1
+        var u1 = hi - k, u2 = lo + k
+        var g1 = gap(lerp(a, b, u1), s), g2 = gap(lerp(a, b, u2), s)
+        for _ in 0..<18 {
+            if g1 < g2 {
+                hi = u2; u2 = u1; g2 = g1
+                u1 = hi - k * (hi - lo); g1 = gap(lerp(a, b, u1), s)
+            } else {
+                lo = u1; u1 = u2; g1 = g2
+                u2 = lo + k * (hi - lo); g2 = gap(lerp(a, b, u2), s)
+            }
+        }
+        var best = g1 < g2 ? (g1, u1) : (g2, u2)
+        for u: Float in [0, 1] {
+            let g = gap(lerp(a, b, u), s)
+            if g < best.0 { best = (g, u) }
+        }
+        return (best.0, best.1)
+    }
+
+    /// How far `p` is from the surface of one, below 0 inside it: the nearest point of the surface as David Eberly
+    /// finds it, by halving the one root between two bounds.
+    static func gap(_ p: V3, _ s: (mid: V3, half: V3)) -> Float {
+        let d = p - s.mid
+        // longest axis first
+        var a = (Double(s.half.x), Double(abs(d.x))), b = (Double(s.half.y), Double(abs(d.y)))
+        var c = (Double(s.half.z), Double(abs(d.z)))
+        if a.0 < b.0 { swap(&a, &b) }
+        if b.0 < c.0 { swap(&b, &c) }
+        if a.0 < b.0 { swap(&a, &b) }
+        let e0 = a.0, y0 = max(a.1, 1e-9), e1 = b.0, y1 = max(b.1, 1e-9), e2 = c.0, y2 = max(c.1, 1e-9)
+        let z0 = y0 / e0, z1 = y1 / e1, z2 = y2 / e2
+        let g = z0 * z0 + z1 * z1 + z2 * z2 - 1
+        let r0 = (e0 / e2) * (e0 / e2), r1 = (e1 / e2) * (e1 / e2)
+        let n0 = r0 * z0, n1 = r1 * z1
+        var lo = z2 - 1, hi = g < 0 ? 0 : (n0 * n0 + n1 * n1 + z2 * z2).squareRoot() - 1
+        var t = (lo + hi) / 2
+        for _ in 0..<48 {
+            t = (lo + hi) / 2
+            let f0 = n0 / (t + r0), f1 = n1 / (t + r1), f2 = z2 / (t + 1)
+            if f0 * f0 + f1 * f1 + f2 * f2 > 1 { lo = t } else { hi = t }
+        }
+        let x0 = r0 * y0 / (t + r0) - y0, x1 = r1 * y1 / (t + r1) - y1, x2 = y2 / (t + 1) - y2
+        let gap = (x0 * x0 + x1 * x1 + x2 * x2).squareRoot()
+        return Float(g < 0 ? -gap : gap)
     }
 }

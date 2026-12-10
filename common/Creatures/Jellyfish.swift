@@ -355,11 +355,11 @@ final class Jellyfish: Veteran {
 
     // MARK: where it goes
 
-    /// As low as it keeps: what hangs from it clear of the sand, and where there is an anemone, over its
+    /// As low as it keeps: what hangs from it clear of the sand or the clam, and where there is an anemone, over its
     /// arms or, further back, over where the eye sees them.
     func low(_ x: Float, _ z: Float) -> Float {
         let hang = 0.3 * size + 0.35 * max(tentacleLength, armLength)
-        var floor = space.sand(x, z)
+        var floor = space.over(x, z)
         if let anemone = space.landmarks(.shelter).first {
             let eye = space.eye
             let k = max(eye.z - z, 1) / eye.z

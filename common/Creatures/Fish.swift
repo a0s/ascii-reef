@@ -752,10 +752,10 @@ private struct Water {
         return V3(clampf(p.x, -xr, xr), min(max(p.y, room.floor(p.x, p.z) + yLo), ceiling(p.z)), p.z)
     }
 
-    /// As low as it goes at a place. Over the anemone that is higher: the arms get out of its way, the crown they grow
-    /// from cannot.
+    /// As low as it goes at a place, over the clam too. Over the anemone that is higher: the arms get out of its way,
+    /// the crown they grow from cannot.
     func bed(_ x: Float, _ z: Float) -> Float {
-        var y = yLo + room.floor(x, z) + max(0.55 - yLo, 0) * smooth(1.3, 0.5, shelter?.spread(x, z) ?? .greatestFiniteMagnitude)
+        var y = yLo + max(room.floor(x, z), room.over(x, z)) + max(0.55 - yLo, 0) * smooth(1.3, 0.5, shelter?.spread(x, z) ?? .greatestFiniteMagnitude)
         for c in walkers {
             let dx = x - c.pos.x, dz = z - c.pos.z
             y = max(y, c.pos.y + 0.62 * k * smooth(0.8, 0.3, (dx * dx + dz * dz).squareRoot()))

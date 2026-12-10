@@ -228,7 +228,7 @@ Creatures.with([Probe.self]) {
           + "sand, the clam and the glass; "
           + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
           + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
-          + "draws \(probes) cells or more in every scene, keeps to its room; no two animals of any kinds are in one another; "
+          + "draws \(probes) cells or more in every scene, keeps to its room; no two animals of any kinds are in one another, nor any in the clam; "
           + "whoever is low over the sand darkens it under them, \(String(format: "%.3f", astray)) from where the light puts the "
           + "shadow, and high in the water not at all; a crab's shadow is about as large as the crab seen from the light, and "
           + "drawing everyone again for the light changes nothing anyone does; what stands in a place keeps its light "

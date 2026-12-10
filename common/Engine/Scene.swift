@@ -307,9 +307,17 @@ final class ReefScene {
 
     /// `leashed` false: within what nothing may pass only.
     private func putBack(_ i: Int, leashed: Bool = true) {
-        let at = spots[i], t = trunks[i]
-        // the clam is not solid to anyone yet
-        let to = t.walks ? room.onFloor(at, radius: t.radius) : room.contain(leashed ? room.keep(at, t.leash) : at, radius: 0, solids: false)
+        let at = spots[i], t = trunks[i], f = t.facing * t.reach
+        func hold(_ p: V3) -> V3 {
+            t.walks ? room.onFloor(p, radius: t.radius) : room.contain(leashed ? room.keep(p, t.leash) : p, radius: 0, solids: false)
+        }
+        var to = hold(at)
+        // out of what stands on the floor and held again; where the two will not agree, the solid wins
+        for _ in 0..<2 {
+            guard let by = room.clear(to + f, to - f, radius: t.radius, walks: t.walks) else { break }
+            to = hold(to + by)
+        }
+        if let by = room.clear(to + f, to - f, radius: t.radius, walks: t.walks) { to += by }
         guard to != at else { return }
         guests[i].shove(to - at)
         spots[i] = kept[guestTags[i].k].pos

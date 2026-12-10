@@ -4,8 +4,8 @@ import Foundation
 
 /// At points all over each scene: the crab's reach and the anemone it keeps round, the posts, blocks, haunts, stage
 /// and starts of the floor, the fish's ceiling, the width it keeps in and its nooks, and the jellyfish's lowest,
-/// highest, widest and depths, worked out from the room, are what the place's own bounds give. Returns how many
-/// numbers were compared.
+/// highest, widest and depths, worked out from the room, are what the place's own bounds give, the clam's top added to
+/// the jellyfish's lowest. Returns how many numbers were compared.
 func checkRoomBridge() -> Int {
     guard let layout = Layout(width: 1512, height: 982, charSize: 1) else { fatalError("no layout for 1512x982") }
     var compared = 0
@@ -73,7 +73,8 @@ func checkRoomBridge() -> Int {
                 same(side, jelly.side(z), "\(kind): the jellyfish's widest at z \(z)")
                 for x in xs {
                     let hang = 0.3 * s + 0.35 * max(0.5 * s * jelly.tentacleScale, 0.35 * s * jelly.armScale)
-                    var floor = b.seabed.height(x, z)
+                    // and over the clam, which the bounds never knew
+                    var floor = max(b.seabed.height(x, z), room.over(x, z))
                     if !b.seabed.bare {
                         let behind = smooth(1.75, 1.25, abs(x) / (b.home * k)) * (z < 0 ? 1 : 0)
                         let over = max(smooth(1.7, 0.7, b.seabed.spread(x, z)), behind)

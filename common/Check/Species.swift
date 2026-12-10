@@ -260,11 +260,12 @@ func checkProbes() -> Int {
 }
 
 /// With every animal in the water, no two are in one another at the end of a tick, by more than a fiftieth: the
-/// trunks of two that walk taken across the floor. And `Body` is a value that says it as each animal does.
+/// trunks of two that walk taken across the floor; and no trunk is in the clam by more than a hundredth. And `Body` is
+/// a value that says it as each animal does.
 func checkKeepingApart() {
-    for kind in [SceneKind.reef, .aquarium, .forest] {
+    for (kind, seed) in [(SceneKind.reef, UInt64(1234)), (.aquarium, 1234), (.aquarium, 7), (.aquarium, 11), (.forest, 1234)] {
         guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
-        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 1234, kind: kind,
+        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: seed, kind: kind,
                               density: layout.density, scattered: true)
         var o = kind.defaults
         o.fish = true
@@ -281,14 +282,19 @@ func checkKeepingApart() {
         p.choices["gait"] = "dart"
         o.set(p, for: Probe.species)
         o.apply(to: scene)
-        var deepest: Float = 0
-        var who = ""
+        var deepest: Float = 0, solid: Float = 0
+        var who = "", inSolid = ""
         for tick in 0..<1500 {
             scene.advance(1 / 60)
             // those just switched on come in anywhere, and are given half a second to part
             guard tick >= 30 else { continue }
             let all = rods(scene)
             for (n, a) in all.enumerated() {
+                let depth = scene.room.depth(a.pos + a.facing * a.reach, a.pos - a.facing * a.reach, radius: a.radius)
+                if depth > solid {
+                    solid = depth
+                    inSolid = "\(a.id) at tick \(tick)"
+                }
                 for b in all[(n + 1)...] {
                     let flat = a.walks && b.walks ? V3(1, 0, 1) : V3(1, 1, 1)
                     let gap = segmentGap((a.pos + a.facing * a.reach) * flat, (a.pos - a.facing * a.reach) * flat,
@@ -302,7 +308,8 @@ func checkKeepingApart() {
             }
         }
         expect(deepest < 0.02, "\(kind): \(who) by \(deepest)")
-        if arguments.contains("--verbose") { print("\(kind): deepest \(deepest) (\(who))") }
+        expect(solid <= 0.01, "\(kind) seed \(seed): \(inSolid) is in the clam by \(solid)")
+        if arguments.contains("--verbose") { print("\(kind) \(seed): deepest \(deepest) (\(who)), in the clam \(solid) (\(inSolid))") }
     }
 
     let a = Body(species: "a", id: 1, pos: V3(0, 1, 0), vel: .zero, facing: V3(1, 0, 0), size: 1, radius: 0.2, reach: 0.5, heft: 1,
