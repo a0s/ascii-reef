@@ -184,7 +184,8 @@ final class Weed {
     }
 
     /// The character and colour of a cell of a blade.
-    static func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (UInt8, V3) {
+    /// `laid`: the cell the eye of the first frame saw this point in, so that the grain stays on the world.
+    static func cell(_ buf: CellBuffer, _ c: Int, _ r: Int, laid: (c: Int, r: Int)) -> (UInt8, V3) {
         let i = r * buf.cols + c
         let p = buf.par[i], l = buf.lum[i]
         let band = Int(p.x / 8)
@@ -195,7 +196,7 @@ final class Weed {
         // drawn like the crab: an outline that follows its edges and a filling that is heavier where it is lit,
         // every cell a shade of its own
         let e = buf.rim(c, r)
-        let grain = 0.8 + 0.4 * hash01(c * 7 + 3, r * 13 + 1)
+        let grain = 0.8 + 0.4 * hash01(laid.c * 7 + 3, laid.r * 13 + 1)
         if e.edge {
             let g = abs(e.gx) + abs(e.gy) < 0.5 ? strokeGlyph(p.y, p.z) : rimGlyph(e.gx, e.gy, round: true)
             return (g, base * ((0.55 + 0.6 * l) * grain))

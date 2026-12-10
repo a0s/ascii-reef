@@ -248,7 +248,8 @@ final class Kelp {
     }
 
     /// The character and colour of a cell of the kelp.
-    static func cell(_ buf: CellBuffer, _ c: Int, _ r: Int) -> (UInt8, V3) {
+    /// `laid`: the cell the eye of the first frame saw this point in, so that the grain stays on the world.
+    static func cell(_ buf: CellBuffer, _ c: Int, _ r: Int, laid: (c: Int, r: Int)) -> (UInt8, V3) {
         let i = r * buf.cols + c
         let p = buf.par[i], l = buf.lum[i]
         let part = min(Int(p.x / 64), 2)
@@ -258,7 +259,7 @@ final class Kelp {
         let kind = min(Int(inBand / 2), 3)
         let shade = Float(band) / 7
         let e = buf.rim(c, r)
-        let grain = 0.85 + 0.3 * hash01(c * 7 + 3, r * 13 + 1)
+        let grain = 0.85 + 0.3 * hash01(laid.c * 7 + 3, laid.r * 13 + 1)
         switch part {
         case 0:
             // the stem: darker and browner than what grows on it, strokes running along it

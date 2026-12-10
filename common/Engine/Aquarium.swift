@@ -8,6 +8,7 @@ import simd
 final class Aquarium: Habitat {
     let seabed: Seabed
     var cam = Camera()
+    var firstEye = Camera()
     var movers: [Mover] = []
     /// a fish here is 0.52 long, where on the reef it is 1.2
     let scale: Float = 0.52 / 1.2
@@ -57,6 +58,8 @@ final class Aquarium: Habitat {
     private(set) lazy var shade = bake()
     /// how many times over the stones, the grass and the clam count in the shade they throw
     static let deep: Float = 2
+    /// how far the floor is drawn on at a time, from the front glass to the back
+    static let step: Float = 0.012
 
     init(grid: Grid, seed: UInt64, rng: inout RNG, hidden: Set<Scenery> = []) {
         self.grid = grid
@@ -195,6 +198,17 @@ final class Aquarium: Habitat {
         places += blocks.map { Landmark(.block, at: $0.at, across: SIMD2($0.r, $0.r)) }
         self.places = places
         look(0)
+    }
+
+    /// The cell of the first eye where this cell shows the world at this depth.
+    @inline(__always) private func laid(_ c: Int, _ r: Int, _ d: Float) -> (c: Int, r: Int) {
+        cam.laid(c, r, depth: d, by: firstEye)
+    }
+
+    /// The same for the floor: where the cell's ray meets it, not the step it was drawn at.
+    @inline(__always) private func laid(floor c: Int, _ r: Int, _ i: Int, _ buf: CellBuffer,
+                                        slope: (x: Float, z: Float) = (0, 0)) -> (c: Int, r: Int) {
+        laid(c, r, cam.depth(c, r, ground: buf.par[i], slope: slope, drawn: buf.depth[i], step: Aquarium.step))
     }
 
     private(set) lazy var room: Room = {
@@ -339,7 +353,7 @@ final class Aquarium: Habitat {
                     low = first
                 }
                 if d >= dEnd { break }
-                d = min(d + 0.012, dEnd)
+                d = min(d + Aquarium.step, dEnd)
             }
             let wx = cam.pos.x + dx * dEnd
             for r in 0..<low {
@@ -396,14 +410,15 @@ final class Aquarium: Habitat {
         let x = p.x
         switch buf.mat[i] {
         case Mat.wall:
-            (buf.glyph[i], buf.color[i]) = shafts(c, r, p, t)
+            (buf.glyph[i], buf.color[i]) = shafts(laid(c, r, buf.depth[i]), p, t)
             return false
 
         case Mat.sand:
             // coral sand: grains close together by the glass and thinning out to the back
             let shone = (0.3 + 0.7 * lit.reaches(p) * shade.at(x, p.z)) * lamp(x, p.z)
             let light = caustic(x, p.z, t) * shone
-            let grain = hash01(c, r)
+            let at = laid(floor: c, r, i, buf)
+            let grain = hash01(at.c, at.r)
             let near = smooth(zB, zF, p.z)
             (buf.glyph[i], buf.color[i]) = sand(light: light, lit: shone, grain: grain, near: near, at: p, depth: buf.depth[i])
             return false
@@ -421,18 +436,19 @@ final class Aquarium: Habitat {
             var tint = stone.tint
             if n.y > 0.7 { tint = lerp(tint, rgb(214, 130, 176), 0.5 * smooth(0.6, 0.72, vnoise(x * 6 + 31, p.z * 6))) }
             // all dots, close together, each of its own shade: lighter where the lamp is, with grains of other stone in it
-            let speck = hash01(c * 7 + 3, r * 13 + 1), vein = hash01(c * 3 + 11, r * 5 + 7)
+            let at = laid(floor: c, r, i, buf, slope: (sx, sz))
+            let speck = hash01(at.c * 7 + 3, at.r * 13 + 1), vein = hash01(at.c * 3 + 11, at.r * 5 + 7)
             if vein < 0.12 { tint = lerp(tint, rgb(214, 196, 170), 0.6) } else if vein > 0.9 { tint = tint * 0.6 }
             buf.glyph[i] = l > 0.5 && speck < 0.4 ? ch(":") : (speck < 0.85 ? ch(".") : ch(","))
             buf.color[i] = tint * ((0.34 + 1.0 * l) * (0.75 + 0.5 * speck))
             return true
 
         case Mat.weed:
-            (buf.glyph[i], buf.color[i]) = Weed.cell(buf, c, r)
+            (buf.glyph[i], buf.color[i]) = Weed.cell(buf, c, r, laid: laid(c, r, buf.depth[i]))
             return true
 
         case Mat.clam:
-            (buf.glyph[i], buf.color[i]) = Clam.cell(buf, c, r, t: t)
+            (buf.glyph[i], buf.color[i]) = Clam.cell(buf, c, r, laid: laid(c, r, buf.depth[i]), t: t)
             return true
 
         default:
@@ -458,8 +474,8 @@ final class Aquarium: Habitat {
     }
 
     /// The water behind everything, in characters: the lamp's light comes down through it in slanted lanes of dashes.
-    private func shafts(_ c: Int, _ r: Int, _ p: V3, _ t: Float) -> (UInt8, V3) {
-        let lane = c + r
+    private func shafts(_ at: (c: Int, r: Int), _ p: V3, _ t: Float) -> (UInt8, V3) {
+        let r = at.r, lane = at.c + r
         guard lane % 3 == 0 else { return (0, .zero) }
         let up = clamp01((p.y - y0) / (top - y0))
         let off = (p.x - lampAt.x) / (1.25 * wide)
