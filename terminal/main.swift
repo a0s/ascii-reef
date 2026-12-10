@@ -44,25 +44,34 @@ struct Opts {
     var cols = 0
     var rows = 0
     var bench: Float = 0
+    var printOptions = false
+    /// one animal alone, by its key
+    var creature: String?
+    /// `--set` and `--<animal> N`, over the settings file
+    var extra = SceneFlags()
 }
 
 let usage = """
 asciireef - the ASCII Reef screen saver, in a terminal
 
   asciireef [--settings FILE] [--scene \(SceneChoice.allCases.map(\.rawValue).joined(separator: "|"))] [--fps 30|60] [--no-hud] [--seed N]
-            [--fish 0-5] [--crabs 0-5] [--jellies 0-5] [--lowest 0..1] [--outlined]
+            [--fish 0-9] [--crabs 0-9] [--jellies 0-9] [--lowest 0..1] [--outlined]
             [--hide anemone,fans,stones,grass,clam,kelp] [--aspect H/W] [--256] [--tolerance 0-32]
             [--saver [--dpad-note FILE]]
 
   keys:  D-pad/arrows: left/right the scene before/after, up/down the same scene laid out anew
          space/n next scene   r start over   h status line   f fish   c crab   j jellyfish
-         o crab's legs outlined/strokes   q or Esc quit
+         o crab's legs outlined/strokes   1-9 the first, second... animal   q or Esc quit
   --saver: the D-pad changes the scene; any other key, a click or the trackball ends it
 
   headless:
   asciireef --dump [--ansi] [--scene S] [--cols C --rows R] [--at SECONDS] [--frames N] [--seed N]
   asciireef --bench SECONDS [--scene S] [--cols C --rows R]
   asciireef --check-settings [--settings FILE]
+  asciireef --print-options [options]   each scene's options as the settings and these flags make them
+  asciireef --creature KEY   one animal alone, close up, with keys for what can be turned about it
+
+  \(SceneFlags.help.replacingOccurrences(of: "\n", with: "\n  "))
 
 The options not given here come from the settings file, the screen saver's own:
   \(SettingsFile.defaultPath())
@@ -103,9 +112,9 @@ func parseOpts() -> Opts {
         case "--no-hud": o.hud = false
         case "--hud": o.hud = true
         case "--seed": guard let s = UInt64(value()) else { fail("--seed takes a number") }; o.seed = s
-        case "--fish": o.fish = int(0, 5)
-        case "--crabs", "--crab": o.crabs = int(0, 5)
-        case "--jellies", "--jelly": o.jellies = int(0, 5)
+        case "--fish": o.fish = int(0, Fish.species.most)
+        case "--crabs", "--crab": o.crabs = int(0, Crab.species.most)
+        case "--jellies", "--jelly": o.jellies = int(0, Jellyfish.species.most)
         case "--lowest": guard let v = Float(value()) else { fail("--lowest takes 0...1") }; o.lowest = min(max(v, 0), 1)
         case "--outlined": o.outlined = true
         case "--hide":
@@ -125,7 +134,12 @@ func parseOpts() -> Opts {
         case "--cols": o.cols = int(8, 2000)
         case "--rows": o.rows = int(4, 1000)
         case "--bench": guard let v = Float(value()), v > 0 else { fail("--bench takes seconds") }; o.bench = v
-        default: fail("unknown option \(a)")
+        case "--print-options": o.printOptions = true
+        case "--creature": o.creature = value()
+        default:
+            do {
+                if try !o.extra.take(a, &args) { fail("unknown option \(a)") }
+            } catch { fail("\(error)") }
         }
     }
     return o
@@ -136,11 +150,12 @@ func parseOpts() -> Opts {
 /// The scene's options from the settings, with what the command line says over them.
 func sceneOptions(_ kind: SceneKind, _ o: Opts, _ prefs: Preferences) -> SceneOptions {
     var c = prefs.options(for: kind)
-    if o.outlined { c.outline = true }
-    if let n = o.fish { c.fish = n > 0; c.fishCount = max(n, 1) }
-    if let n = o.crabs { c.crab = n > 0; c.crabCount = max(n, 1) }
-    if let n = o.jellies { c.jelly = n > 0; c.jellyCount = max(n, 1) }
-    if let l = o.lowest { c.lowest = l }
+    if o.outlined { c.change(Crab.species) { $0.choices["outline"] = "outlined" } }
+    for (s, n) in [(Fish.species, o.fish), (Crab.species, o.crabs), (Jellyfish.species, o.jellies)] {
+        guard let n else { continue }
+        c.change(s) { $0.on = n > 0; $0.count = max(n, 1) }
+    }
+    if let l = o.lowest { c.change(Fish.species) { $0.amounts["lowest"] = l } }
     c.hidden.formUnion(o.hide)
     return c
 }
@@ -603,8 +618,9 @@ func runLive(_ o: Opts) -> Int32 {
     defer { term.leave() }
 
     let kinds = SceneKind.shown
-    var kind = sceneKind(o.scene ?? prefs.scene.rawValue)
-    var cast = sceneOptions(kind, o, prefs)
+    var stand = o.creature.flatMap { Stand(key: $0) }
+    var kind = stand?.kind ?? sceneKind(o.scene ?? prefs.scene.rawValue)
+    var cast = stand?.cast ?? sceneOptions(kind, o, prefs)
     var hud = o.hud ?? prefs.hud
     var scene: ReefScene?
     var painter: Painter?
@@ -614,11 +630,13 @@ func runLive(_ o: Opts) -> Int32 {
     var last = 0.0
     var shownFps: Float = 0, counted = 0, countFrom = now()
     var due = now()
+    var day = DayKeeper()
     var pointer = PointerWatch(quietUntil: now() + 1)
     var edgeAt = 0.0, edgeSent = UInt32.max
     let frame = 1 / Double(o.fps ?? prefs.fps)
 
     func step(_ by: Int) {
+        guard stand == nil else { rebuild = true; return }
         kind = kinds[((kinds.firstIndex(of: kind) ?? 0) + by + kinds.count) % kinds.count]
         cast = sceneOptions(kind, o, prefs)
         rebuild = true
@@ -645,15 +663,29 @@ func runLive(_ o: Opts) -> Int32 {
                 gotQuit = 1
                 break
             }
+            if case .char(let c) = k, var st = stand, ![UInt8(ascii: "q"), UInt8(ascii: "r"), UInt8(ascii: "h")].contains(c),
+               st.press(Character(UnicodeScalar(c))) {
+                stand = st
+                cast = st.cast
+                continue
+            }
             switch k {
             case .esc, .char(UInt8(ascii: "q")), .char(UInt8(ascii: "Q")), .char(3): gotQuit = 1
             case .char(UInt8(ascii: " ")), .char(UInt8(ascii: "n")): step(1)
             case .char(UInt8(ascii: "r")): rebuild = true
             case .char(UInt8(ascii: "h")): hud.toggle(); painter?.invalidate()
-            case .char(UInt8(ascii: "f")): cast.fish.toggle()
-            case .char(UInt8(ascii: "c")): cast.crab.toggle()
-            case .char(UInt8(ascii: "j")): cast.jelly.toggle()
-            case .char(UInt8(ascii: "o")): cast.outline.toggle()
+            case .char(UInt8(ascii: "f")): cast.change(Fish.species) { $0.on.toggle() }
+            case .char(UInt8(ascii: "c")): cast.change(Crab.species) { $0.on.toggle() }
+            case .char(UInt8(ascii: "j")): cast.change(Jellyfish.species) { $0.on.toggle() }
+            case .char(UInt8(ascii: "o")):
+                cast.change(Crab.species) { $0.choices["outline"] = $0.choices["outline"] == "outlined" ? "strokes" : "outlined" }
+            case .char(let c) where c >= UInt8(ascii: "1") && c <= UInt8(ascii: "9"):
+                let all = Creatures.all.map({ $0.species }), i = Int(c - UInt8(ascii: "1"))
+                if i < all.count {
+                    var so = cast.options(for: all[i])
+                    so.on.toggle()
+                    cast.set(so, for: all[i])
+                }
             default: break
             }
         }
@@ -683,12 +715,14 @@ func runLive(_ o: Opts) -> Int32 {
         let t = now()
         let dt = last == 0 ? 1.0 / 30.0 : t - last
         last = t
-        s.showHUD = hud
+        s.showHUD = hud || stand != nil
         s.fps = shownFps
+        if let st = stand { s.hudText = st.help + "  [r] start over  [q] quit" }
         cast.apply(to: s)
+        day.keep(s, at: t)
         s.advance(Float(dt))
         s.render()
-        p.paint(s, hud: hud ? hudOverlay(s, density: density) : nil)
+        p.paint(s, hud: hud || stand != nil ? hudOverlay(s, density: density) : nil)
         writeAll(p.out, p.n)
         if t - edgeAt >= 0.5 {
             edgeAt = t
@@ -720,11 +754,15 @@ let opts = parseOpts()
 
 /// The settings file, read once: what it cannot make out is said on stderr, and the defaults hold for it.
 let prefs: Preferences = {
-    guard let read = SettingsFile.load(opts.settings) else { return Preferences() }
-    if !opts.checkSettings {
-        for p in read.problems { fputs("asciireef: \(opts.settings), \(p)\n", stderr) }
+    var p = Preferences()
+    if let read = SettingsFile.load(opts.settings) {
+        if !opts.checkSettings {
+            for p in read.problems { fputs("asciireef: \(opts.settings), \(p)\n", stderr) }
+        }
+        p = read.values
     }
-    return read.values
+    opts.extra.apply(to: &p)
+    return p
 }()
 
 /// What in the settings file cannot be read; with nothing wrong, the file is written out whole, every
@@ -744,7 +782,13 @@ func runCheckSettings(_ o: Opts) -> Int32 {
     }
 }
 
-if opts.checkSettings {
+if let key = opts.creature, Stand(key: key) == nil {
+    fputs("asciireef: no animal is called \(key): \(Creatures.all.map { $0.species.key }.joined(separator: ", "))\n", stderr)
+    exit(2)
+} else if opts.printOptions {
+    for kind in SceneKind.shown { print("[\(kind.rawValue)]\n" + sceneOptions(kind, opts, prefs).listing) }
+    exit(0)
+} else if opts.checkSettings {
     exit(runCheckSettings(opts))
 } else if opts.bench > 0 {
     exit(runBench(opts))

@@ -7,7 +7,7 @@ import simd
 /// a lamp over the water. The tank is far wider than the glass shows: its ends are out of sight.
 final class Aquarium: Habitat {
     let seabed: Seabed
-    private(set) var cam = Camera()
+    var cam = Camera()
     var firstEye = Camera()
     var movers: [Mover] = []
     /// a fish here is 0.52 long, where on the reef it is 1.2

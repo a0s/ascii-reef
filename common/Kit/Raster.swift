@@ -115,3 +115,20 @@ final class Raster {
         }}}}}}
     }
 }
+
+extension Raster.Atlas {
+    /// The characters of `FixedFont` in cells `cellW` × `cellH`, each pixel of a cell from the nearest of the font's,
+    /// its 13 rows set in 16 with one above and two below: for pictures drawn with no font of the system's.
+    static func fixed(cellW: Int, cellH: Int) -> Raster.Atlas {
+        var coverage = [UInt8](repeating: 0, count: 96 * cellW * cellH)
+        for g in 0..<95 {
+            for y in 0..<cellH {
+                let fy = y * 16 / cellH - 1
+                guard fy >= 0 && fy < FixedFont.height else { continue }
+                let bits = FixedFont.rows[g * FixedFont.height + fy]
+                for x in 0..<cellW where bits >> (7 - x * 8 / cellW) & 1 != 0 { coverage[y * 96 * cellW + g * cellW + x] = 255 }
+            }
+        }
+        return Raster.Atlas(cellW: cellW, cellH: cellH, coverage: coverage)
+    }
+}

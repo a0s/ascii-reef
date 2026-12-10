@@ -9,6 +9,7 @@ final class Preview {
     private let settings: () -> Preferences
     private var scene: ReefScene?
     private var raster: Raster?
+    private var day = DayKeeper()
     private var built: (width: Int, height: Int, charSize: Float, hidden: Set<Scenery>)?
     private var last: Double = 0
     private var shownFps: Float = 0
@@ -66,6 +67,7 @@ final class Preview {
         options.apply(to: scene)
         scene.showHUD = prefs.hud
         scene.fps = shownFps
+        day.keep(scene, at: t)
         scene.advance(Float(dt))
         scene.render()
         raster.draw(scene)

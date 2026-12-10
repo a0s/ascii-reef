@@ -62,6 +62,13 @@ final class Troupe {
             let birth = Birth(index: i, id: firstId + i, dice: dice, size: born, world: now, kin: made, scattered: scattered)
             made.append(type.init(birth))
         }
+        // not scattered (--dump, --fixed-start): an added species' first one begins where the place puts its realm, as
+        // the first three species do of themselves
+        if !scattered, Creatures.added.contains(where: { $0.species.key == s.key }), let first = made.first,
+           let at = now.room.landmarks(.start(s.realm)).first?.at {
+            let to = s.realm == .floor ? now.room.stand(at) : now.room.fit(at, radius: first.radius)
+            first.shove(to - first.pos)
+        }
         animals = made
         oids = ids
         sizes = [Float](repeating: born, count: most)

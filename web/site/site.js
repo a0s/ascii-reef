@@ -207,10 +207,13 @@ async function live() {
 
     const later = window.requestIdleCallback ?? ((run) => setTimeout(run, 300));
     later(() => {
-        // close up: larger than the scene makes them
+        // close up: one animal alone, larger than the scene makes it
         const closer = { crab: { crabSize: 0.5 }, jellyfish: { jellySize: 0.9 } };
+        const alone = { crab: 'crab', jellyfish: 'jelly' };
         for (const canvas of $$('canvas[data-tank]')) {
-            const tank = new Tank(canvas, engine, { kind: canvas.dataset.tank, options: closer[canvas.dataset.tank] });
+            const options = { ...closer[canvas.dataset.tank] };
+            for (const s of engine.species) options[s.key] = s.key === alone[canvas.dataset.tank] ? 1 : 0;
+            const tank = new Tank(canvas, engine, { kind: canvas.dataset.tank, options });
             if (calm) settle(tank);
             clock.add(tank);
         }
@@ -268,10 +271,41 @@ function options(stage, clock, settle) {
     };
     const changed = () => { if (clock.paused) stage.frame(1 / 30); };
 
+    // a group for every species the page has none for, in the words the species gives; the page's own are translated
+    const make = (tag, attrs = {}, ...children) => {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+        e.append(...children);
+        return e;
+    };
+    const row = (title, input) => make('label', { class: 'row' }, make('span', { class: 'name' }, title), input,
+                                       ...(input.tagName === 'INPUT' ? [make('output')] : []));
+    const range = (key, min, max, step, percent) =>
+        make('input', { type: 'range', 'data-option': key, min, max, step, ...(percent ? { 'data-percent': '' } : {}) });
+    const before = scenery.closest('fieldset');
+    for (const s of stage.species) {
+        const count = $(`[data-option="${s.count}"]`, panel);
+        if (count) { count.max = s.most; continue; }
+        if ($(`fieldset[data-group="${s.key}"]`, panel)) continue;
+        const group = make('fieldset', { 'data-group': s.key },
+            make('legend', {}, make('label', {}, make('input', { type: 'checkbox', 'data-flag': s.key }), ` ${s.title}`)),
+            row('How many', range(s.count, 1, s.most, 1, false)));
+        for (const r of s.rows) {
+            if (r.items) {
+                group.append(row(r.title, make('select', { 'data-option': r.key },
+                    ...r.items.map((item, i) => make('option', { value: i }, item)))));
+            } else {
+                group.append(row(r.title, range(r.key, r.min, r.max, Math.max(r.step, 0.01), r.percent)));
+            }
+        }
+        panel.insertBefore(group, before);
+    }
+    const walks = new Set(stage.species.filter((s) => s.walks).map((s) => s.key));
+
     function sync() {
         for (const flag of $$('[data-flag]', panel)) {
             const group = flag.closest('fieldset');
-            const none = flag.dataset.flag === 'crab' && stage.kind === 'forest';
+            const none = walks.has(flag.dataset.flag) && stage.kind === 'forest';
             flag.checked = !none && stage.get(flag.dataset.flag) !== 0;
             flag.disabled = none;
             group.disabled = !flag.checked;

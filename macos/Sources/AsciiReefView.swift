@@ -6,6 +6,8 @@ private let log = Logger(subsystem: "com.a0s.AsciiReef", category: "saver")
 
 @objc(AsciiReefView)
 public final class AsciiReefView: ScreenSaverView {
+    /// the day outside, for the scene
+    private var day = DayKeeper()
     private var canvas: SurfaceCanvas?
     /// The displays draw their scenes one after another on a thread of their own, as long as that keeps up.
     /// When frames are left out there, each display draws on its own: threads running side by side keep
@@ -274,6 +276,7 @@ public final class AsciiReefView: ScreenSaverView {
             let all = AsciiReefView.live.allObjects.filter { !$0.dormant }.reduce(0) { $0 + $1.took }
             if all < 0.5 * animationTimeInterval { AsciiReefView.apart = false }
         }
+        day.keep(scene, at: CACurrentMediaTime())
         (AsciiReefView.apart ? alone : AsciiReefView.together).async { [weak self] in
             let began = CACurrentMediaTime()
             scene.advance(Float(dt))

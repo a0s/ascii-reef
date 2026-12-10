@@ -6,11 +6,12 @@ import simd
 /// A clownfish: a bending body of revolution plus fins made of single rays, threads of its own.
 final class Fish: Creature {
     static let species = Species(
-        key: "fish", name: "clownfish", names: "clownfish", about: "The clownfish.",
-        realm: .water, home: [.reef], size: 1.2, most: 5, parts: 3, heft: 1,
+        key: "fish", name: "clownfish", names: "clownfish", title: "Fish", about: "The clownfish.",
+        realm: .water, home: [.reef], size: 1.2, most: 9, parts: 3, heft: 1,
         knobs: [
-            Species.Knob(key: "lowest", title: "Lowest",
-                         about: "The lowest level the fish swims at, as a share of the highest: 0 all the way down, 1 at the top.",
+            Species.Knob(key: "lowest", title: "Fish's lowest",
+                         about: "How far down the fish swims, as a share of its highest level: "
+                             + "0.00 lets it go all the way down, 1.00 keeps it at the top.",
                          kind: .level(0...1, usual: 0), storedKey: "lowest"),
         ])
     static let orange = rgb(255, 126, 26)

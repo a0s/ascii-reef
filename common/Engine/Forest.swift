@@ -6,7 +6,7 @@ import simd
 /// Open water with kelp rising through it from somewhere far below: room for jellyfish.
 final class Forest: Habitat {
     let seabed: Seabed
-    private(set) var cam = Camera()
+    var cam = Camera()
     var firstEye = Camera()
     /// how far the lanes of light have moved on screen since the first frame
     private var lanes = SIMD2<Float>.zero

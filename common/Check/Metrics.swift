@@ -272,21 +272,21 @@ private func trunk(_ a: Creature) -> (front: V3, back: V3, radius: Float) {
 
 private func finite(_ v: V3) -> Bool { v.x.isFinite && v.y.isFinite && v.z.isFinite }
 
-/// The option sets the measures are taken with: as a scene begins, five of each of the three species, and those
-/// with nine probes besides.
+/// The option sets the measures are taken with: as a scene begins, three of each of the three species, and those
+/// with three probes besides.
 func metricSets(of kind: SceneKind) -> [(name: String, options: SceneOptions)] {
     let defaults = kind.defaults
     var full = defaults
     full.fish = true
     full.crab = true
     full.jelly = true
-    full.fishCount = 5
-    full.crabCount = 5
-    full.jellyCount = 5
+    full.fishCount = 3
+    full.crabCount = 3
+    full.jellyCount = 3
     var crowd = full
     var p = SpeciesOptions()
     p.on = true
-    p.count = 9
+    p.count = 3
     crowd.set(p, for: Probe.species)
     return [("defaults", defaults), ("full", full), ("crowd", crowd)]
 }

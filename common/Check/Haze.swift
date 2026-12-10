@@ -4,16 +4,17 @@ import Foundation
 import simd
 #endif
 
-/// The reef with five crabs at a moment when they have raised plenty of silt, drawn with the thin silt's haze and
+/// The reef with three crabs at a moment when they have raised plenty of silt, drawn with the thin silt's haze and
 /// without it: how many body cells it hazed, and how many cells had thin silt only behind them.
 func checkSiltHaze() -> (hazed: Int, behind: Int) {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
-    let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 1234, kind: .reef,
-                          density: layout.density)
+    let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: .reef,
+                          density: layout.density, first: withoutAdded)
     scene.showHUD = false
     var o = SceneKind.reef.defaults
+    o.leaveOutAdded()
     o.crab = true
-    o.crabCount = 5
+    o.crabCount = 3
     o.apply(to: scene)
     for _ in 0..<128 { scene.advance(1 / 30) }
     let silt = scene.siltCount

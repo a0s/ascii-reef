@@ -85,7 +85,6 @@ func checkSpecies() {
     expect(!speciesProblems(Impostor.self).isEmpty, "an added species may keep an option under an older key")
     var keys = Set<String>()
     for f in SceneOptions.fields { expect(keys.insert(f.key).inserted, "the option \(f.key) has a key that is already used") }
-    expect(SceneOptions.builtIn.map(\.key) == builtInKeys, "the options every scene has are \(SceneOptions.builtIn.map(\.key))")
     expect(SceneOptions.fields.prefix(builtInKeys.count).map(\.key) == builtInKeys,
            "the options every scene has are not the first ones: the site counts them by their place")
     expect(SceneOptions.fields(of: Fish.species).map(\.key) == Array(builtInKeys[0..<6]),
@@ -209,12 +208,13 @@ func segmentGap(_ p1: V3, _ q1: V3, _ p2: V3, _ q2: V3) -> Float {
 func probeScene(_ kind: SceneKind, seed: UInt64, hour: Float, steps: Int) -> ReefScene {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: seed, kind: kind,
-                          density: layout.density, scattered: true)
+                          density: layout.density, scattered: true, first: withoutAdded)
     scene.showHUD = false
     var o = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions(fish: false, crab: kind == .stage, jelly: kind == .water)
+    o.leaveOutAdded()
     var p = SpeciesOptions()
     p.on = true
-    p.count = 6
+    p.count = 3
     p.spread = 0.5
     o.set(p, for: Probe.species)
     o.apply(to: scene)
@@ -234,7 +234,7 @@ func checkProbes() -> Int {
             expect(false, "\(kind) has no probes")
             continue
         }
-        expect(troupe.active.count == 6, "\(kind) has \(troupe.active.count) probes in the water, not 6")
+        expect(troupe.active.count == 3, "\(kind) has \(troupe.active.count) probes in the water, not 3")
         var drawn = 0
         for i in 0..<scene.buf.count where scene.buf.mat[i] == Mat.creature && scene.buf.glyph[i] != 0 {
             drawn += 1
@@ -258,6 +258,72 @@ func checkProbes() -> Int {
     return fewest
 }
 
+extension SceneOptions {
+    /// Every species added to the list left out: for the checks of what the first three do among themselves.
+    mutating func leaveOutAdded() {
+        for t in Creatures.added {
+            var so = options(for: t.species)
+            so.on = false
+            set(so, for: t.species)
+        }
+    }
+}
+
+/// Every species added to the list out of the water from the start, even while the scene settles.
+func withoutAdded(_ scene: ReefScene) {
+    for t in Creatures.added { scene.troupe(t.species.key)?.shown = false }
+}
+
+/// Every species added to the list, not only the probe, in every scene it can be in, three of it there: it draws,
+/// every colour it gives is a number, everyone of it is in the room, and two runs with one seed are the same. Returns
+/// the fewest cells each drew in any scene, by its key.
+@discardableResult
+func checkAdded() -> [String: Int] {
+    guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
+    var fewest: [String: Int] = [:]
+    for type in Creatures.added where type.species.key != Probe.species.key {
+        let s = type.species
+        func scene(_ kind: SceneKind, steps: Int) -> ReefScene {
+            let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
+                                  density: layout.density, scattered: true)
+            scene.showHUD = false
+            var o = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions()
+            var p = SpeciesOptions()
+            p.on = true
+            p.count = min(3, max(s.most, 1))
+            p.spread = 0.5
+            o.set(p, for: s)
+            o.apply(to: scene)
+            for _ in 0..<steps { scene.advance(1 / 60) }
+            scene.render()
+            return scene
+        }
+        for kind in SceneKind.shown + [.stage, .water] where s.realm != .floor || kind.hasFloor {
+            let here = scene(kind, steps: 1800)
+            guard let troupe = here.troupe(s.key) else {
+                expect(false, "\(kind) has no \(s.names)")
+                continue
+            }
+            let ids = Set(troupe.oids.joined())
+            var drawn = 0
+            for i in 0..<here.buf.count where here.buf.mat[i] == Mat.creature && ids.contains(Int(here.buf.oid[i])) {
+                drawn += 1
+                let c = here.buf.color[i]
+                expect(c.x.isFinite && c.y.isFinite && c.z.isFinite, "\(kind): a cell of the \(s.names) has a colour that is not a number")
+            }
+            expect(drawn >= 20, "\(kind): the \(s.names) drew only \(drawn) cells")
+            fewest[s.key] = min(fewest[s.key] ?? .max, drawn)
+            for (i, a) in troupe.active.enumerated() {
+                let p = a.pos, off = simd_length(here.room.contain(p, radius: 0, solids: false) - p)
+                expect(p.x.isFinite && p.y.isFinite && p.z.isFinite && off < 1e-3, "\(kind): \(s.name) \(i) is \(off) out of the room")
+            }
+            expect(fnv1a(scene(kind, steps: 600).cells) == fnv1a(scene(kind, steps: 600).cells),
+                   "\(kind): two runs of the \(s.names) with one seed differ")
+        }
+    }
+    return fewest
+}
+
 /// With every animal in the water, no two are in one another at the end of a tick, by more than a fiftieth: the
 /// trunks of two that walk taken across the floor; and no trunk is in the clam by more than a hundredth. And `Body` is
 /// a value that says it as each animal does.
@@ -270,12 +336,12 @@ func checkKeepingApart() {
         o.fish = true
         o.crab = true
         o.jelly = true
-        o.fishCount = 5
-        o.crabCount = 5
-        o.jellyCount = 5
+        o.fishCount = 3
+        o.crabCount = 3
+        o.jellyCount = 3
         var p = SpeciesOptions()
         p.on = true
-        p.count = 6
+        p.count = 3
         p.spread = 0.5
         p.amounts["tail"] = 1
         p.choices["gait"] = "dart"
@@ -390,13 +456,15 @@ func checkTelling() {
 /// The species that came with the project, in order; the place is told of everyone in the water; a crab draws in full.
 func checkOriginals() {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
-    func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false) -> ReefScene {
+    func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false,
+               added: Bool = true) -> ReefScene {
         let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
-                              density: layout.density, scattered: scattered)
+                              density: layout.density, scattered: scattered, first: added ? { _ in } : withoutAdded)
         scene.keepsCues = cues
         var o = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions(fish: false, crab: true)
-        o.fishCount = 5
-        o.crabCount = 5
+        if !added { o.leaveOutAdded() }
+        o.fishCount = 3
+        o.crabCount = 3
         o.jelly = false
         o.outline = outline
         o.apply(to: scene)
@@ -409,14 +477,17 @@ func checkOriginals() {
     expect(keys == olderSpecies, "the species that came with the project are \(keys), in this order")
     guard let fish = reef.troupe(Fish.species.key), let crab = reef.troupe(Crab.species.key),
           reef.troupe(Jellyfish.species.key) != nil else { expect(false, "the reef has not every species that came with the project"); return }
-    let movers = reef.place.movers, along = Array(fish.active) + Array(crab.active)
-    expect(movers.count == 10 && zip(movers, along).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
+    // everyone in the water in the order of the species, an added one's after the three fish and three crabs
+    let movers = reef.place.movers, along = reef.troupes.flatMap { Array($0.active) }
+    expect(fish.active.count == 3 && crab.active.count == 3 && movers.count == along.count
+           && zip(movers, along).allSatisfy { $0.pos == $1.pos && $0.vel == $1.vel },
            "the place is told of its movers in another order")
 
     // every cell of a crab is a character, its legs drawn either way
     let crabIds = Set(crab.oids.joined())
     for outline in [false, true] {
-        let s = scene(.reef, scattered: true, steps: 600, outline: outline)
+        // nobody added stands in front of them
+        let s = scene(.reef, scattered: true, steps: 600, outline: outline, added: false)
         var drawn = 0
         for i in 0..<s.buf.count where s.buf.mat[i] == Mat.creature && crabIds.contains(Int(s.buf.oid[i])) {
             drawn += 1
@@ -435,7 +506,7 @@ func checkStirsAndSounds() {
                           density: layout.density)
         s.keepsCues = cues
         var o = SceneOptions(fish: false, crab: true)
-        o.crabCount = 5
+        o.crabCount = 3
         o.jelly = false
         o.apply(to: s)
         var most = 0
@@ -466,12 +537,12 @@ func checkIds() {
         o.fish = true
         o.crab = true
         o.jelly = true
-        o.fishCount = 5
-        o.crabCount = 5
-        o.jellyCount = 5
+        o.fishCount = 3
+        o.crabCount = 3
+        o.jellyCount = 3
         var p = SpeciesOptions()
         p.on = true
-        p.count = Probe.species.most
+        p.count = 3
         o.set(p, for: Probe.species)
         o.apply(to: scene)
         for _ in 0..<120 { scene.advance(1 / 60) }

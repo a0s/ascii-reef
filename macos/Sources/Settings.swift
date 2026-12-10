@@ -18,25 +18,19 @@ enum Settings {
         // one choice of legs used to hold for both scenes
         if let v = Stored(source("outline")), case .flag(let b) = v {
             var tank = values.options(for: .aquarium)
-            tank.outline = b
+            tank.change(Crab.species) { $0.choices["outline"] = b ? "outlined" : "strokes" }
             values.set(tank, for: .aquarium)
         }
-        values.take { scene, key in source(scene.map { Settings.key(key, in: $0) } ?? key) }
+        values.take { scene, key in source(scene.map { $0.plistKey(key) } ?? key) }
     }
 
     private static func saved(_ values: Values) -> [String: Any] {
         var all: [String: Any] = [:]
         for f in Preferences.fields { all[f.key] = f.get(values).any }
         for kind in SceneKind.shown {
-            for (key, value) in values.options(for: kind).saved { all[Settings.key(key, in: kind)] = value }
+            for (key, value) in values.options(for: kind).saved { all[kind.plistKey(key)] = value }
         }
         return all
-    }
-
-    /// The other scenes' options are saved under the reef's names with the scene's prefix in front.
-    fileprivate static func key(_ key: String, in scene: SceneKind) -> String {
-        let prefix = scene.plistPrefix
-        return prefix.isEmpty ? key : prefix + key.prefix(1).uppercased() + String(key.dropFirst())
     }
 
     /// `~/Library/Application Support/com.a0s.AsciiReef/settings.plist`.

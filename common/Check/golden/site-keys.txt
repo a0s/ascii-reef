@@ -1,0 +1,1 @@
+fish fishCount fishSize fishSpread lowest lowestSpread crab crabCount crabSize crabSpread outline jelly jellyCount jellySize jellySpread tentacles tentaclesSpread arms armsSpread weight weightSpread hidden

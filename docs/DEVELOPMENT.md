@@ -57,7 +57,7 @@ desktop in `linux/` and the site, with the scenes running in a browser, in
 | `common/Engine/Aquarium.swift` | The aquarium: a small sea-water tank seen through its front glass, with sand banked up to the back, a few stones and a lamp over the water. |
 | `common/Engine/Forest.swift` | The kelp forest: open water, and stands of kelp rising through it from below the picture. |
 | `common/Engine/Seabed.swift` | The floor: low dunes and the rise the anemone sits on, as a height map that everything stands on. A claw leaves a hollow in it that slowly fills in again. |
-| `common/Creatures/All.swift` | The list of species, which nothing can change; the checks add their test species for as long as a check runs. A new one is a file in this folder and a line here. |
+| `common/Creatures/All.swift` | The list of species, which nothing can change; the checks add their test species for as long as a check runs. A new one is a file in this folder and a line here: [CREATURES.md](CREATURES.md) says how, and [ADD_YOUR_CREATURE.md](../ADD_YOUR_CREATURE.md) is the prompt to give an AI agent for it. |
 | `common/Creatures/Fish.swift` | The clownfish: where it wants to go in the room, how it turns aside from what is lighter than it, how the tail beat pushes it, the bending body, the face, and fins made of single rays, each a run of threads of a part of their own. |
 | `common/Creatures/Crab.swift` | The crab, a Sally Lightfoot that keeps to the background: it runs sideways in short bursts behind and beside the anemone on eight legs that each find their own footing, stops dead, picks at the sand with its claws, wipes an eye, climbs in among the arms, and puts its claws up and darts away when one larger than it swims close. Its eyes look about on their own, on stalks that bend. |
 | `common/Creatures/Jellyfish.swift` | The moon jellyfish: a bell whose wall is pulled in by its ring muscle and springs back, the push of that wall on the water, which is all that moves and turns it, and the tentacles and mouth arms, chains that the water around the bell takes along. |
@@ -67,13 +67,16 @@ desktop in `linux/` and the site, with the scenes running in a browser, in
 | `common/Engine/Clam.swift` | The giant clam: two fluted valves and the bright mantle between them. It shuts when something comes close, and opens again slowly. |
 | `common/Engine/Core.swift` | Small things everything uses: vectors, the random number generator, the camera. |
 | `common/Kit/Options.swift` | The options and their defaults, each with its key, a sentence saying what it does, and its range. |
+| `common/Kit/Panel.swift` | How the options windows lay out every species, from what each says of itself: a block each with its box and how many, a slider for every level and amount with a spread under it, a popup for every choice. |
 | `common/Kit/Scenes.swift` | The list of scenes every menu, tab, settings file and property list is built from. |
-| `common/Kit/OptionNames.swift` | The options of the three animals that came with the project, under the names the options windows, the terminal and the site use for them. |
 | `common/Kit/Clock.swift` | The time of day, read from the system for whoever shows a scene. The engine itself never reads the clock. |
 | `common/Kit/SettingsFile.swift` | The settings as a text file, `settings.toml`: read without ever failing, written out whole. |
 | `common/Kit/Layout.swift` | How a picture of a given size is cut into cells. |
 | `common/Kit/Compose.swift` | How a frame is put together from what the scene gives: the water, the backdrop and the glow behind, the glyph on top. |
-| `common/Kit/Raster.swift` | A frame drawn on the processor, pixel by pixel, the way the Metal shader draws it. |
+| `common/Kit/Raster.swift` | A frame drawn on the processor, pixel by pixel, the way the Metal shader draws it, with the glyphs of a platform's font or of `FixedFont`. |
+| `common/Kit/FixedFont.swift`, `common/Kit/PNG.swift` | The printable characters of the public-domain X11 misc-fixed 8x13 font, and a PNG writer in plain Swift: pictures with no font or library of the system's. |
+| `common/Kit/Flags.swift` | What every command line takes besides its own flags: `--set [scene.]key=value` for any setting, `--<animal> N` and `--no-<animal>` for every animal. |
+| `common/Kit/Stand.swift` | One animal alone, close up, with a key for each thing that can be turned about it: what `make creature` shows. |
 | `macos/Sources/Renderer.swift` | One full-screen Metal pass that looks each pixel up in a glyph atlas and adds a soft glow. |
 | `macos/Sources/Canvas.swift` | The view the frame is shown in: drawn off screen with Metal and handed to a plain layer. |
 | `macos/Sources/AsciiReefView.swift` | The `ScreenSaverView`. |
@@ -106,8 +109,8 @@ Run in the root of the repository.
 | `make run` | opens the saver in a window, with sound |
 | `make reef`, `make aquarium`, `make forest` | the same, with that scene whatever the options say |
 | `make stage` | opens what **Options…** opens: a scene with its options beside it |
-| `make crab` | opens the crab alone, close up: `1` switches how its legs are drawn, `2` its restless fits |
-| `make jelly` | opens a jellyfish alone in open water: `1` to `5` how many, `[` `]` its tentacles, `,` `.` its mouth arms, `;` `'` its weight, `-` `=` its size |
+| `make creature NAME=<key>` | opens one animal alone, close up, on sand if it walks and in open water if it swims: `1` to `9` how many, `-` `=` its size, a pair of keys for each of its sliders and one for each of its choices, as its status line says; `make crab` and `make jelly` are the two of ours (the crab: `o` its legs, `p` its restless fits; the jellyfish: `[` `]` its tentacles, `,` `.` its mouth arms, `;` `'` its weight). `make -C common creature NAME=<key>` does the same, and in the terminal on Linux |
+| `make -C common shots NAME=<key>` | pictures of one animal into `shots/<key>/` (git-ignored): one for each scene of its home with a few of it there, and one of it alone close up, drawn on the processor with a public-domain font, so on Linux with no window server too; `AT=`, `HOUR=`, `SEED=` and `ALONE=1` take them otherwise ([CREATURES.md](CREATURES.md#looking-at-it)) |
 | `make check` | runs the checks of `common/`, then loads the bundle and draws 30 frames of the preview and of each scene without showing anything |
 | `make frame` | renders one frame to `build/frame.png` |
 | `make promo` | renders 16:9 and 9:16 preview clips with sound into `promo/` (needs ffmpeg) |
@@ -178,8 +181,9 @@ species: an animal knows the others by their `Body`. Every animal draws from
 dice of its own, from the seed, its species and which one it is, and the
 check holds to that: with the sea fans hidden, the fish and the jellyfish go
 the same way to the bit, and a jellyfish or a probe added to fish and crabs
-changes nothing they do until it comes near them. The Mac's
-`make check` and the terminal's run it too.
+changes nothing they do until it comes near them. No check puts more than
+three animals of one kind in a scene, nor do `frames` and `metrics` below. The
+Mac's `make check` and the terminal's run it too.
 [PLATFORMS.md](PLATFORMS.md#before-a-pull-request) says what to run before a
 pull request.
 
@@ -192,7 +196,7 @@ platforms.
 A change that is meant to alter what the animals do is held to numbers instead.
 `build/check metrics SEEDS MINUTES` runs the reef, the aquarium and the kelp
 forest without drawing them, each with three sets of options (as the scene
-begins; five of each of the three animals; and those with nine probes besides),
+begins; three of each of the three animals; and those with three probes besides),
 for that many seeds of that many minutes, and prints one line a measure: how
 deep any two trunks are in one another, how far anyone goes below the sand,
 into the clam, past the glass or out of its room, who stops on its way, how
@@ -202,8 +206,8 @@ puts its claws up to the jellyfish's beat. The lines named `timing.` depend on
 the machine. `build/check metrics-diff BASE NEW` puts two such reports side by
 side and says of each measure whether the new one is within the tolerances at
 the top of `common/Check/MetricsDiff.swift`; a file of tolerances given after
-the two comes before them. Eight seeds of ten minutes take about four minutes on
-an M2 Max and ten on an M2. Seeds go two apart from the first (`FIRST`, 1 unless given):
+the two comes before them. Eight seeds of ten minutes take about three minutes on
+an M2 Max and six on an M2. Seeds go two apart from the first (`FIRST`, 1 unless given):
 the dice of a place begin alike for an odd seed and the one after it.
 
 ## Looking at a scene on a Mac
@@ -229,8 +233,8 @@ build/reef-render --scene aquarium --times 20 --text
 | `--char-size 1` | the size of the characters, as the option sets it |
 | `--no-fish`, `--no-crab`, `--no-jelly` | without them |
 | `--lowest 0` | the fish's lowest level |
-| `--crabs 1..5`, `--crab-spread 0` | how many crabs, and how far they are from one size |
-| `--jellies 1..5`, `--jelly-size 0`, `--jelly-spread 0`, `--tentacles 0`, `--arms 0`, `--weight 0` | the jellyfish, as the options set them |
+| `--crabs 1..9`, `--crab-spread 0` | how many crabs, and how far they are from one size |
+| `--jellies 1..9`, `--jelly-size 0`, `--jelly-spread 0`, `--tentacles 0`, `--arms 0`, `--weight 0` | the jellyfish, as the options set them |
 | `--spread 0` | every other spread at once |
 | `--outlined`, `--strokes` | how the crab's legs are drawn |
 | `--still` | the crab without its restless fits |

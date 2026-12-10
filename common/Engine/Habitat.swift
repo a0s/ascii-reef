@@ -53,7 +53,7 @@ protocol Habitat: AnyObject {
     var seabed: Seabed { get }
     /// where the animals may be, and what is there for them, as the place describes it
     var room: Room { get }
-    var cam: Camera { get }
+    var cam: Camera { get set }
     /// The eye of the first frame. What is laid on the world a cell at a time (grains, specks, lanes of light) is laid
     /// out by the cells it sees and stays where it was laid as the eye sways.
     var firstEye: Camera { get set }

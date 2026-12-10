@@ -3,8 +3,8 @@
 //   reef-render [--size 1512x982] [--scale 2] [--times 5,12,30] [--seed 7]
 //               [--out frame.png] [--text] [--no-hud] [--lowest 0] [--no-fish] [--no-crab] [--char-size 1]
 //               [--outlined] [--still]       the crab's legs outlined and filled, not strokes; the crab without its restless fits
-//               [--no-jelly] [--jellies 1..5] [--jelly-size 0] [--jelly-spread 0] [--tentacles 0] [--arms 0] [--weight 0]
-//               [--crabs 1..5] [--crab-spread 0] [--spread 0]   how many crabs and how far from one size; --spread: every other spread at once
+//               [--no-jelly] [--jellies 1..9] [--jelly-size 0] [--jelly-spread 0] [--tentacles 0] [--arms 0] [--weight 0]
+//               [--crabs 1..9] [--crab-spread 0] [--spread 0]   how many crabs and how far from one size; --spread: every other spread at once
 //               [--scatter]                  the fish and the crab begin anywhere, as they do in the saver
 //               [--hide anemone,fans,stones,grass,clam,kelp]   leave these out of the scene
 //               [--scene reef|aquarium|forest]      which scene; [--crab-only] the crab close up on bare sand, [--jelly-only] a jellyfish in open water
@@ -105,7 +105,7 @@ if let t = crab {
     t.set("outline", choice: outline ? "outlined" : "strokes")
     t.count = crabs
     t.spread = crabSpread
-    for case let c as Crab in t.animals { c.lively = fidget }
+    t.set("fits", choice: fidget ? "restless" : "still")
 }
 scene.showHUD = hud
 let fish = scene.troupe(Fish.species.key)

@@ -1,5 +1,5 @@
-/// The options of the fish, the crab and the jellyfish by the names the options windows, the terminal and the site
-/// have for them, until the options windows are made from the species.
+/// The options of the fish, the crab and the jellyfish by the names they had before they were made from the species:
+/// the checks speak of them so.
 extension SceneOptions {
     init(fish: Bool, crab: Bool) {
         self.init()

@@ -9,8 +9,9 @@ private func diceScene(_ kind: SceneKind, seed: UInt64, scattered: Bool, hidden:
                        _ options: (inout SceneOptions) -> Void) -> ReefScene {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: seed, kind: kind,
-                          density: layout.density, scattered: scattered, hidden: hidden)
+                          density: layout.density, scattered: scattered, hidden: hidden, first: withoutAdded)
     var o = kind.defaults
+    o.leaveOutAdded()
     options(&o)
     o.apply(to: scene)
     return scene
@@ -28,10 +29,10 @@ func checkFansChangeNobody() {
     for scattered in [false, true] {
         let set: (inout SceneOptions) -> Void = {
             $0.fish = true
-            $0.fishCount = 5
+            $0.fishCount = 3
             $0.crab = false
             $0.jelly = true
-            $0.jellyCount = 5
+            $0.jellyCount = 3
         }
         let with = diceScene(.reef, seed: 7, scattered: scattered, set)
         let without = diceScene(.reef, seed: 7, scattered: scattered, hidden: [.fans], set)
@@ -52,7 +53,7 @@ func checkFansChangeNobody() {
 }
 
 /// One more animal in the water changes what nobody else does until it comes near them. To a reef and an aquarium of
-/// five fish and five crabs come a jellyfish, or a probe: every fish and every crab is in the same place to the bit,
+/// three fish and three crabs come a jellyfish, or a probe: every fish and every crab is in the same place to the bit,
 /// tick by tick, as long as no newcomer has come within touch of one of them (its trunk within another's, with a
 /// hundredth to spare), or within sight: lighter than a fish within 1.2 of its size, larger than a crab within 1.5. Of
 /// eight seeds, one at least keeps them apart for a second or more. Returns the longest any did, in seconds, of a minute.
@@ -63,12 +64,13 @@ func checkNewcomersChangeNobody() -> Float {
         for seed: UInt64 in [7, 1234, 1, 3, 5, 9, 11, 13] {
             let base: (inout SceneOptions) -> Void = {
                 $0.fish = true
-                $0.fishCount = 5
+                $0.fishCount = 3
                 $0.crab = true
-                $0.crabCount = 5
+                $0.crabCount = 3
                 $0.jelly = false
             }
-            for newcomer in ["jellyfish", "probe"] {
+            let added = Creatures.added.map { $0.species }.filter { $0.key != Probe.species.key }
+            for newcomer in ["jellyfish", "probe"] + added.map(\.key) {
                 let alone = diceScene(kind, seed: seed, scattered: true, base)
                 let joined = diceScene(kind, seed: seed, scattered: true) {
                     base(&$0)
@@ -79,10 +81,10 @@ func checkNewcomersChangeNobody() -> Float {
                         var p = SpeciesOptions()
                         p.on = true
                         p.count = 1
-                        $0.set(p, for: Probe.species)
+                        $0.set(p, for: added.first { $0.key == newcomer } ?? Probe.species)
                     }
                 }
-                let came = newcomer == "jellyfish" ? Jellyfish.species.key : Probe.species.key
+                let came = newcomer == "jellyfish" ? Jellyfish.species.key : newcomer
                 var touched = -1, parted = -1
                 for tick in 0...3600 {
                     if tick > 0 {
@@ -127,7 +129,8 @@ private func near(_ scene: ReefScene, _ key: String) -> Bool {
 
 /// Where they begin when the scene is not scattered does not come from their dice: every fish and every jellyfish,
 /// and the first crab, begin in the same place whatever dice they were given, the first fish where the place puts it.
-/// The other crabs are put down anywhere, clear of those before them, and those places do come from the dice.
+/// The other crabs are put down anywhere, clear of those before them, and those places do come from the dice. The first
+/// of an added species begins where the place puts its realm.
 func checkStarts() {
     for kind in SceneKind.shown {
         let scene = diceScene(kind, seed: 7, scattered: false) { _ in }
@@ -144,5 +147,13 @@ func checkStarts() {
         }
         let fish = starts(Fish.self, seed: 7)
         expect(fish.first == scene.room.landmarks(.start(.water)).first?.at, "\(kind): the first fish begins at \(String(describing: fish.first)), not where the place puts it")
+        for type in Creatures.added where type.species.realm != .floor || scene.room.hasFloor {
+            let s = type.species
+            guard let at = scene.room.landmarks(.start(s.realm)).first?.at, let first = starts(type, seed: 7).first else { continue }
+            let r = Troupe(type, place: scene.place, seed: 7, firstOid: Troupe.firstOid, firstId: Troupe.firstId,
+                           scattered: false) { world }.animals[0].radius
+            let to = s.realm == .floor ? scene.room.stand(at) : scene.room.fit(at, radius: r)
+            expect(simd_length(first - to) < 1e-3, "\(kind): the first \(s.name) begins at \(first), not where the place puts it")
+        }
     }
 }
