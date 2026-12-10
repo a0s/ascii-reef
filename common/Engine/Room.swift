@@ -58,6 +58,12 @@ struct Room {
         return max(sand, eye.y - d * near(z))
     }
 
+    /// The height of the sand here, whether the picture shows it or not.
+    func sand(_ x: Float, _ z: Float) -> Float { seabed.height(x, z) }
+
+    /// Where the floor is out of sight, the lowest height in the picture at this depth; nil where the floor is in sight.
+    func bottom(_ z: Float) -> Float? { deep.map { eye.y - $0 * max(eye.z - z, 1) / eye.z } }
+
     /// The highest solid surface here: the floor, or the top of something that stands on it.
     func over(_ x: Float, _ z: Float) -> Float { max(floor(x, z), solids.top(x, z) ?? -.greatestFiniteMagnitude) }
 
@@ -91,14 +97,16 @@ struct Room {
     /// How far inside each edge of the room, as `fit` has it, something is: up to its radius, below 0 past that edge.
     struct Leash {
         var floor: Float, ceiling: Float, side: Float, back: Float, front: Float
+        /// how far its lowest end is under its middle: the floor's edge holds that end
+        var drop: Float = 0
     }
 
-    /// How far inside each edge a ball of this radius at `p` is.
-    func leash(_ p: V3, radius: Float) -> Leash {
-        let radius = Room.measure(radius)
-        return Leash(floor: min(p.y - floor(p.x, p.z), radius), ceiling: min(ceiling(p.z) - p.y, radius),
+    /// How far inside each edge a ball of this radius at `p` is, its lowest end `drop` under it.
+    func leash(_ p: V3, radius: Float, drop: Float = 0) -> Leash {
+        let radius = Room.measure(radius), drop = Room.measure(drop)
+        return Leash(floor: min(p.y - drop - floor(p.x, p.z), radius), ceiling: min(ceiling(p.z) - p.y, radius),
                      side: min(halfWidth(p.z) - abs(p.x), radius), back: min(p.z - depth.lowerBound, radius),
-                     front: min(depth.upperBound - p.z, radius))
+                     front: min(depth.upperBound - p.z, radius), drop: drop)
     }
 
     /// The nearest point to `p` that is no nearer to any edge, or further past it, than the leash lets it be.
@@ -108,7 +116,7 @@ struct Room {
         let z = zLo <= zHi ? clampf(p.z, zLo, zHi) : p.z
         let w = max(halfWidth(z) - l.side, 0)
         let x = clampf(p.x, -w, w)
-        let low = floor(x, z) + l.floor, high = ceiling(z) - l.ceiling
+        let low = floor(x, z) + l.floor + l.drop, high = ceiling(z) - l.ceiling
         return V3(x, low <= high ? clampf(p.y, low, high) : max(p.y, low), z)
     }
 

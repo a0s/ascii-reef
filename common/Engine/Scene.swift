@@ -287,8 +287,10 @@ final class ReefScene {
         spots.removeAll(keepingCapacity: true)
         for (g, tag) in zip(guests, guestTags) {
             let radius = Kept.measure(g.radius), at = kept[tag.k].pos
-            let leash = tag.onFloor ? Room.Leash(floor: 0, ceiling: 0, side: 0, back: 0, front: 0) : room.leash(at, radius: radius)
-            trunks.append((Kept.unit(g.facing), radius, Kept.measure(g.reach), tag.heft, tag.onFloor, leash))
+            let facing = Kept.unit(g.facing), reach = Kept.measure(g.reach)
+            let leash = tag.onFloor ? Room.Leash(floor: 0, ceiling: 0, side: 0, back: 0, front: 0)
+                : room.leash(at, radius: radius, drop: reach * abs(facing.y))
+            trunks.append((facing, radius, reach, tag.heft, tag.onFloor, leash))
             spots.append(at)
         }
         for i in guests.indices { putBack(i) }
