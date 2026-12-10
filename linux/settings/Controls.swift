@@ -42,6 +42,77 @@ final class Knob {
     }
 }
 
+/// The controls of one species, made from its block of `Panel`: its box and how many, then each row, every slider with
+/// its spread under it.
+private final class SpeciesControls {
+    let block: Panel.Block
+    let box: Widget
+    let menu: Widget
+    private(set) var sliders: [(row: Panel.Slider, knob: Knob, spread: Knob)] = []
+    private(set) var choices: [(row: Panel.Choice, menu: Widget)] = []
+    /// its rows in order, the head first
+    private(set) var views: [Widget] = []
+
+    init(_ block: Panel.Block, row: (String, Widget) -> Widget, head: (Widget, Widget) -> Widget) {
+        self.block = block
+        box = check(block.title)
+        menu = dropDown(block.counts.map(String.init))
+        views.append(head(box, menu))
+        for r in block.rows {
+            switch r {
+            case .slider(let s):
+                let knob = Knob(s.title, Double(s.range.lowerBound)...Double(s.range.upperBound), step: Double(s.step)) { s.shows($0) }
+                let spread = Knob(Panel.spread, Double(Panel.spreads.lowerBound)...Double(Panel.spreads.upperBound),
+                                  step: Double(Panel.spreadStep), under: true) { s.spreadShows($0) }
+                if let t = s.tip { tip(knob.row, t) }
+                tip(spread.row, Panel.spreadTip)
+                sliders.append((s, knob, spread))
+                views += [knob.row, spread.row]
+            case .choice(let c):
+                let d = dropDown(c.items)
+                if let t = c.tip { tip(d, t) }
+                choices.append((c, d))
+                views.append(row(c.title, d))
+            }
+        }
+    }
+
+    var menus: [Widget] { [menu] + choices.map(\.menu) }
+    var knobs: [Knob] { sliders.flatMap { [$0.knob, $0.spread] } }
+
+    func load(_ o: SpeciesOptions) {
+        setChecked(box, o.on)
+        select(menu, o.count - block.counts.lowerBound)
+        for s in sliders {
+            s.knob.value = s.row.get(o)
+            s.spread.value = s.row.spread(o)
+        }
+        for c in choices { select(c.menu, c.row.get(o)) }
+    }
+
+    /// One that cannot be in the scene is not shown there at all.
+    func update(_ o: SpeciesOptions, in kind: SceneKind) {
+        let fits = block.fits(kind), on = o.on && fits
+        for v in views { show(v, fits) }
+        enable(menu, on)
+        for s in sliders {
+            s.knob.isEnabled = on
+            s.spread.isEnabled = on && o.count > 1
+        }
+        for c in choices { enable(c.menu, on) }
+    }
+
+    func save(_ o: inout SpeciesOptions) {
+        o.on = checked(box)
+        o.count = selected(menu) + block.counts.lowerBound
+        for s in sliders {
+            s.row.put(&o, s.knob.value)
+            s.row.putSpread(&o, s.spread.value)
+        }
+        for c in choices { c.row.put(&o, selected(c.menu)) }
+    }
+}
+
 /// The options in a column, as on a Mac: what holds for the saver as a whole,
 /// then what the scene on show has of its own. Every change is kept at once.
 final class Controls {
@@ -71,32 +142,9 @@ final class Controls {
     /// the window's own music: on or off, and how loud
     var music: ((Bool, Float) -> Void)?
     private let tabs: [Widget] = SceneKind.shown.map { gtk_toggle_button_new_with_label($0.tab)! }
-    private let fishBox = check("Fish")
-    private let countMenu = dropDown((1...5).map(String.init))
-    private static func spreadKnob(_ format: String = "±%.1f%%", times: Float = 100) -> Knob {
-        Knob("Spread", 0...0.5, step: 0.001, under: true) { String(format: format, $0 * times) }
-    }
-    private let lowest = Knob("Fish's lowest", 0...1, step: 0.01) { String(format: "%.2f", $0) }
-    private let lowestSpread = Controls.spreadKnob("±%.2f", times: 1)
-    private let fishSize = Knob("Fish size", -0.95...2, step: 0.001) { String(format: "%+.1f%%", $0 * 100) }
-    private let fishSpread = Controls.spreadKnob()
-    private let crabBox = check("Crab")
-    private let crabMenu = dropDown((1...5).map(String.init))
-    private let legsMenu = dropDown(["Outlined", "Strokes"])
-    private let crabSize = Knob("Crab size", -0.95...2, step: 0.001) { String(format: "%+.1f%%", $0 * 100) }
-    private let crabSpread = Controls.spreadKnob()
-    private let jellyBox = check("Jellyfish")
-    private let jellyMenu = dropDown((1...5).map(String.init))
-    private let jellySize = Knob("Jellyfish size", -0.95...2, step: 0.001) { String(format: "%+.1f%%", $0 * 100) }
-    private let jellySpread = Controls.spreadKnob()
-    private let tentacles = Knob("Tentacles", -0.9...3, step: 0.01) { String(format: "%+.0f%%", $0 * 100) }
-    private let tentaclesSpread = Controls.spreadKnob()
-    private let arms = Knob("Mouth arms", -0.9...2, step: 0.01) { String(format: "%+.0f%%", $0 * 100) }
-    private let armsSpread = Controls.spreadKnob()
-    private let weight = Knob("Weight", -0.8...1, step: 0.05) { String(format: "%+.0f%%", $0 * 100) }
-    private let weightSpread = Controls.spreadKnob()
+    /// a block for each species, as `Panel` lays them out
+    private var species: [SpeciesControls] = []
     private let scenery: [(Scenery, Widget)] = Scenery.allCases.map { ($0, check($0.title)) }
-    private var crabRows: [Widget] = []
 
     private var kind: SceneKind {
         SceneKind.shown[tabs.firstIndex { gtk_toggle_button_get_active(cast($0)) != 0 } ?? 0]
@@ -112,18 +160,8 @@ final class Controls {
             + "the kelp forest with its jellyfish, or one of the three picked each time it starts.")
         tip(waitMenu, "How long nothing is touched before the screen saver starts (the ascii-reef-idle service, make install-gnome). "
             + "Never: it does not start by itself.")
-        tip(legsMenu, "How the crab's legs are drawn: with an outline and a filling, like its claws, or as strokes that run along them.")
         tip(charSize.row, "The size of the characters. Smaller characters draw the scene on a finer grid, "
             + "with more columns and rows, and take more work; larger ones a coarser grid.")
-        tip(lowest.row, "How far down the fish swims, as a share of its highest level: 0.00 lets it go all the way down, 1.00 keeps it at the top.")
-        tip(tentacles.row, "How long the tentacles round the edge of a jellyfish's bell are, next to a moon jellyfish's own short ones.")
-        tip(arms.row, "How large the four frilled arms that hang from the middle of a jellyfish are.")
-        tip(weight.row, "How much heavier than the water a jellyfish is. A lighter one hangs in the water between beats "
-            + "and swims gently; a heavier one sinks sooner and has to beat harder and more often.")
-        for k in [lowestSpread, fishSpread, crabSpread, jellySpread, tentaclesSpread, armsSpread, weightSpread] {
-            tip(k.row, "With more than one: how far they are from one another in this, either way. "
-                + "The first stays as set above; no two things are spread the same way round.")
-        }
         for (_, c) in scenery { tip(c, "Shown in the scene, or left out of it. The scene starts over when this changes.") }
 
         func row(_ title: String, _ control: Widget) -> Widget {
@@ -133,7 +171,7 @@ final class Controls {
             return box(false, spacing: 8, [l, control])
         }
         func head(_ check: Widget, _ menu: Widget) -> Widget {
-            box(false, spacing: 8, [check, spacer(), label("How many"), menu])
+            box(false, spacing: 8, [check, spacer(), label(Panel.count), menu])
         }
         let heading = label("ASCII Reef")
         gtk_widget_add_css_class(heading, "title-2")
@@ -144,15 +182,9 @@ final class Controls {
         gtk_toggle_button_set_active(cast(tabs[0]), 1)
         for t in tabs { gtk_widget_set_hexpand(t, 1) }
 
-        let legsRow = row("Crab's legs", legsMenu)
-        let crabHead = head(crabBox, crabMenu)
-        crabRows = [crabHead, legsRow, crabSize.row, crabSpread.row]
-        let inner = box(true, spacing: 7, [
-            head(fishBox, countMenu), lowest.row, lowestSpread.row, fishSize.row, fishSpread.row, separator(),
-            head(jellyBox, jellyMenu), jellySize.row, jellySpread.row, tentacles.row, tentaclesSpread.row,
-            arms.row, armsSpread.row, weight.row, weightSpread.row, separator(),
-            crabHead, legsRow, crabSize.row, crabSpread.row, separator(),
-            box(false, spacing: 0, [button("Sizes to 0%") { [unowned self] in self.resetSizes() }, spacer()]), separator(),
+        species = Panel.blocks.map { SpeciesControls($0, row: row, head: head) }
+        let inner = box(true, spacing: 7, species.flatMap { $0.views + [separator()] } + [
+            box(false, spacing: 0, [button(Panel.reset) { [unowned self] in self.resetSizes() }, spacer()]), separator(),
             label("Scenery", dim: true),
         ] + scenery.map(\.1))
         gtk_widget_set_margin_start(inner, 10)
@@ -205,10 +237,10 @@ final class Controls {
             m.0(view, m.1)
         }
 
-        for c in [musicBox, hudBox, fishBox, crabBox, jellyBox] + scenery.map(\.1) {
+        for c in [musicBox, hudBox] + species.map(\.box) + scenery.map(\.1) {
             on(c, "toggled") { [unowned self] in self.changed() }
         }
-        for d in [rateMenu, waitMenu, countMenu, crabMenu, legsMenu, jellyMenu] {
+        for d in [rateMenu, waitMenu] + species.flatMap(\.menus) {
             on(d, "notify::selected", notify: true) { [unowned self] in self.changed() }
         }
         on(sceneMenu, "notify::selected", notify: true) { [unowned self] in
@@ -223,8 +255,7 @@ final class Controls {
                 self.loadScene()
             }
         }
-        for k in [volume, charSize, lowest, lowestSpread, fishSize, fishSpread, crabSize, crabSpread, jellySize, jellySpread,
-                  tentacles, tentaclesSpread, arms, armsSpread, weight, weightSpread] {
+        for k in [volume, charSize] + species.flatMap(\.knobs) {
             k.onChange = { [unowned self] in self.changed() }
         }
         load()
@@ -256,27 +287,7 @@ final class Controls {
         defer { loading = wasLoading }
         let o = prefs.options(for: kind)
         preview.kind = kind
-        setChecked(fishBox, o.fish)
-        setChecked(crabBox, o.crab)
-        setChecked(jellyBox, o.jelly)
-        select(countMenu, o.fishCount - 1)
-        select(crabMenu, o.crabCount - 1)
-        select(jellyMenu, o.jellyCount - 1)
-        select(legsMenu, o.outline ? 0 : 1)
-        lowest.value = o.lowest
-        lowestSpread.value = o.lowestSpread
-        fishSize.value = o.fishSize
-        fishSpread.value = o.fishSpread
-        crabSize.value = o.crabSize
-        crabSpread.value = o.crabSpread
-        jellySize.value = o.jellySize
-        jellySpread.value = o.jellySpread
-        tentacles.value = o.tentacles
-        tentaclesSpread.value = o.tentaclesSpread
-        arms.value = o.arms
-        armsSpread.value = o.armsSpread
-        weight.value = o.weight
-        weightSpread.value = o.weightSpread
+        for c in species { c.load(o.options(for: c.block.species)) }
         for (thing, c) in scenery {
             show(c, thing.scene == kind)
             setChecked(c, !o.hidden.contains(thing))
@@ -287,19 +298,7 @@ final class Controls {
     private func enableAll() {
         let o = prefs.options(for: kind)
         volume.isEnabled = prefs.music
-        for k in [lowest, fishSize] { k.isEnabled = o.fish }
-        enable(countMenu, o.fish)
-        for k in [lowestSpread, fishSpread] { k.isEnabled = o.fish && o.fishCount > 1 }
-        // no floor in the kelp forest, so no crab
-        for r in crabRows { show(r, kind.hasFloor) }
-        let crab = o.crab && kind.hasFloor
-        crabSize.isEnabled = crab
-        enable(crabMenu, crab)
-        enable(legsMenu, crab)
-        crabSpread.isEnabled = crab && o.crabCount > 1
-        for k in [jellySize, tentacles, arms, weight] { k.isEnabled = o.jelly }
-        enable(jellyMenu, o.jelly)
-        for k in [jellySpread, tentaclesSpread, armsSpread, weightSpread] { k.isEnabled = o.jelly && o.jellyCount > 1 }
+        for c in species { c.update(o.options(for: c.block.species), in: kind) }
     }
 
     private func changed() {
@@ -311,27 +310,11 @@ final class Controls {
         prefs.fps = Preferences.rates[min(max(selected(rateMenu), 0), Preferences.rates.count - 1)]
         prefs.idleMinutes = Controls.waits[min(max(selected(waitMenu), 0), Controls.waits.count - 1)]
         var o = prefs.options(for: kind)
-        o.fish = checked(fishBox)
-        o.crab = checked(crabBox)
-        o.jelly = checked(jellyBox)
-        o.fishCount = selected(countMenu) + 1
-        o.crabCount = selected(crabMenu) + 1
-        o.jellyCount = selected(jellyMenu) + 1
-        o.outline = selected(legsMenu) == 0
-        o.lowest = lowest.value
-        o.lowestSpread = lowestSpread.value
-        o.fishSize = fishSize.value
-        o.fishSpread = fishSpread.value
-        o.crabSize = crabSize.value
-        o.crabSpread = crabSpread.value
-        o.jellySize = jellySize.value
-        o.jellySpread = jellySpread.value
-        o.tentacles = tentacles.value
-        o.tentaclesSpread = tentaclesSpread.value
-        o.arms = arms.value
-        o.armsSpread = armsSpread.value
-        o.weight = weight.value
-        o.weightSpread = weightSpread.value
+        for c in species {
+            var so = o.options(for: c.block.species)
+            c.save(&so)
+            o.set(so, for: c.block.species)
+        }
         o.hidden = Set(scenery.filter { $0.0.scene == kind && !checked($0.1) }.map(\.0))
         prefs.set(o, for: kind)
         save(prefs)
@@ -341,8 +324,11 @@ final class Controls {
 
     private func resetSizes() {
         var o = prefs.options(for: kind)
-        (o.fishSize, o.crabSize, o.jellySize, o.tentacles, o.arms, o.weight) = (0, 0, 0, 0, 0, 0)
-        (o.fishSpread, o.lowestSpread, o.crabSpread, o.jellySpread, o.tentaclesSpread, o.armsSpread, o.weightSpread) = (0, 0, 0, 0, 0, 0, 0)
+        for c in species {
+            var so = o.options(for: c.block.species)
+            c.block.reset(&so)
+            o.set(so, for: c.block.species)
+        }
         prefs.set(o, for: kind)
         save(prefs)
         loadScene()
