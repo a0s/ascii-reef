@@ -229,7 +229,8 @@ Creatures.with([Probe.self]) {
         exit(1)
     }
     let first = Creatures.cameWith.count
-    print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.builtIn.count) options each and \(Preferences.fields.count) "
+    let addedFields = Creatures.added.flatMap({ SceneOptions.fields(of: $0.species) }).count
+    print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.fields.count - addedFields) options each and \(Preferences.fields.count) "
           + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
           + "\(first) species that came with the project \(first == 1 ? "lives" : "live") on the Creature interface, "
           + "\(first == 1 ? "keeps its" : "keep their") keys, and what they stir up and what is heard of them goes through the world; each animal draws "
@@ -239,7 +240,7 @@ Creatures.with([Probe.self]) {
           + "ids the scene gives it, above those of every place, and its size in each scene, the order it is spread in and whether "
           + "it is in the water while the scene settles come from what its species says of itself; "
           + "each place's room holds a body out of the sand, the clam and the glass; "
-          + "\(Creatures.added.count) added species with \(SceneOptions.fields.count - SceneOptions.builtIn.count) options of its own "
+          + "\(Creatures.added.count) added species with \(addedFields) options of its own "
           + "costs \(String(format: "%.1f", cost)) times what a jellyfish does, "
           + "reads back, is woken once each time it is switched on, is told who came before it and where everyone is now, "
           + "draws \(probes) cells or more in every scene, keeps to its room; no two animals of any kinds are in one another, nor any in the clam; "

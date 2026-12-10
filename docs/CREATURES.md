@@ -55,12 +55,14 @@ writing anything, its box, a count (1…`most`), a size and a spread, and a spre
 
 `Birth`: `index` (which one of its kind), `id` (its `Body.id`), `dice` (its own `RNG`: use it for everything random,
 so one seed always gives one scene), `size`, `world` (the scene as it is when it is made), `kin` (those of its kind
-made before it), `scattered` (whether the scene begins with everyone anywhere).
+made before it), `scattered` (whether the scene begins with everyone anywhere; when it does not, as with `--dump`
+and `--fixed-start`, the scene then moves its first one to the `.start` landmark of its realm).
 
 `World`, on each step: `time`, `clock` (the hour and day outside; `night` is 0 by day and 1 at night), `scene`,
 `room`, `current` (where the water as a whole goes), `bodies` (every animal in the water as a `Body`), `light` (a
 unit vector towards the light), and `stir(at:force:dig:)` to raise silt from the sand, `sound(_:at:force:)` for a
-sound, `others(than:)`, `nearest(to:not:where:)`.
+sound (any word of up to 16 characters for what it is: nothing plays them yet, `reef-render --cues` writes them
+out), `others(than:)`, `nearest(to:not:where:)`.
 
 A `Body` is how one animal sees another: `species` (a key), `id`, `pos`, `vel`, `facing`, `size`, `radius`,
 `reach`, `heft`, `onFloor`, `alarm`, `mood`, and `spine`, `gap(to:)`, `clear(_:margin:)`. An animal tells others
@@ -108,6 +110,7 @@ it runs) and `patch.near(dc, dr)`.
 | Fish and crabs do nothing otherwise before it comes near them | `checkNewcomersChangeNobody` |
 | Each of nine of it costs at most twice what a jellyfish does | `checkCost` |
 | Its object ids are its own, above every place's | `checkIds` |
+| Not scattered, its first one begins at the `.start` landmark of its realm | `checkStarts` |
 | A number out of all measure it hands the scene stops nothing and reaches nobody (the scene guards every animal) | `checkRogue` |
 | It writes only its own cells, nearer than what is there | `checkPen` |
 

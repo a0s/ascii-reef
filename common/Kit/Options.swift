@@ -131,12 +131,19 @@ struct SceneOptions: Equatable {
         cast[species.key] = o == SpeciesOptions() ? nil : o
     }
 
+    /// One species' options changed in place.
+    mutating func change(_ species: Species, _ edit: (inout SpeciesOptions) -> Void) {
+        var o = options(for: species)
+        edit(&o)
+        set(o, for: species)
+    }
+
     /// The options every scene has, then those of each added species.
     static var fields: [Field<SceneOptions>] { builtIn + Creatures.added.flatMap { fields(of: $0.species) } }
 
     /// What every scene has whatever has been added: the options of the animals that came with the project, and
     /// what stands or grows there.
-    static var builtIn: [Field<SceneOptions>] {
+    private static var builtIn: [Field<SceneOptions>] {
         Creatures.cameWith.flatMap { fields(of: $0.species) } + scenery
     }
 

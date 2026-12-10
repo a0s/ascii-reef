@@ -18,7 +18,7 @@ enum Settings {
         // one choice of legs used to hold for both scenes
         if let v = Stored(source("outline")), case .flag(let b) = v {
             var tank = values.options(for: .aquarium)
-            tank.outline = b
+            tank.change(Crab.species) { $0.choices["outline"] = b ? "outlined" : "strokes" }
             values.set(tank, for: .aquarium)
         }
         values.take { scene, key in source(scene.map { $0.plistKey(key) } ?? key) }

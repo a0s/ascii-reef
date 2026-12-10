@@ -150,11 +150,12 @@ func parseOpts() -> Opts {
 /// The scene's options from the settings, with what the command line says over them.
 func sceneOptions(_ kind: SceneKind, _ o: Opts, _ prefs: Preferences) -> SceneOptions {
     var c = prefs.options(for: kind)
-    if o.outlined { c.outline = true }
-    if let n = o.fish { c.fish = n > 0; c.fishCount = max(n, 1) }
-    if let n = o.crabs { c.crab = n > 0; c.crabCount = max(n, 1) }
-    if let n = o.jellies { c.jelly = n > 0; c.jellyCount = max(n, 1) }
-    if let l = o.lowest { c.lowest = l }
+    if o.outlined { c.change(Crab.species) { $0.choices["outline"] = "outlined" } }
+    for (s, n) in [(Fish.species, o.fish), (Crab.species, o.crabs), (Jellyfish.species, o.jellies)] {
+        guard let n else { continue }
+        c.change(s) { $0.on = n > 0; $0.count = max(n, 1) }
+    }
+    if let l = o.lowest { c.change(Fish.species) { $0.amounts["lowest"] = l } }
     c.hidden.formUnion(o.hide)
     return c
 }
@@ -673,10 +674,11 @@ func runLive(_ o: Opts) -> Int32 {
             case .char(UInt8(ascii: " ")), .char(UInt8(ascii: "n")): step(1)
             case .char(UInt8(ascii: "r")): rebuild = true
             case .char(UInt8(ascii: "h")): hud.toggle(); painter?.invalidate()
-            case .char(UInt8(ascii: "f")): cast.fish.toggle()
-            case .char(UInt8(ascii: "c")): cast.crab.toggle()
-            case .char(UInt8(ascii: "j")): cast.jelly.toggle()
-            case .char(UInt8(ascii: "o")): cast.outline.toggle()
+            case .char(UInt8(ascii: "f")): cast.change(Fish.species) { $0.on.toggle() }
+            case .char(UInt8(ascii: "c")): cast.change(Crab.species) { $0.on.toggle() }
+            case .char(UInt8(ascii: "j")): cast.change(Jellyfish.species) { $0.on.toggle() }
+            case .char(UInt8(ascii: "o")):
+                cast.change(Crab.species) { $0.choices["outline"] = $0.choices["outline"] == "outlined" ? "strokes" : "outlined" }
             case .char(let c) where c >= UInt8(ascii: "1") && c <= UInt8(ascii: "9"):
                 let all = Creatures.all.map({ $0.species }), i = Int(c - UInt8(ascii: "1"))
                 if i < all.count {

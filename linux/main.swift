@@ -110,14 +110,18 @@ struct Options {
     /// A scene's options from the settings, with what the command line says over them.
     func scene(_ kind: SceneKind, _ prefs: Preferences) -> SceneOptions {
         var o = prefs.options(for: kind)
-        if let v = fish { o.fish = v }
-        if let v = crab { o.crab = v }
-        if outlined { o.outline = true }
-        if let v = count { o.fishCount = v }
-        if let v = lowest { o.lowest = v }
-        if let v = fishScale { o.fishSize = v - 1 }
-        if let v = crabScale { o.crabSize = v - 1 }
-        if let v = spread { o.fishSpread = v }
+        o.change(Fish.species) {
+            if let v = fish { $0.on = v }
+            if let v = count { $0.count = v }
+            if let v = lowest { $0.amounts["lowest"] = v }
+            if let v = fishScale { $0.size = v - 1 }
+            if let v = spread { $0.spread = v }
+        }
+        o.change(Crab.species) {
+            if let v = crab { $0.on = v }
+            if outlined { $0.choices["outline"] = "outlined" }
+            if let v = crabScale { $0.size = v - 1 }
+        }
         return o
     }
 }

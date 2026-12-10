@@ -85,7 +85,6 @@ func checkSpecies() {
     expect(!speciesProblems(Impostor.self).isEmpty, "an added species may keep an option under an older key")
     var keys = Set<String>()
     for f in SceneOptions.fields { expect(keys.insert(f.key).inserted, "the option \(f.key) has a key that is already used") }
-    expect(SceneOptions.builtIn.map(\.key) == builtInKeys, "the options every scene has are \(SceneOptions.builtIn.map(\.key))")
     expect(SceneOptions.fields.prefix(builtInKeys.count).map(\.key) == builtInKeys,
            "the options every scene has are not the first ones: the site counts them by their place")
     expect(SceneOptions.fields(of: Fish.species).map(\.key) == Array(builtInKeys[0..<6]),
