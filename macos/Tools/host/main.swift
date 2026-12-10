@@ -5,6 +5,7 @@
 //   reef-host ... --preview                      as the small preview in System Settings
 //   reef-host ... --mute                         a wide, low window: full grid, no music
 //   reef-host ... --options                      what "Options…" in System Settings opens
+//   reef-host ... --options --snapshot FILE      and a picture of its window, drawn by itself, into FILE (PNG)
 //   reef-host ... --scene reef|aquarium|forest|random   that scene, whatever the options say
 
 import AppKit
@@ -14,6 +15,7 @@ var path = "build/AsciiReef.saver"
 var frames = 0
 var preview = false
 var options = false
+var snapshot: String?
 var size = NSSize(width: 1080, height: 680)
 
 var args = Array(CommandLine.arguments.dropFirst())
@@ -25,6 +27,7 @@ while !args.isEmpty {
         preview = true
         size = NSSize(width: 320, height: 200)
     case "--options": options = true
+    case "--snapshot": snapshot = args.isEmpty ? nil : args.removeFirst()
     case "--scene": setenv("ASCII_REEF_SCENE", args.isEmpty ? "" : args.removeFirst(), 1)
     case "--mute":
         // full size, but not large enough to count as a real screen: no music
@@ -76,6 +79,32 @@ if options {
     // the saver shows the options in a window of its own
     NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
         if note.object is NSPanel { NSApp.terminate(nil) }
+    }
+    if let file = snapshot {
+        // drawn by the window itself: a picture of the screen would need a permission ssh does not have
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            guard let panel = NSApp.windows.first(where: { $0 is NSPanel && $0.isVisible }), let v = panel.contentView,
+                  let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { exit(1) }
+            var data: Data?
+            panel.effectiveAppearance.performAsCurrentDrawingAppearance {
+                v.cacheDisplay(in: v.bounds, to: rep)
+                // what the window's frame draws behind its content, under it
+                guard let out = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: rep.pixelsWide, pixelsHigh: rep.pixelsHigh,
+                                                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+                      let g = NSGraphicsContext(bitmapImageRep: out) else { return }
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = g
+                let all = NSRect(x: 0, y: 0, width: rep.pixelsWide, height: rep.pixelsHigh)
+                panel.backgroundColor.setFill()
+                all.fill()
+                rep.draw(in: all, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+                NSGraphicsContext.restoreGraphicsState()
+                data = out.representation(using: .png, properties: [:])
+            }
+            let ok = (try? data?.write(to: URL(fileURLWithPath: file))) != nil
+            exit(ok ? 0 : 1)
+        }
     }
     app.run()
 }
