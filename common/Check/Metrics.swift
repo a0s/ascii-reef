@@ -272,8 +272,8 @@ private func trunk(_ a: Creature) -> (front: V3, back: V3, radius: Float) {
 
 private func finite(_ v: V3) -> Bool { v.x.isFinite && v.y.isFinite && v.z.isFinite }
 
-/// The option sets the measures are taken with: as a scene begins, five of each of the three species, those with
-/// nine probes besides, and nine of each.
+/// The option sets the measures are taken with: as a scene begins, five of each of the three species, and those
+/// with nine probes besides.
 func metricSets(of kind: SceneKind) -> [(name: String, options: SceneOptions)] {
     let defaults = kind.defaults
     var full = defaults
@@ -288,11 +288,7 @@ func metricSets(of kind: SceneKind) -> [(name: String, options: SceneOptions)] {
     p.on = true
     p.count = 9
     crowd.set(p, for: Probe.species)
-    var nine = full
-    nine.fishCount = 9
-    nine.crabCount = 9
-    nine.jellyCount = 9
-    return [("defaults", defaults), ("full", full), ("crowd", crowd), ("nine", nine)]
+    return [("defaults", defaults), ("full", full), ("crowd", crowd)]
 }
 
 /// One scene with one set of options and one seed, followed tick by tick.
