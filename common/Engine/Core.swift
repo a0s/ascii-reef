@@ -111,6 +111,32 @@ struct Camera {
 
     /// Things further from the eye sink into the dark water.
     @inline(__always) func fog(_ z: Float) -> Float { clampf(1 - (z - hazeFrom) * 0.3, 0.3, 1) }
+
+    /// How far off the ray through the middle of a cell meets ground drawn in steps of `step`, the step that reached it
+    /// being at `p`, depth `d`: where the plane through `p` with that slope is, within that step.
+    @inline(__always) func depth(_ c: Int, _ r: Int, ground p: V3, slope: (x: Float, z: Float) = (0, 0), drawn d: Float,
+                                 step: Float) -> Float {
+        let a = (Float(c) + 0.5 - cx) / (focal * aspect), b = (cy - Float(r) - 0.5) / focal
+        let across = b - slope.x * a + slope.z
+        let off = p.y - pos.y + slope.x * (pos.x - p.x) + slope.z * (pos.z - p.z)
+        return across != 0 ? clampf(off / across, d - step, d) : d
+    }
+
+    /// How many cells across and down from where this eye shows what is at depth `d`, `first` saw it: `first` being this
+    /// eye before it moved across its view.
+    @inline(__always) func shift(depth d: Float, by first: Camera) -> SIMD2<Float> {
+        let moved = pos - first.pos
+        return SIMD2(first.cx - cx + simd_dot(moved, right) * focal * aspect / d, first.cy - cy - simd_dot(moved, up) * focal / d)
+    }
+
+    /// The cell `first` saw what this cell shows at depth `d` in.
+    @inline(__always) func laid(_ c: Int, _ r: Int, depth d: Float, by first: Camera) -> (c: Int, r: Int) {
+        Camera.laid(c, r, shift(depth: d, by: first))
+    }
+
+    @inline(__always) static func laid(_ c: Int, _ r: Int, _ shift: SIMD2<Float>) -> (c: Int, r: Int) {
+        (Int((Float(c) + 0.5 + shift.x).rounded(.down)), Int((Float(r) + 0.5 + shift.y).rounded(.down)))
+    }
 }
 
 @inline(__always) func armFog(_ z: Float) -> Float { clampf(1.04 - (z - 4.9) * 0.36, 0.36, 1) }

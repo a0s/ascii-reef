@@ -154,6 +154,8 @@ final class ReefScene {
         makeTroupes(scattered: scattered)
         // let everything settle before the first frame
         for _ in 0..<90 { tick(1 / 60) }
+        place.look(time)
+        place.firstEye = place.cam
     }
 
     /// Every species in one pass, each told of those already in the water.

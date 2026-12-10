@@ -8,6 +8,9 @@ final class Reef: Habitat {
     let seabed: Seabed
     let anemone: Anemone
     private(set) var cam = Camera()
+    var firstEye = Camera()
+    /// how far the lanes of light have moved on screen since the first frame
+    private var lanes = SIMD2<Float>.zero
     var movers: [Mover] = []
     /// what the room is made of: half the width of the picture and its top at the anemone's depth, the eye there, the
     /// nearest the floor a walker has comes, and where each realm begins
@@ -44,6 +47,10 @@ final class Reef: Habitat {
     /// how much of its light the sand keeps in full shadow, and how many times over the anemone and the fans count
     static let shadowed: Float = 0.2
     static let deep: Float = 2
+    /// how far from the eye the sand goes into the haze, and the light coming down through the water is seen
+    static let far: Float = 12.5
+    /// how far the sand is drawn on at a time from this far off
+    @inline(__always) static func step(_ d: Float) -> Float { max(0.03, d * 0.015) }
     /// the object id of the first sea fan; the others follow
     static let fanOid = 90
 
@@ -198,6 +205,7 @@ final class Reef: Habitat {
     }
 
     func draw(_ buf: CellBuffer, t time: Float, cast: (Camera) -> Void, silt: (Camera) -> Void) {
+        lanes = cam.shift(depth: Reef.far, by: firstEye)
         drawSeabed(buf)
         anemone.draw(buf, cam)
         cast(cam)
@@ -325,7 +333,7 @@ final class Reef: Habitat {
                     }
                     top = first
                 }
-                d += max(0.03, d * 0.015)
+                d += Reef.step(d)
             }
         }
     }
@@ -344,14 +352,18 @@ final class Reef: Habitat {
             return (l > 0.15 ? ch(":") : ch("."), Anemone.dimTint * (0.22 + l))
         }
         // past about as far behind the anemone as the eye is in front of it, haze
-        let fade = smooth(12.5, 7.5, zd)
+        let fade = smooth(Reef.far, 7.5, zd)
         if fade <= 0 { return (0, .zero) }
         // the lit lip of a dune, where the sand behind it is a good way further off
         // (on level ground the row above is `down / (down - 1)` times as far away)
         let down = Float(r) + 0.5 - cam.cy
         let lip = r > 0 && down > 1.6 && zd < 7 && buf.mat[i - cols] == Mat.sand
             && buf.depth[i - cols] > zd * down / (down - 1) * 1.25 + 0.3
-        guard c & 1 == 0 || lip else { return (0, .zero) }
+        // grains in every other column of the first frame, carried along with the sand as the eye moves; where the sand
+        // seen from here stretches and two would come side by side, the second gives way
+        let grain = laidColumn(buf, c, r, slope: (sx, sz)) & 1 == 0
+            && !(c > 0 && buf.mat[i - 1] == Mat.sand && laidColumn(buf, c - 1, r) & 1 == 0)
+        guard lip || grain else { return (0, .zero) }
         var b = 0.4 + 0.6 * vnoise(p.x * 1.25 + time * 0.07, p.z * 1.25 - time * 0.05)
         b *= clampf(0.62 + 4.5 * (0.7 * sx - 0.45 * sz), 0.12, 1.5)
         if lip { b = max(b, 0.7) * 1.25 }
@@ -363,6 +375,14 @@ final class Reef: Habitat {
         if l < 1 { b *= Reef.shadowed + (1 - Reef.shadowed) * l }
         if b <= 0.1 { return (0, .zero) }
         return (b > 0.52 ? ch(":") : ch("."), V3(0.56, 0.58, 0.68) * (0.3 + 0.55 * min(b, 1.3)))
+    }
+
+    /// The column of the first frame the sand a cell shows was in.
+    private func laidColumn(_ buf: CellBuffer, _ c: Int, _ r: Int, slope: (x: Float, z: Float)? = nil) -> Int {
+        let i = r * grid.cols + c
+        let p = buf.par[i], d = buf.depth[i]
+        let at = cam.depth(c, r, ground: p, slope: slope ?? seabed.slope(p.x, p.z), drawn: d, step: Reef.step(d))
+        return cam.laid(c, r, depth: at, by: firstEye).c
     }
 
     /// Where the eye's ray through the middle of a cell meets the floor, looked for from the depth the floor was drawn
@@ -403,17 +423,18 @@ final class Reef: Habitat {
         }
     }
 
-    /// What shows through where nothing was drawn: shafts of light.
-    @inline(__always) private func background(_ c: Int, _ r: Int, _ time: Float) -> (UInt8, V3) {
+    /// What shows through where nothing was drawn: shafts of light, in the water as far off as the sand goes.
+    @inline(__always) private func background(_ col: Int, _ row: Int, _ time: Float) -> (UInt8, V3) {
         // light falls in slanted lanes; the dashes on a lane creep downwards
         // (lanes stay 3 cells apart: smaller characters draw finer lanes, while
         // the shafts they make keep their width, length and pace on screen)
+        let (c, r) = Camera.laid(col, row, lanes)
         let lane = c + r
         if lane % 3 == 0 {
             let density = grid.density
             let band = vnoise(Float(lane) * 0.042 / density + time * 0.025, 3.7)
             var inten = max(0, band - 0.56) / 0.44
-            inten *= smooth(cam.cy + 8 * density, cam.cy - 14 * density, Float(r))
+            inten *= smooth(firstEye.cy + 8 * density, firstEye.cy - 14 * density, Float(r))
             if inten > 0.04 {
                 let shift = Int(time * 1.3 * density)
                 if hash01(lane, floorDiv(r - shift, max(Int((4 * density).rounded()), 1))) < 0.5 {

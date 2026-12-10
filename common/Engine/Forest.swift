@@ -7,6 +7,9 @@ import simd
 final class Forest: Habitat {
     let seabed: Seabed
     private(set) var cam = Camera()
+    var firstEye = Camera()
+    /// how far the lanes of light have moved on screen since the first frame
+    private var lanes = SIMD2<Float>.zero
     var movers: [Mover] = []
     /// where the fish begins, and the eye as it was set up, before it began to drift
     private let fishStart: V3, eye: V3
@@ -22,6 +25,8 @@ final class Forest: Habitat {
     private let visW: Float
     private let visH: Float
     private let eyeY: Float = 1.6
+    /// how far back the furthest kelp stands
+    private static let back: Float = -3.4
     private let top: Float
 
     init(grid: Grid, seed: UInt64, rng: inout RNG, hidden: Set<Scenery> = []) {
@@ -52,7 +57,7 @@ final class Forest: Habitat {
         // One alone or two side by side, and every one of them goes on up out of the picture.
         let stands = hidden.contains(.kelp) ? 0 : Int(clampf(visW * 2.6, 8, 18))
         for i in 0..<stands {
-            let z = rng.range(-3.4, 1.5)
+            let z = rng.range(Forest.back, 1.5)
             let k = (cam.pos.z - z) / cam.pos.z
             let side: Float = i % 2 == 0 ? -1 : 1
             let x = side * rng.range(i < 2 ? 0.7 : 0.3, 1.08) * visW / 2 * k
@@ -98,6 +103,7 @@ final class Forest: Habitat {
     }
 
     func draw(_ buf: CellBuffer, t: Float, cast: (Camera) -> Void, silt: (Camera) -> Void) {
+        lanes = cam.shift(depth: eye.z - Forest.back, by: firstEye)
         kelp.draw(buf, cam, lamp: top, time: t)
         cast(cam)
         let pale = rgb(120, 210, 200)
@@ -110,8 +116,9 @@ final class Forest: Habitat {
         }
     }
 
-    /// Light comes down through the water in slanted lanes, strongest at the top.
-    private func shafts(_ c: Int, _ r: Int, _ t: Float) -> (UInt8, V3) {
+    /// Light comes down through the water in slanted lanes, strongest at the top, seen as far off as the furthest kelp.
+    private func shafts(_ col: Int, _ row: Int, _ t: Float) -> (UInt8, V3) {
+        let (c, r) = Camera.laid(col, row, lanes)
         let lane = c + r
         guard lane % 3 == 0 else { return (0, .zero) }
         let density = grid.density
@@ -124,7 +131,7 @@ final class Forest: Habitat {
     func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float, lit: ShadowMap) -> Bool {
         let i = r * grid.cols + c
         if buf.mat[i] == Mat.kelp {
-            (buf.glyph[i], buf.color[i]) = Kelp.cell(buf, c, r)
+            (buf.glyph[i], buf.color[i]) = Kelp.cell(buf, c, r, laid: cam.laid(c, r, depth: buf.depth[i], by: firstEye))
             return true
         }
         (buf.glyph[i], buf.color[i]) = shafts(c, r, t)

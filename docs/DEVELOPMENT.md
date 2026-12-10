@@ -15,6 +15,18 @@ takes a glyph from a ramp that goes from light to heavy: `-=+#@&%8BQ$` on the
 fish, `.:;io08` on the anemone. Anything thin, such as a fin ray or the outline
 of an arm, takes the stroke that runs in its direction: `|`, `/`, `\` or `-`.
 
+The eye of every scene sways slowly, so what is laid on the world a cell at a
+time is keyed to the world, not to the screen: the grain of the sand and the
+stones, of the grass, the kelp and the clam, and the lanes of the light shafts
+are chosen by the cell that the eye of the first frame (`firstEye` of a place)
+saw that point of the world in. They stay where they lie as the eye moves, and
+the first frame is the same as if they were keyed to the screen. The floor is
+drawn in steps of depth, so its grain takes where the cell's ray meets the
+ground from the plane through the step (`Camera.depth`); the shafts lie at one
+depth far off. On the reef the sand has a grain in every other column of the
+first frame; where the sand, seen from elsewhere, stretches and two grains would
+come side by side, the second is left out.
+
 Working a frame out takes about 2 ms on an M2 on that grid, for each of the
 three scenes; `build/reef-render` says how long it took when it is done. The
 saver draws 30 or 60 frames a second. Several displays take turns on one thread

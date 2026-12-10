@@ -170,10 +170,11 @@ final class Clam {
 
     /// The character and colour of a cell of the clam, drawn like the crab's shell: a filling that is heavier
     /// where it is lit, an outline at its sides, every cell a shade of its own.
-    static func cell(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float) -> (UInt8, V3) {
+    /// `laid`: the cell the eye of the first frame saw this point in, so that the grain stays on the world.
+    static func cell(_ buf: CellBuffer, _ c: Int, _ r: Int, laid: (c: Int, r: Int), t: Float) -> (UInt8, V3) {
         let i = r * buf.cols + c
         let p = buf.par[i], l = buf.lum[i]
-        let grain = 0.8 + 0.4 * hash01(c * 7 + 3, r * 13 + 1)
+        let grain = 0.8 + 0.4 * hash01(laid.c * 7 + 3, laid.r * 13 + 1)
         let ramp = shellRamp
         func fill(_ v: Float) -> UInt8 { ramp[min(max(Int(pow(v, 0.85) * Float(ramp.count)), 0), ramp.count - 1)] }
         if p.x >= 2 {
