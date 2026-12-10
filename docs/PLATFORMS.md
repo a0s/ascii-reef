@@ -24,22 +24,15 @@ front-ends would have to write the same thing, it belongs in `common/`.
 
 ### A creature, or a new part of one, in a scene that exists
 
-This list is being replaced. A new animal is now one file in `common/Creatures` and a line in `All.swift`, written against `Creature.swift` and `Pen.swift` alone as the fish, the crab and the jellyfish are: it learns where it may be from the room it is born into (`Birth.world.room`), and of the others only their `Body`. Its options are made from what its species says about itself (`Species` in `common/Engine/Creature.swift`): the settings file and the macOS property list have them at once. The options windows, the terminal's flags and the site do not show them yet; steps 3 to 5 below still apply to those until they are made from the species too. Steps 1 and 2 are done by the species itself.
+A new animal is one file in `common/Creatures` and a line in `All.swift`, written against `Creature.swift`, `Pen.swift`
+and `Room.swift` alone, as the fish, the crab and the jellyfish are: [CREATURES.md](CREATURES.md) says what it may use
+and what it is held to. What its species says about itself makes everything else: the settings file and the macOS
+property list, the options windows on both platforms (`Panel`), `--set` and `--<key> N` on every command line
+(`SceneFlags`), `reefctl`, the site's options (`reef_species`), `make creature` and `make shots`. No other file is
+touched. A new knob of an animal that is already there is a `Species.Knob` in its file, and its `set(_:to:)`.
 
-1. `common/Engine`: its file, and its place in `Scene.swift` (made, advanced, drawn).
-2. If it has options: fields in `SceneOptions` (`common/Kit/Options.swift`), each
-   with an entry in `SceneOptions.fields` (its key, a sentence saying what it
-   does, its range) and a line in `apply(to:)`. The macOS property list and the
-   Linux settings file pick it up from that table; nothing else needs writing
-   for storage. Every creature knob has a spread under it and every creature
-   a count.
-3. The options windows, by hand, in the same order on both: `macos/Sources/Stage.swift`
-   and `linux/settings/Controls.swift`.
-4. `terminal/main.swift`: a key or a flag, if it is something to switch on and off.
-5. The site, if it is worth showing there: a control in `web/site/index.html`
-   with the option's key, and a sentence about it.
-6. The table of files in [DEVELOPMENT.md](DEVELOPMENT.md) and the README's
-   description of the options; `CHANGELOG.md`.
+For our own animals the README's description of the options, the site's three translated groups in
+`web/site/index.html` and its `pl/` and `zh/` copies, and `CHANGELOG.md` are written by hand.
 
 ### A new scene
 

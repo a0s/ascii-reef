@@ -120,8 +120,9 @@ final class ReefScene {
     let shadows: ShadowMap
 
     /// `scattered`: the animals begin anywhere they might be, not at the one place the scene gives each.
+    /// `first`: what is done before the scene settles, such as leaving a species out; each is as its species says until then.
     init(cols: Int, rows: Int, cellAspect: Float, seed: UInt64, kind: SceneKind = .reef, density: Float = 1,
-         scattered: Bool = false, hidden: Set<Scenery> = []) {
+         scattered: Bool = false, hidden: Set<Scenery> = [], first: (ReefScene) -> Void = { _ in }) {
         self.seed = seed
         self.hidden = hidden
         self.cols = max(cols, 8)
@@ -152,6 +153,7 @@ final class ReefScene {
         stirRng = RNG(seed ^ 0x5717)
         placeDice = rng
         makeTroupes(scattered: scattered)
+        first(self)
         // let everything settle before the first frame
         for _ in 0..<90 { tick(1 / 60) }
     }

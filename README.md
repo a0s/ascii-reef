@@ -413,6 +413,17 @@ call now and then, all in a large reverb. The loop is 192 seconds long and
 periodic, so it repeats without a seam. `make music` renders it again; change
 the seed or the chords in the source to get a different piece.
 
+## Animals from others
+
+Anyone can add an animal: give your AI coding agent the line in
+[ADD_YOUR_CREATURE.md](ADD_YOUR_CREATURE.md), with your animal at the end, and
+it opens a pull request. [docs/CREATURES.md](docs/CREATURES.md) is what an
+animal is written against. Those that came in so far:
+
+<!-- One line each, newest last:
+- **The seahorse** (`seahorse`, the reef and the aquarium): it holds on to the grass with its tail. By @login, #123.
+-->
+
 ## Working on the code
 
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): how a frame is made, what is in
@@ -420,8 +431,10 @@ the seed or the chords in the source to get a different piece.
   tools for looking at a scene, `reefctl` for driving the macOS screen saver
   from a terminal, and how the music is generated.
 - [docs/PLATFORMS.md](docs/PLATFORMS.md): which folder owns what, what to touch
-  on every platform when a creature, a scene or an option is added, and what to
-  run before a pull request.
+  on every platform when a scene or an option is added, and what to run before
+  a pull request.
+- [docs/CREATURES.md](docs/CREATURES.md): writing an animal, what it may use,
+  the rules it is held to, how to look at it, and a worked example.
 - [web/README.md](web/README.md): the site, where the scenes run in a browser
   as WebAssembly.
 - [CHANGELOG.md](CHANGELOG.md): what each version brought.

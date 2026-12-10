@@ -258,6 +258,67 @@ func checkProbes() -> Int {
     return fewest
 }
 
+extension SceneOptions {
+    /// Every species added to the list left out: for the checks of what the first three do among themselves.
+    mutating func leaveOutAdded() {
+        for t in Creatures.added {
+            var so = options(for: t.species)
+            so.on = false
+            set(so, for: t.species)
+        }
+    }
+}
+
+/// Every species added to the list out of the water from the start, even while the scene settles.
+func withoutAdded(_ scene: ReefScene) {
+    for t in Creatures.added { scene.troupe(t.species.key)?.shown = false }
+}
+
+/// Every species added to the list, not only the probe, in every scene it can be in, six of it there: it draws,
+/// every colour it gives is a number, everyone of it is in the room, and two runs with one seed are the same.
+func checkAdded() {
+    guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
+    for type in Creatures.added where type.species.key != Probe.species.key {
+        let s = type.species
+        func scene(_ kind: SceneKind, steps: Int) -> ReefScene {
+            let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
+                                  density: layout.density, scattered: true)
+            scene.showHUD = false
+            var o = SceneKind.shown.contains(kind) ? kind.defaults : SceneOptions()
+            var p = SpeciesOptions()
+            p.on = true
+            p.count = min(6, max(s.most, 1))
+            p.spread = 0.5
+            o.set(p, for: s)
+            o.apply(to: scene)
+            for _ in 0..<steps { scene.advance(1 / 60) }
+            scene.render()
+            return scene
+        }
+        for kind in SceneKind.shown + [.stage, .water] where s.realm != .floor || kind.hasFloor {
+            let here = scene(kind, steps: 1800)
+            guard let troupe = here.troupe(s.key) else {
+                expect(false, "\(kind) has no \(s.names)")
+                continue
+            }
+            let ids = Set(troupe.oids.joined())
+            var drawn = 0
+            for i in 0..<here.buf.count where here.buf.mat[i] == Mat.creature && ids.contains(Int(here.buf.oid[i])) {
+                drawn += 1
+                let c = here.buf.color[i]
+                expect(c.x.isFinite && c.y.isFinite && c.z.isFinite, "\(kind): a cell of the \(s.names) has a colour that is not a number")
+            }
+            expect(drawn >= 20, "\(kind): the \(s.names) drew only \(drawn) cells")
+            for (i, a) in troupe.active.enumerated() {
+                let p = a.pos, off = simd_length(here.room.contain(p, radius: 0, solids: false) - p)
+                expect(p.x.isFinite && p.y.isFinite && p.z.isFinite && off < 1e-3, "\(kind): \(s.name) \(i) is \(off) out of the room")
+            }
+            expect(fnv1a(scene(kind, steps: 600).cells) == fnv1a(scene(kind, steps: 600).cells),
+                   "\(kind): two runs of the \(s.names) with one seed differ")
+        }
+    }
+}
+
 /// With every animal in the water, no two are in one another at the end of a tick, by more than a fiftieth: the
 /// trunks of two that walk taken across the floor; and no trunk is in the clam by more than a hundredth. And `Body` is
 /// a value that says it as each animal does.

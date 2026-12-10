@@ -80,7 +80,7 @@ locomotion. Write down:
 - **Habitat:** which of the three scenes it would really live in. The reef is a
   tropical coral reef with a sea anemone, the aquarium is a small sea-water tank
   with grass, a clam and stones, the kelp forest is cold open water between kelp.
-  An animal goes only where it would live.
+  An animal goes only where it would live, and only into these three.
 
 Keep the list of sources with links: it goes into the pull request.
 
@@ -118,11 +118,13 @@ The model:
 The options, in its `Species`:
 
 - `key`, `name`, `names`, `about` (one sentence for a tooltip), `realm`,
-  `home` (the scenes from step 3), `size`, `most` (at most 9), `heft`.
+  `home` (the scenes from step 3, of `.reef`, `.aquarium` and `.forest` only),
+  `size`, `most` (at most 9), `heft`.
 - `knobs`: two to four things a person would want to turn about this animal,
   each an `amount`, a `level` or a `choice` of words. Behaviour that would only
-  annoy when turned off is not a knob: build it in. Every knob gets a spread and
-  every species a count and a size without you doing anything.
+  annoy when turned off is not a knob: build it in. Every amount and level gets
+  a spread, and every species a count, a size and a spread, without you doing
+  anything.
 
 Keep code comments to a line of "why" where the code cannot say it.
 
@@ -133,9 +135,11 @@ make -C common check
 ```
 
 Every check must pass. They hold every animal, yours too, to these rules among
-others: it stays in its room, it is never inside another animal or a solid thing,
-it gives way and is pushed by heft, nothing it hands the scene is a number out of
-range, it costs little time, and the scenes without it are not changed at all.
+others (the table in `docs/CREATURES.md` names each check): it draws in every
+scene it can be in, with colours that are numbers; it stays in its room; one seed
+gives one run; it is never inside another animal or the clam; nothing it hands the
+scene that is out of range stops anything; each of it costs at most twice what a
+jellyfish does; and fish and crabs do nothing otherwise before it comes near them.
 If a check fails, fix the animal, never the check.
 
 Then look at it, alone and in every scene of its home:
@@ -144,6 +148,10 @@ Then look at it, alone and in every scene of its home:
 make -C common creature NAME=<key>        # it alone, in a window or in the terminal
 make -C common shots NAME=<key>           # PNG pictures into shots/<key>/
 ```
+
+The stand lists its keys on its status line: how many, its size, and each of
+its knobs. The pictures are one for each scene of its home with a few of it
+there, and `closeup.png` of it alone.
 
 Open the pictures and look at them as the maintainer will. Is it recognisable at
 a glance? Is any part thinner than two characters, or flickering? Does it go
@@ -154,7 +162,7 @@ decides whether the pull request is accepted.
 ### 7. Open the pull request
 
 Add a line about the animal to "Animals from others" in `README.md`, in the
-same style as the lines there. Commit only your animal's file, the line in
+format the comment there shows. Commit only your animal's file, the line in
 `All.swift` and the README line:
 
 ```

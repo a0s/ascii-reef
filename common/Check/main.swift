@@ -209,6 +209,7 @@ Creatures.with([Probe.self]) {
     checkTroupes()
     checkContain()
     let probes = checkProbes()
+    checkAdded()
     checkKeepingApart()
     checkTelling()
     checkOriginals()

@@ -9,9 +9,10 @@ import simd
 func checkSiltHaze() -> (hazed: Int, behind: Int) {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 1234, kind: .reef,
-                          density: layout.density)
+                          density: layout.density, first: withoutAdded)
     scene.showHUD = false
     var o = SceneKind.reef.defaults
+    o.leaveOutAdded()
     o.crab = true
     o.crabCount = 5
     o.apply(to: scene)

@@ -9,8 +9,9 @@ private func diceScene(_ kind: SceneKind, seed: UInt64, scattered: Bool, hidden:
                        _ options: (inout SceneOptions) -> Void) -> ReefScene {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: seed, kind: kind,
-                          density: layout.density, scattered: scattered, hidden: hidden)
+                          density: layout.density, scattered: scattered, hidden: hidden, first: withoutAdded)
     var o = kind.defaults
+    o.leaveOutAdded()
     options(&o)
     o.apply(to: scene)
     return scene
@@ -68,7 +69,8 @@ func checkNewcomersChangeNobody() -> Float {
                 $0.crabCount = 5
                 $0.jelly = false
             }
-            for newcomer in ["jellyfish", "probe"] {
+            let added = Creatures.added.map { $0.species }.filter { $0.key != Probe.species.key }
+            for newcomer in ["jellyfish", "probe"] + added.map(\.key) {
                 let alone = diceScene(kind, seed: seed, scattered: true, base)
                 let joined = diceScene(kind, seed: seed, scattered: true) {
                     base(&$0)
@@ -79,10 +81,10 @@ func checkNewcomersChangeNobody() -> Float {
                         var p = SpeciesOptions()
                         p.on = true
                         p.count = 1
-                        $0.set(p, for: Probe.species)
+                        $0.set(p, for: added.first { $0.key == newcomer } ?? Probe.species)
                     }
                 }
-                let came = newcomer == "jellyfish" ? Jellyfish.species.key : Probe.species.key
+                let came = newcomer == "jellyfish" ? Jellyfish.species.key : newcomer
                 var touched = -1, parted = -1
                 for tick in 0...3600 {
                     if tick > 0 {
