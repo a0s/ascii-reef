@@ -1,0 +1,15 @@
+
+--fish 0
+--fish 3
+--crabs 0
+--crabs 2
+--crab 4
+--jellies 0
+--jellies 5
+--jelly 1
+--lowest 0.4
+--lowest 2
+--outlined
+--hide anemone,fans
+--hide stones,kelp
+--fish 2 --crabs 3 --jellies 4 --lowest 0.25 --outlined --hide clam

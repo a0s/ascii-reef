@@ -29,6 +29,11 @@ extension SceneKind {
         }
     }
 
+    /// An option of this scene as the macOS property list keeps it: the reef's name with the scene's prefix in front.
+    func plistKey(_ key: String) -> String {
+        plistPrefix.isEmpty ? key : plistPrefix + key.prefix(1).uppercased() + String(key.dropFirst())
+    }
+
     /// whether there is a floor to walk on: without one nothing that walks is there
     var hasFloor: Bool { self != .forest && self != .water }
 

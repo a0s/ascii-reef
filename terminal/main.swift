@@ -44,6 +44,7 @@ struct Opts {
     var cols = 0
     var rows = 0
     var bench: Float = 0
+    var printOptions = false
 }
 
 let usage = """
@@ -63,6 +64,7 @@ asciireef - the ASCII Reef screen saver, in a terminal
   asciireef --dump [--ansi] [--scene S] [--cols C --rows R] [--at SECONDS] [--frames N] [--seed N]
   asciireef --bench SECONDS [--scene S] [--cols C --rows R]
   asciireef --check-settings [--settings FILE]
+  asciireef --print-options [options]   each scene's options as the settings and these flags make them
 
 The options not given here come from the settings file, the screen saver's own:
   \(SettingsFile.defaultPath())
@@ -125,6 +127,7 @@ func parseOpts() -> Opts {
         case "--cols": o.cols = int(8, 2000)
         case "--rows": o.rows = int(4, 1000)
         case "--bench": guard let v = Float(value()), v > 0 else { fail("--bench takes seconds") }; o.bench = v
+        case "--print-options": o.printOptions = true
         default: fail("unknown option \(a)")
         }
     }
@@ -744,7 +747,10 @@ func runCheckSettings(_ o: Opts) -> Int32 {
     }
 }
 
-if opts.checkSettings {
+if opts.printOptions {
+    for kind in SceneKind.shown { print("[\(kind.rawValue)]\n" + sceneOptions(kind, opts, prefs).listing) }
+    exit(0)
+} else if opts.checkSettings {
     exit(runCheckSettings(opts))
 } else if opts.bench > 0 {
     exit(runBench(opts))

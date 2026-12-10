@@ -79,6 +79,9 @@ case "metrics" where (3...4).contains(arguments.count):
     exit(0)
 case "metrics-diff" where (3...4).contains(arguments.count):
     exit(diffMetrics(arguments[1], arguments[2], tolerances: arguments.count == 4 ? arguments[3] : nil))
+case "golden" where arguments.count == 2:
+    writeGolden(arguments[1])
+    exit(0)
 default:
     break
 }
@@ -95,6 +98,9 @@ var failures = 0
 func expect(_ ok: Bool, _ what: @autoclosure () -> String) {
     if !ok { failures += 1; print("FAIL: \(what())") }
 }
+
+// before any species is added, what must not change has not
+checkGolden()
 
 // the checks of an added species: one is added for all of them, and two more each for its own
 Creatures.with([Probe.self]) {

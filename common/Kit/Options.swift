@@ -153,6 +153,9 @@ struct SceneOptions: Equatable {
         for f in SceneOptions.fields { if let v = Stored(source(f.key)) { f.put(&self, v) } }
     }
 
+    /// Every option as `key = value`, a line each, as a front end's `--print-options` shows what its flags made.
+    var listing: String { SceneOptions.fields.map { "\($0.key) = \($0.get(self).any)" }.joined(separator: "\n") }
+
     var saved: [String: Any] {
         var all: [String: Any] = [:]
         for f in SceneOptions.fields { all[f.key] = f.get(self).any }

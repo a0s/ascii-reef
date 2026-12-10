@@ -19,7 +19,7 @@ struct Options {
     var anyKey = false
     var fish: Bool?, crab: Bool?, outlined = false, count: Int?
     var charSize: Float?, lowest: Float?, fishScale: Float?, crabScale: Float?, spread: Float?
-    var volume: Int?, frames: Int?, snapshot: String?, text = false, fixedStart = false
+    var volume: Int?, frames: Int?, snapshot: String?, text = false, fixedStart = false, printOptions = false
     var time: Float = 0
 
     static let help = """
@@ -40,6 +40,7 @@ struct Options {
       --snapshot FILE     Save one GPU-rendered PNG and exit.
       --text              Print one ASCII frame without opening a window.
       --time SECONDS      Advance simulation before capture (0...21600).
+      --print-options     Print each scene's options as the settings and these flags make them, and exit.
     """
 
     init(_ arguments: [String]) throws {
@@ -94,6 +95,7 @@ struct Options {
             case "--fixed-start": fixedStart = true
             case "--snapshot": snapshot = try value()
             case "--text": text = true
+            case "--print-options": printOptions = true
             default: throw Failure("unknown option \(arg), see --help")
             }
         }
@@ -191,6 +193,10 @@ func run(_ options: Options) throws {
     if let read = SettingsFile.load(options.settings) {
         prefs = read.values
         for p in read.problems { fputs("ascii-reef: \(options.settings), \(p)\n", stderr) }
+    }
+    if options.printOptions {
+        for kind in SceneKind.shown { print("[\(kind.rawValue)]\n" + options.scene(kind, prefs).listing) }
+        return
     }
     let choice = options.scene ?? prefs.scene
     let seed = options.seed ?? UInt64.random(in: 1...UInt64.max >> 1)

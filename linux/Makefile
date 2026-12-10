@@ -64,6 +64,7 @@ build/input-test: input-test.c Viewer.c Viewer.h
 
 check: build/ascii-reef build/input-test
 	$(MAKE) -C ../common check
+	sh ../common/Check/golden/flags.sh build/ascii-reef ../common/Check/golden/flags-linux
 	build/input-test
 	sh check.sh build/ascii-reef
 

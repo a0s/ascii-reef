@@ -1,0 +1,311 @@
+# ASCII Reef settings.
+#
+# Each setting has a comment above it: what it does and what it can be.
+# A line that is missing, or that cannot be read, takes the default; the
+# settings window lists such lines, and so does `asciireef --check-settings`.
+# The settings window writes this file anew when it closes, comments and all.
+
+# Which scene: reef, aquarium, forest, random; random is any of them each time.
+# one of "reef", "aquarium", "forest", "random"; default "random".
+scene = "random"
+
+# Play the ambient music.
+# true or false; default true.
+music = true
+
+# How loud the music is: 0 to 1.
+# a number from 0 to 1; default 0.6.
+volume = 0.6
+
+# Show the status line in the corner.
+# true or false; default false.
+hud = false
+
+# The size of the characters next to the default: 0.5 half as large, for a finer grid; 2 twice.
+# a number from 0.05 to 2; default 1.
+charSize = 1
+
+# Frames a second: 30 or 60.
+# one of 30, 60; default 30.
+fps = 30
+
+# Linux: minutes with nothing touched before the screen saver starts, 0 never (macOS sets this in System Settings).
+# a whole number from 0 to 60; default 2.
+idleMinutes = 2
+
+
+# ---- the reef --------------------------------------------------
+[reef]
+
+# The clownfish.
+# true or false; default true.
+fish = true
+
+# How many clownfish.
+# a whole number from 1 to 5; default 1.
+fishCount = 1
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+fishSize = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+fishSpread = 0
+
+# The lowest level the fish swims at, as a share of the highest: 0 all the way down, 1 at the top.
+# a number from 0 to 1; default 0.
+lowest = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+lowestSpread = 0
+
+# The crab.
+# true or false; default true.
+crab = true
+
+# How many crabs.
+# a whole number from 1 to 5; default 1.
+crabCount = 1
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+crabSize = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+crabSpread = 0
+
+# The crab's legs outlined and filled (true) or drawn as strokes (false).
+# true or false; default false.
+outline = false
+
+# The moon jellyfish.
+# true or false; default true.
+jelly = true
+
+# How many jellyfish.
+# a whole number from 1 to 5; default 1.
+jellyCount = 1
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+jellySize = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+jellySpread = 0
+
+# How long a jellyfish's tentacles are next to the usual: 0 the usual, -0.9 short, 3 long.
+# a number from -0.9 to 3; default 0.
+tentacles = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+tentaclesSpread = 0
+
+# How large the arms round its mouth are next to the usual: 0 the usual, -0.9 small, 2 large.
+# a number from -0.9 to 2; default 0.
+arms = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+armsSpread = 0
+
+# How much heavier than the water it is next to the usual: -0.8 light, 0 the usual, 1 heavy.
+# a number from -0.8 to 1; default 0.
+weight = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+weightSpread = 0
+
+# What stands or grows there that is left out.
+# a list of any of "anemone", "fans", "stones", "grass", "clam", "kelp"; default [].
+hidden = []
+
+
+# ---- the aquarium --------------------------------------------------
+[aquarium]
+
+# The clownfish.
+# true or false; default false.
+fish = false
+
+# How many clownfish.
+# a whole number from 1 to 5; default 1.
+fishCount = 1
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+fishSize = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+fishSpread = 0
+
+# The lowest level the fish swims at, as a share of the highest: 0 all the way down, 1 at the top.
+# a number from 0 to 1; default 0.
+lowest = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+lowestSpread = 0
+
+# The crab.
+# true or false; default true.
+crab = true
+
+# How many crabs.
+# a whole number from 1 to 5; default 1.
+crabCount = 1
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+crabSize = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+crabSpread = 0
+
+# The crab's legs outlined and filled (true) or drawn as strokes (false).
+# true or false; default false.
+outline = false
+
+# The moon jellyfish.
+# true or false; default false.
+jelly = false
+
+# How many jellyfish.
+# a whole number from 1 to 5; default 1.
+jellyCount = 1
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+jellySize = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+jellySpread = 0
+
+# How long a jellyfish's tentacles are next to the usual: 0 the usual, -0.9 short, 3 long.
+# a number from -0.9 to 3; default 0.
+tentacles = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+tentaclesSpread = 0
+
+# How large the arms round its mouth are next to the usual: 0 the usual, -0.9 small, 2 large.
+# a number from -0.9 to 2; default 0.
+arms = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+armsSpread = 0
+
+# How much heavier than the water it is next to the usual: -0.8 light, 0 the usual, 1 heavy.
+# a number from -0.8 to 1; default 0.
+weight = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+weightSpread = 0
+
+# What stands or grows there that is left out.
+# a list of any of "anemone", "fans", "stones", "grass", "clam", "kelp"; default [].
+hidden = []
+
+
+# ---- the kelp forest --------------------------------------------------
+[forest]
+
+# The clownfish.
+# true or false; default false.
+fish = false
+
+# How many clownfish.
+# a whole number from 1 to 5; default 1.
+fishCount = 1
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+fishSize = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+fishSpread = 0
+
+# The lowest level the fish swims at, as a share of the highest: 0 all the way down, 1 at the top.
+# a number from 0 to 1; default 0.
+lowest = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+lowestSpread = 0
+
+# The crab.
+# true or false; default false.
+crab = false
+
+# How many crabs.
+# a whole number from 1 to 5; default 1.
+crabCount = 1
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+crabSize = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+crabSpread = 0
+
+# The crab's legs outlined and filled (true) or drawn as strokes (false).
+# true or false; default false.
+outline = false
+
+# The moon jellyfish.
+# true or false; default true.
+jelly = true
+
+# How many jellyfish.
+# a whole number from 1 to 5; default 3.
+jellyCount = 3
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+jellySize = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.25.
+jellySpread = 0.25
+
+# How long a jellyfish's tentacles are next to the usual: 0 the usual, -0.9 short, 3 long.
+# a number from -0.9 to 3; default 0.
+tentacles = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+tentaclesSpread = 0
+
+# How large the arms round its mouth are next to the usual: 0 the usual, -0.9 small, 2 large.
+# a number from -0.9 to 2; default 0.
+arms = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+armsSpread = 0
+
+# How much heavier than the water it is next to the usual: -0.8 light, 0 the usual, 1 heavy.
+# a number from -0.8 to 1; default 0.
+weight = 0
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+weightSpread = 0
+
+# What stands or grows there that is left out.
+# a list of any of "anemone", "fans", "stones", "grass", "clam", "kelp"; default [].
+hidden = []
+
