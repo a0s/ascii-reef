@@ -23,14 +23,20 @@ SPECIES := $(filter-out Creatures/All.swift,$(wildcard Creatures/*.swift))
 check: lint build/check
 	build/check
 
+# The rules are about the code alone: a word in a comment breaks none, one in a string does.
+CODE = awk -f Check/code.awk
+
 lint:
-	@if grep -nF $(foreach w,$(FORBIDDEN),-e '$(w)') Creatures/*.swift; then \
-		echo "lint: the lines above name what an animal may not reach: $(FORBIDDEN)"; exit 1; fi
-	@if grep -nE '^[[:space:]]*([a-z]+[[:space:]]+)*(static|class)[[:space:]]+var[[:space:]]|^([a-z]+[[:space:]]+)*var[[:space:]]' \
-		$(SPECIES); then \
-		echo "lint: the lines above keep what all animals of a kind share, or every animal: each has its own"; exit 1; fi
+	@bad=; for f in Creatures/*.swift; do hits=$$($(CODE) $$f | grep -nF $(foreach w,$(FORBIDDEN),-e '$(w)')); \
+		[ -z "$$hits" ] || { echo "$$hits" | sed "s|^|$$f:|"; bad=1; }; done; \
+	if [ -n "$$bad" ]; then echo "lint: the lines above name what an animal may not reach: $(FORBIDDEN)"; exit 1; fi
+	@bad=; for f in $(SPECIES); do hits=$$($(CODE) $$f | grep -nE \
+		'^[[:space:]]*([a-z]+[[:space:]]+)*(static|class)[[:space:]]+var[[:space:]]|^([a-z]+[[:space:]]+)*var[[:space:]]'); \
+		[ -z "$$hits" ] || { echo "$$hits" | sed "s|^|$$f:|"; bad=1; }; done; \
+	if [ -n "$$bad" ]; then echo "lint: the lines above keep what all animals of a kind share, or every animal: each has its own"; exit 1; fi
 	@for f in $(SPECIES); do for o in $(SPECIES); do n=$$(basename $$o .swift); [ $$o = $$f ] && continue; \
-		if grep -nw "$$n" $$f; then echo "lint: $$f names another species, $$n: it knows others by their bodies"; exit 1; fi; \
+		hits=$$($(CODE) $$f | grep -nw "$$n"); [ -z "$$hits" ] && continue; echo "$$hits" | sed "s|^|$$f:|"; \
+		echo "lint: $$f names another species, $$n: it knows others by their bodies"; exit 1; \
 	done; done
 
 build/check: $(CHECK) $(COMMON)
