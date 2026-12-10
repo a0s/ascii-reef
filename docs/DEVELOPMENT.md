@@ -98,7 +98,7 @@ Run in the root of the repository.
 | `make reef`, `make aquarium`, `make forest` | the same, with that scene whatever the options say |
 | `make stage` | opens what **Options…** opens: a scene with its options beside it |
 | `make creature NAME=<key>` | opens one animal alone, close up, on sand if it walks and in open water if it swims: `1` to `9` how many, `-` `=` its size, a pair of keys for each of its sliders and one for each of its choices, as its status line says; `make crab` and `make jelly` are the two of ours (the crab: `o` its legs, `p` its restless fits; the jellyfish: `[` `]` its tentacles, `,` `.` its mouth arms, `;` `'` its weight). `make -C common creature NAME=<key>` does the same, and in the terminal on Linux |
-| `make -C common shots NAME=<key>` | pictures of one animal into `shots/<key>/` (git-ignored): one for each scene of its home with a few of it there, and one of it alone close up, drawn on the processor with a public-domain font, so on Linux with no window server too |
+| `make -C common shots NAME=<key>` | pictures of one animal into `shots/<key>/` (git-ignored): one for each scene of its home with a few of it there, and one of it alone close up, drawn on the processor with a public-domain font, so on Linux with no window server too; `AT=`, `HOUR=`, `SEED=` and `ALONE=1` take them otherwise ([CREATURES.md](CREATURES.md#looking-at-it)) |
 | `make check` | runs the checks of `common/`, then loads the bundle and draws 30 frames of the preview and of each scene without showing anything |
 | `make frame` | renders one frame to `build/frame.png` |
 | `make promo` | renders 16:9 and 9:16 preview clips with sound into `promo/` (needs ffmpeg) |

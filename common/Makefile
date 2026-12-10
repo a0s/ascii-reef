@@ -41,10 +41,12 @@ frames: build/check
 	build/check frames
 
 # `make shots NAME=<key>`: pictures of one animal into shots/<key>/ at the top of the repository, one for each scene of
-# its home and one close up; `make creature NAME=<key>`: it alone, in a window on macOS and in the terminal elsewhere
+# its home and one close up, at seed 7, 12 s in, at noon. AT=8 (or AT=8,8.5,9: moments of one run), HOUR=6, SEED=3
+# and ALONE=1 (nobody else in the scenes of its home) take them otherwise, into files named for it.
+# `make creature NAME=<key>`: it alone, in a window on macOS and in the terminal elsewhere
 shots: build/check
-	@[ -n "$(NAME)" ] || { echo "make shots NAME=<key>"; exit 2; }
-	build/check shots $(NAME) ../shots/$(NAME)
+	@[ -n "$(NAME)" ] || { echo "make shots NAME=<key> [AT=seconds[,seconds...]] [HOUR=0-23.99] [SEED=n] [ALONE=1]"; exit 2; }
+	build/check shots $(NAME) ../shots/$(NAME)$(if $(AT), --at $(AT))$(if $(HOUR), --hour $(HOUR))$(if $(SEED), --seed $(SEED))$(if $(ALONE), --alone)
 
 creature:
 	@[ -n "$(NAME)" ] || { echo "make creature NAME=<key>"; exit 2; }

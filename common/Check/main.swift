@@ -79,8 +79,13 @@ case "metrics" where (3...4).contains(arguments.count):
     exit(0)
 case "metrics-diff" where (3...4).contains(arguments.count):
     exit(diffMetrics(arguments[1], arguments[2], tolerances: arguments.count == 4 ? arguments[3] : nil))
-case "shots" where arguments.count == 3:
-    exit(writeShots(arguments[1], arguments[2]))
+case "shots" where arguments.count >= 3:
+    guard let shot = ShotOptions(Array(arguments.dropFirst(3))) else {
+        FileHandle.standardError.write("usage: build/check shots KEY DIR [--at SECONDS[,SECONDS...]] [--hour H] [--seed N] [--alone]\n"
+                                       .data(using: .utf8)!)
+        exit(2)
+    }
+    exit(writeShots(arguments[1], arguments[2], shot))
 case "fields" where arguments.count == 1:
     printFields()
     exit(0)
