@@ -7,20 +7,11 @@
 #   macos/Tools/reefctl use [path.saver]    make ASCII Reef the screen saver (default: the installed copy)
 #   macos/Tools/reefctl idle <sec|0>        start the saver after this many seconds idle (0: never)
 #   macos/Tools/reefctl get                 the options, as the saver reads them
-#   macos/Tools/reefctl set k=v ...         music=on|off volume=0..1 hud=on|off lowest=0..1 fish=on|off crab=on|off
-#                                     outline=on|off (the crab's legs on the reef: outlined and filled, or strokes)
-#                                     scene=reef|aquarium|forest|random tankfish=on|off tankcrab=on|off tankoutline=on|off
-#                                     fishcount=1..5 fishsize=-0.95..2 fishspread=0..0.5 lowestspread=0..0.5
-#                                     crabcount=1..5 crabsize=-0.95..2 crabspread=0..0.5,
-#                                     jelly=on|off jellycount=1..5 jellysize=-0.95..2 jellyspread=0..0.5
-#                                     tentacles=-0.9..3 arms=-0.9..2 (a jellyfish's tentacles and the arms round its mouth),
-#                                     weight=-0.8..1 (how much heavier than the water it is),
-#                                     tentaclesspread= armsspread= weightspread=0..0.5 (how far they are from one another in each),
-#                                     and all of these and lowest with tank in front for the aquarium;
-#                                     hidden=anemone,fans tankhidden=stones,grass,clam foresthidden=kelp
-#                                     (what stands or grows in a scene and is left out of it; empty: all of it shown)
-#                                     charsize=0.05..2 (the size of the characters, for both scenes)
-#                                     fps=30|60 (frames a second)
+#   macos/Tools/reefctl set k=v ...         any option, by the name the settings file gives it, with tank or forest
+#                                     in front for the aquarium's or the kelp forest's own (the reef's have
+#                                     nothing in front): music=off fishcount=3 tankhidden=clam,grass; the
+#                                     animals added since come with theirs; `reefctl fields` lists them all
+#   macos/Tools/reefctl fields              every option: its name, what it can be, its default
 #   macos/Tools/reefctl start               start the screen saver now
 #   macos/Tools/reefctl stop                dismiss it (a press of shift)
 #   macos/Tools/reefctl hosts               legacyScreenSaver processes: age, CPU, what they loaded
@@ -35,11 +26,16 @@ INSTALLED="$HOME/Library/Screen Savers/$NAME.saver"
 STORE="$HOME/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
 # the saver runs sandboxed in legacyScreenSaver and keeps its options in that container
 CONTAINER="$HOME/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data"
-SETTINGS="$CONTAINER/Library/Application Support/com.a0s.$NAME/settings.plist"
+SETTINGS="${REEFCTL_SETTINGS:-$CONTAINER/Library/Application Support/com.a0s.$NAME/settings.plist}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG=/usr/bin/log   # zsh has a builtin of that name
 
 die() { echo "reefctl: $*" >&2; exit 1; }
+
+# every option the property list can hold, as the check's own build lists them
+fields() {
+    make -s -C "$ROOT/common" build/check >&2 && "$ROOT/common/build/check" fields
+}
 
 hosts() {
     local found=0
@@ -155,80 +151,62 @@ get)
     if [ -f "$SETTINGS" ]; then
         plutil -convert json -o - "$SETTINGS" | python3 -I -c 'import json,sys; [print(f"{k}={v}") for k,v in sorted(json.load(sys.stdin).items())]'
     else
-        echo "(no file yet: music=True volume=0.6 hud=True lowest=0 fish=True crab=True outline=False" \
-             "scene=random tankFish=False tankCrab=True tankOutline=False;" \
-             "jelly=True tankJelly=False, one fish, one jellyfish, sizes as they are, charSize=1 fps=30)"
+        echo "(no file yet: every option at its default; reefctl fields lists them)"
     fi
+    ;;
+
+fields)
+    fields
     ;;
 
 set)
     shift
-    [ $# -gt 0 ] || die "set music=on|off volume=0..1 hud=on|off lowest=0..1 fish=on|off crab=on|off outline=on|off scene=reef|aquarium|forest|random tankfish=on|off tankcrab=on|off tankoutline=on|off fishcount=1..5 fishsize=-0.95..2 fishspread=0..0.5 lowestspread=0..0.5 crabcount=1..5 crabsize=-0.95..2 crabspread=0..0.5 jelly=on|off jellycount=1..5 jellysize=-0.95..2 jellyspread=0..0.5 tentacles=-0.9..3 arms=-0.9..2 weight=-0.8..1 tentaclesspread=0..0.5 armsspread=0..0.5 weightspread=0..0.5 (and tank… for the aquarium, tanklowest= too) hidden=anemone,fans tankhidden=stones,grass,clam foresthidden=kelp charsize=0.05..2 fps=30|60"
-    python3 -I - "$SETTINGS" "$@" <<'EOF'
+    [ $# -gt 0 ] || die "set key=value ...: any option reefctl fields lists, e.g. music=off fishcount=3 tankhidden=clam"
+    listing=$(mktemp)
+    fields > "$listing" || die "cannot build common/build/check for the list of options"
+    rc=0
+    python3 -I - "$SETTINGS" "$listing" "$@" <<'EOF' || rc=$?
 import os, plistlib, sys
-path, pairs = sys.argv[1], sys.argv[2:]
-values = {"music": True, "volume": 0.6, "hud": True, "lowest": 0.0, "fish": True, "crab": True,
-          "outline": False, "scene": "random", "tankFish": False, "tankCrab": True,
-          "tankOutline": False, "charSize": 1.0, "fps": 30, "jelly": True, "tankJelly": False}
-sizes = {"fishSize": (-0.95, 2), "fishSpread": (0, 0.5), "lowestSpread": (0, 0.5), "crabSize": (-0.95, 2), "crabSpread": (0, 0.5),
-         "jellySize": (-0.95, 2), "jellySpread": (0, 0.5), "tentacles": (-0.9, 3), "arms": (-0.9, 2),
-         "weight": (-0.8, 1), "tentaclesSpread": (0, 0.5), "armsSpread": (0, 0.5), "weightSpread": (0, 0.5)}
-counts = ["fishCount", "crabCount", "jellyCount"]
-names = ["tankFish", "tankCrab", "tankOutline", *counts, "jelly", *sizes]
-names += ["tank" + n[0].upper() + n[1:] for n in names[3:]] + ["tankLowest"]
-names += ["forest" + n[0].upper() + n[1:] for n in ["fish", "lowest", *names[3:4 + len(counts) + len(sizes)]] if not n.startswith("crab")]
-names += ["hidden", "tankHidden", "forestHidden"]
-scenery = {"hidden": {"anemone", "fans"}, "tankHidden": {"stones", "grass", "clam"}, "forestHidden": {"kelp"}}
-names.append("charSize")
-names.append("fps")
-if os.path.exists(path):
-    values.update(plistlib.load(open(path, "rb")))
+path, listing, pairs = sys.argv[1], sys.argv[2], sys.argv[3:]
+# key, what it is, its values, its default: as `build/check fields` prints them
+fields = {}
+for line in open(listing):
+    key, kind, arg, *_ = line.rstrip("\n").split("\t") + ["", ""]
+    fields[key] = (kind, arg)
+names = {k.lower(): k for k in fields}
+values = plistlib.load(open(path, "rb")) if os.path.exists(path) else {}
 for pair in pairs:
     key, _, raw = pair.partition("=")
-    key = {n.lower(): n for n in names}.get(key, key)
-    scene_key = key
-    for scene in ("tank", "forest"):
-        if key.startswith(scene) and len(key) > len(scene):
-            scene_key = key[len(scene)].lower() + key[len(scene) + 1:]
-    if key == "scene":
-        if raw not in ("reef", "aquarium", "forest", "random"):
-            sys.exit("reefctl: scene is reef, aquarium, forest or random")
-        values[key] = raw
-    elif key in ("music", "hud", "fish", "crab", "outline", "jelly", "tankFish", "tankCrab", "tankOutline", "tankJelly", "forestFish", "forestJelly"):
+    key = names.get(key.lower(), key)
+    if key not in fields:
+        sys.exit(f"reefctl: no option called {key!r} (reefctl fields lists them)")
+    kind, arg = fields[key]
+    if kind == "flag":
         if raw.lower() not in ("on", "off", "true", "false", "1", "0", "yes", "no"):
             sys.exit(f"reefctl: {key} is on or off")
         values[key] = raw.lower() in ("on", "true", "1", "yes")
-    elif scene_key in counts:
-        if raw not in "12345" or len(raw) != 1:
-            sys.exit(f"reefctl: {key} is 1 to 5")
+    elif kind in ("whole", "number"):
+        low, high = (float(x) for x in arg.split())
+        try:
+            v = float(raw)
+        except ValueError:
+            sys.exit(f"reefctl: {key} is a number")
+        if not low <= v <= high or (kind == "whole" and v != int(v)):
+            sys.exit(f"reefctl: {key} is {'a whole number ' if kind == 'whole' else ''}between {arg.replace(' ', ' and ')}")
+        values[key] = int(v) if kind == "whole" else v
+    elif kind == "wholes":
+        if raw not in arg.split(","):
+            sys.exit(f"reefctl: {key} is " + " or ".join(arg.split(",")))
         values[key] = int(raw)
-    elif scene_key in sizes:
-        low, high = sizes[scene_key]
-        v = float(raw)
-        if not low <= v <= high:
-            sys.exit(f"reefctl: {key} is between {low} and {high}")
-        values[key] = v
-    elif key in scenery:
+    elif kind == "word":
+        if raw not in arg.split(","):
+            sys.exit(f"reefctl: {key} is " + ", ".join(arg.split(",")))
+        values[key] = raw
+    elif kind == "words":
         things = [t for t in raw.split(",") if t]
-        if not set(things) <= scenery[key]:
-            sys.exit(f"reefctl: {key} is a list of " + ", ".join(sorted(scenery[key])))
+        if not set(things) <= set(arg.split(",")):
+            sys.exit(f"reefctl: {key} is a list of " + ", ".join(sorted(arg.split(","))))
         values[key] = things
-    elif key == "fps":
-        if raw not in ("30", "60"):
-            sys.exit("reefctl: fps is 30 or 60")
-        values[key] = int(raw)
-    elif key == "charSize":
-        v = float(raw)
-        if not 0.05 <= v <= 2:
-            sys.exit(f"reefctl: {key} is between 0.05 and 2")
-        values[key] = v
-    elif key in ("volume", "lowest", "tankLowest", "forestLowest"):
-        v = float(raw)
-        if not 0 <= v <= 1:
-            sys.exit(f"reefctl: {key} is between 0 and 1")
-        values[key] = v
-    else:
-        sys.exit(f"reefctl: no option called {key!r}")
 os.makedirs(os.path.dirname(path), exist_ok=True)
 # written whole and moved into place, as the saver itself does: it notices
 # the new file and reads it on its next frame
@@ -236,6 +214,8 @@ tmp = path + ".tmp"
 plistlib.dump(values, open(tmp, "wb"))
 os.replace(tmp, path)
 EOF
+    rm -f "$listing"
+    [ $rc = 0 ] || exit $rc
     "$0" get
     ;;
 

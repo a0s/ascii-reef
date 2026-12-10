@@ -79,6 +79,9 @@ case "metrics" where (3...4).contains(arguments.count):
     exit(0)
 case "metrics-diff" where (3...4).contains(arguments.count):
     exit(diffMetrics(arguments[1], arguments[2], tolerances: arguments.count == 4 ? arguments[3] : nil))
+case "fields" where arguments.count == 1:
+    printFields()
+    exit(0)
 case "golden" where arguments.count == 2:
     writeGolden(arguments[1])
     exit(0)

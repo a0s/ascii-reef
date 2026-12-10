@@ -160,3 +160,35 @@ func checkFlags() {
     var f = SceneFlags(), none: [String] = []
     expect((try? f.take("--frobnicate", &none)) == false, "a flag of nobody's is taken")
 }
+
+/// `build/check fields`: every key the macOS property list can hold, a line each, for `reefctl`: the key, what it is
+/// (flag, whole LO HI, wholes A,B, number LO HI, word A,B, words A,B) and its default, with tabs between.
+func printFields() {
+    func line<R>(_ key: String, _ kind: Field<R>.Kind, _ fallback: Stored, words: [String]? = nil) -> String {
+        let what: String
+        switch kind {
+        case .flag: what = "flag"
+        case .whole(let r): what = "whole\t\(r.lowerBound) \(r.upperBound)"
+        case .wholes(let all): what = "wholes\t" + all.map(String.init).joined(separator: ",")
+        case .number(let r): what = "number\t\(r.lowerBound) \(r.upperBound)"
+        case .word(let all): what = "word\t" + all.joined(separator: ",")
+        case .words(let all): what = "words\t" + (words ?? all).joined(separator: ",")
+        }
+        let value: String
+        switch fallback {
+        case .flag(let b): value = b ? "true" : "false"
+        case .whole(let n): value = String(n)
+        case .number(let d): value = String(d)
+        case .word(let w): value = w
+        case .words(let all): value = all.joined(separator: ",")
+        }
+        return "\(key)\t\(what)\t\(value)"
+    }
+    let defaults = Preferences()
+    for f in Preferences.fields { print(line(f.key, f.kind, f.get(defaults))) }
+    for kind in SceneKind.shown {
+        let o = defaults.options(for: kind)
+        let here = Scenery.allCases.filter { $0.scene == kind }.map(\.rawValue)
+        for f in SceneOptions.fields { print(line(kind.plistKey(f.key), f.kind, f.get(o), words: f.key == "hidden" ? here : nil)) }
+    }
+}
