@@ -78,6 +78,11 @@ final class Forest: Habitat {
 
     func current(_ t: Float) -> V3 { V3(0.008 + 0.005 * sin(t * 0.2), 0, 0) }
 
+    private(set) lazy var room = Room(hasFloor: walkable, depth: (bounds.zLo - 1.6)...(bounds.zHi + 0.3),
+                                      floorDepth: ground.zBack...ground.zFront, eye: bounds.eye, seabed: seabed, top: bounds.top,
+                                      halfWidth: bounds.halfW, deep: bounds.deep, walkHalfWidth: ground.halfW, walkEye: ground.eye,
+                                      landmarks: [Landmark(.start(.water), at: fishStart)])
+
     func step(dt: Float, t: Float, rng: inout RNG) {
         kelp.step(dt: dt, t: t, movers: movers)
         for i in specks.indices {

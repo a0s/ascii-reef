@@ -42,19 +42,6 @@ final class Fish: Veteran {
         if birth.scattered { scatter(&dice, bounds: place.bounds) }
     }
 
-    static func usualSize(in place: Habitat) -> Float { place.fishSize }
-
-    static func spreadOrder(_ what: String) -> [Float]? {
-        switch what {
-        case "size": return [0, 1, -1, 0.5, -0.5]
-        case "lowest": return [0, -1, 1, -0.5, 0.5]
-        default: return nil
-        }
-    }
-
-    /// The close-ups are of another animal.
-    static func shownWhileSettling(in kind: SceneKind) -> Bool { kind != .stage && kind != .water }
-
     static let dragsFans = true
 
     var facing: V3 { F }

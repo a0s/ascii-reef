@@ -53,6 +53,8 @@ protocol Habitat: AnyObject {
     var seabed: Seabed { get }
     var ground: CrabGround { get }
     var bounds: SwimBounds { get set }
+    /// where the animals may be, and what is there for them, as the place describes it
+    var room: Room { get }
     var cam: Camera { get }
     /// everyone in the water now, in the order they step
     var movers: [Mover] { get set }

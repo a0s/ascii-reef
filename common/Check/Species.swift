@@ -346,8 +346,7 @@ func checkTelling() {
     }
 }
 
-/// What the veterans still get beyond the interface: the sea fans that go along with the fish, and the silt and the
-/// sounds the crabs make.
+/// What the veterans still get beyond the interface: the sea fans that go along with the fish.
 func checkVeterans() {
     guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     func scene(_ kind: SceneKind, scattered: Bool, steps: Int = 2, cues: Bool = false, outline: Bool = false) -> ReefScene {
@@ -385,10 +384,20 @@ func checkVeterans() {
         }
         expect(drawn > 100, "the crabs drew only \(drawn) cells")
     }
+}
 
-    // a crab digging raises silt from the sand, and what it does is heard when the scene is asked to keep it
+/// What an animal stirs up and what could be heard of it go through the world: a crab digging raises silt from the
+/// sand, and what it does is heard when the scene is asked to keep it, and listening changes nothing it does.
+func checkStirsAndSounds() {
+    guard let layout = Layout(width: 1280, height: 800, charSize: 1) else { fatalError("no layout for 1280x800") }
     func stage(cues: Bool) -> (scene: ReefScene, silt: Int) {
-        let s = scene(.stage, scattered: false, steps: 0, cues: cues)
+        let s = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: .stage,
+                          density: layout.density)
+        s.keepsCues = cues
+        var o = SceneOptions(fish: false, crab: true)
+        o.crabCount = 5
+        o.jelly = false
+        o.apply(to: s)
         var most = 0
         for _ in 0..<3600 {
             s.advance(1 / 60)
@@ -452,5 +461,35 @@ func checkIds() {
         }
         expect(scenery.allSatisfy { $0 < 2048 }, "\(kind): the place draws with \(scenery.filter { $0 >= 2048 }.sorted())")
         expect(stray.isEmpty, "\(kind): cells of animals with the object ids \(stray.sorted()), which are nobody's")
+    }
+}
+
+/// What a troupe makes of a species, the same way for all of them: the first three of every order span the spread, the
+/// largest is not the one with the most of any knob, the kelp forest has its three jellyfish not quite of one size,
+/// and each is as large in each scene as it always was.
+func checkTroupes() {
+    for type in Creatures.all {
+        let s = type.species
+        for (place, key) in [(0, "size")] + s.knobs.enumerated().map({ ($0.offset + 1, $0.element.key) }) {
+            let at = Troupe.order(place, key)
+            expect(at.count >= s.most && Set(at).count == at.count && at.first == 0 && Set(at.prefix(3)) == [0, 1, -1]
+                   && (place == 0 ? at[1] == 1 : at[1] == -1),
+                   "\(s.key) \(key): the order \(at) does not span the spread with its first three")
+        }
+    }
+    let forest = SceneKind.forest.defaults.options(for: Jellyfish.species)
+    expect(forest.on && forest.count == 3 && forest.spread == 0.25, "the kelp forest has \(forest.count) jellyfish spread \(forest.spread)")
+    guard let layout = Layout(width: 640, height: 400, charSize: 1) else { fatalError("no layout for 640x400") }
+    let usual: [(SceneKind, [String: Float])] = [
+        (.reef, ["fish": 1.2, "crab": 0.28, "jelly": 0.7]), (.aquarium, ["fish": 0.52, "crab": 0.28, "jelly": 0.36]),
+        (.forest, ["fish": 1.2, "crab": 0.28, "jelly": 0.7]),
+    ]
+    for (kind, sizes) in usual {
+        let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,
+                              density: layout.density)
+        for (key, size) in sizes.sorted(by: { $0.key < $1.key }) {
+            let made = scene.troupe(key)?.animals.first?.size ?? 0
+            expect(abs(made - size) < 1e-5, "\(kind): a \(key) is \(made) across, not \(size)")
+        }
     }
 }

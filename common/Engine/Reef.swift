@@ -96,6 +96,18 @@ final class Reef: Habitat {
         }
     }
 
+    private(set) lazy var room: Room = {
+        var marks = [Landmark(.start(.water), at: fishStart), Landmark(.start(.floor), at: crabStart)]
+        if !seabed.bare {
+            marks.append(Landmark(.shelter, at: .zero, across: SIMD2(seabed.rx, seabed.rz), high: seabed.height(0, 0)))
+        }
+        marks += ground.posts.map { Landmark(.post, at: $0) }
+        if let s = ground.stage { marks.append(Landmark(.stage, at: s)) }
+        return Room(hasFloor: walkable, depth: (bounds.zLo - 1.6)...(bounds.zHi + 0.3), floorDepth: ground.zBack...ground.zFront,
+                    eye: bounds.eye, seabed: seabed, top: bounds.top, halfWidth: bounds.halfW, deep: bounds.deep,
+                    walkHalfWidth: ground.halfW, walkEye: ground.eye, landmarks: marks)
+    }()
+
     private func makeCoral(at base: V3, height: Float, rng: inout RNG) -> Coral {
         var c = Coral(segs: [], tips: [], ph: rng.range(0, TAU),
                       tint: lerp(rgb(226, 62, 84), rgb(236, 96, 60), rng.uni()), foot: base.y)

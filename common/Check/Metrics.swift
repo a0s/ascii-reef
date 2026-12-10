@@ -98,6 +98,8 @@ struct Animals {
     var moodChanges = 0, peeringAlarms = 0, bolts = 0, turn = Histogram()
     var bursts = 0, pauses = 0, walking = 0, alarms = 0, steps = 0, digs = 0, metres: Double = 0, forward = Histogram()
     var beatHz = Histogram(), pulledIn = Histogram(), beatTravel = Histogram(), axisY = Histogram(), height = Histogram()
+    /// ticks with the middle under its own size over the sand, and the longest such stay of each animal, in seconds
+    var lowTicks = 0, lowLongest = Histogram()
 
     mutating func merge(_ o: Animals) {
         animals += o.animals
@@ -129,6 +131,8 @@ struct Animals {
         beatTravel.merge(o.beatTravel)
         axisY.merge(o.axisY)
         height.merge(o.height)
+        lowTicks += o.lowTicks
+        lowLongest.merge(o.lowLongest)
     }
 }
 
@@ -164,6 +168,13 @@ struct Sheet {
         func put(_ name: String, _ v: Double?) { out.append((name, v.map { String(format: "%.4f", $0) } ?? "-")) }
         func put(_ name: String, _ v: Float?) { put(name, v.map(Double.init)) }
         func share(_ n: Int, of all: Int) -> Double? { all > 0 ? Double(n) / Double(all) : nil }
+        // how high it keeps, and how long it stays down within its own size of the sand
+        func low(_ k: Animals, _ name: String) {
+            put("\(name).height.p50", k.height.at(0.5))
+            put("\(name).low.share", share(k.lowTicks, of: k.ticks))
+            put("\(name).lowStay.max", k.lowLongest.at(1))
+            put("\(name).lowStay.p95", k.lowLongest.at(0.95))
+        }
         let minutes = Double(ticks) / 3600
         for (i, name) in Sheet.pairs.enumerated() where overlap[i].count > 0 {
             put("overlap.\(name).max", overlap[i].high)
@@ -197,6 +208,7 @@ struct Sheet {
                 put("fish.alarmsWhilePeering", Double(k.peeringAlarms))
                 put("fish.boltWithin1s.share", share(k.bolts, of: k.peeringAlarms))
                 put("fish.turnRate.p99", k.turn.at(0.99))
+                low(k, name)
             case "crab":
                 put("crab.bursts.perMin", Double(k.bursts) / perMinute)
                 put("crab.pauses.perMin", Double(k.pauses) / perMinute)
@@ -216,6 +228,7 @@ struct Sheet {
                 put("jelly.beatTravel.mean", k.beatTravel.mean)
                 put("jelly.axisY.p05", k.axisY.at(0.05))
                 put("jelly.height.p05", k.height.at(0.05))
+                low(k, name)
             default: break
             }
         }
@@ -243,6 +256,7 @@ private final class Track {
     var boltLeft = 0
     var beatHz: Float = 0
     var beatAt: V3?
+    var lowFor = 0, lowLongest = 0
 
     init(kind: Int, animal: Creature) {
         self.kind = kind
@@ -357,6 +371,9 @@ private final class Run {
         sheet.notNumbers += notNumbers
         sheet.kinds[Run.fish].peeringAlarms += peeringAlarms
         sheet.kinds[Run.fish].bolts += bolts
+        for t in tracks where t.kind == Run.fish || t.kind == Run.jelly {
+            sheet.kinds[t.kind].lowLongest.add(Float(t.lowLongest) / 60)
+        }
         return sheet
     }
 
@@ -473,9 +490,15 @@ private final class Run {
                 k.pulledIn.add(j.pulledIn)
             }
             k.axisY.add(norm(a.facing).y)
-            k.height.add((p.y - seabed.height(p.x, p.z)) / size)
         default:
             onItsWay = mood != "rest"
+        }
+        if t.kind == Run.fish || t.kind == Run.jelly {
+            let high = (p.y - seabed.height(p.x, p.z)) / size
+            k.height.add(high)
+            if high < 1 { k.lowTicks += 1 }
+            t.lowFor = high < 1 ? t.lowFor + 1 : 0
+            t.lowLongest = max(t.lowLongest, t.lowFor)
         }
         t.mood = mood
         if onItsWay { k.travelling += 1 }

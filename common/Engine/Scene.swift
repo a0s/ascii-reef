@@ -81,9 +81,7 @@ final class ReefScene {
     private var stirRng: RNG
     /// the place's own dice, the ones it was made with: nobody else draws from them
     private var placeDice: RNG
-    /// The species in common/Creatures, each with its animals, in the order of `Creatures.all`. Those that came
-    /// with the project are made where they always were; the added ones after everything else, so that nothing
-    /// else begins any differently for them.
+    /// The species in common/Creatures, each with its animals, in the order of `Creatures.all`.
     private(set) var troupes: [Troupe] = []
     /// what the scene shares with those that came with the project
     private let commons: Commons
@@ -104,7 +102,7 @@ final class ReefScene {
     /// the day outside, as whoever shows the scene says
     var clock = Clock()
     /// where the added species may be
-    private(set) lazy var room = Room(place)
+    private(set) lazy var room = place.room
     private var glowA: [V3]
     private var glowB: [V3]
     private var lit: [V3]
@@ -148,21 +146,15 @@ final class ReefScene {
         stirRng = RNG(seed ^ 0x5717)
         placeDice = rng
         commons = Commons(place: place)
-        commons.raise = { [unowned self] at, force, dug in self.raise(at: at, force: force, dig: dug, dice: &self.stirRng) }
-        commons.heard = { [unowned self] what, at, force in
-            guard self.keepsCues else { return }
-            self.cues.append((self.time, what, force, clampf(self.cam.project(at).x / Float(self.cols) * 2 - 1, -1, 1)))
-        }
-        makeTroupes(Creatures.veterans, scattered: scattered)
+        makeTroupes(scattered: scattered)
         // let everything settle before the first frame
         for _ in 0..<90 { tick(1 / 60) }
-        for t in troupes { t.veteran?.settled(t, in: kind) }
-        makeTroupes(Creatures.added, scattered: scattered)
     }
 
-    private func makeTroupes(_ types: [Creature.Type], scattered: Bool) {
-        guard !types.isEmpty else { return }
-        for type in types {
+    /// Every species in one pass, each told of those already in the water.
+    private func makeTroupes(scattered: Bool) {
+        for type in Creatures.all {
+            cast()
             ownerFrom.append(owners.count)
             let t = Troupe(type, place: place, commons: commons, seed: seed, firstOid: nextOid, firstId: nextId,
                            scattered: scattered) { [unowned self] in self.makeWorld() }
@@ -179,7 +171,8 @@ final class ReefScene {
             nextId += t.animals.count
             troupes.append(t)
         }
-        stirred.drain { _, _ in }
+        stirred.drain { _, _, _ in }
+        stirred.hear { _, _, _ in }
     }
 
     /// The troupe of a species, by its key.
@@ -260,13 +253,20 @@ final class ReefScene {
         for tag in guestTags { kept[tag.k].check() }
     }
 
-    /// Once everyone has stepped: the added ones are kept out of everyone, and the silt they raised goes up.
+    /// Once everyone has stepped: the added ones are kept out of everyone, the silt they raised goes up, the sand gives
+    /// where it was dug into, and what they did is heard.
     private func afterGuests() {
         keepGuestsApart()
-        stirred.drain { at, force in
+        stirred.drain { at, force, dig in
             let x = at.x, z = at.z
-            guard place.walkable, seabed.stone(x, z) == 0, seabed.bare || seabed.spread(x, z) > 1.05 else { return }
-            raise(at: V3(x, seabed.height(x, z), z), force: force, dig: false, dice: &stirRng)
+            guard place.walkable, seabed.bare || seabed.spread(x, z) > 1.05 else { return }
+            let y = seabed.height(x, z)
+            if dig { seabed.press(x, z, radius: 0.055, depth: 0.014) }
+            raise(at: V3(x, y, z), force: force, dig: dig, dice: &stirRng)
+        }
+        stirred.hear { what, at, force in
+            guard keepsCues else { return }
+            cues.append((time, what, force, clampf(cam.project(at).x / Float(cols) * 2 - 1, -1, 1)))
         }
     }
 

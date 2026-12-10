@@ -198,6 +198,20 @@ final class Aquarium: Habitat {
         look(0)
     }
 
+    private(set) lazy var room: Room = {
+        var marks = [Landmark(.start(.water), at: fishStart), Landmark(.start(.floor), at: crabStart)]
+        marks += bounds.nooks.map { Landmark(.nook, at: $0) }
+        marks += ground.haunts.map { Landmark(.haunt, at: $0.at, across: SIMD2($0.spread, 0.5 * $0.spread), liking: $0.liking) }
+        marks += ground.blocks.map { Landmark(.block, at: $0.at, across: SIMD2($0.r, $0.r)) }
+        let solids = Solids(clam.map { c in
+            let box = c.bounds
+            return [((box.lo + box.hi) / 2, (box.hi - box.lo) / 2)]
+        } ?? [])
+        return Room(hasFloor: walkable, depth: (bounds.zLo - 0.35)...(bounds.zHi + 0.3), floorDepth: ground.zBack...ground.zFront,
+                    eye: bounds.eye, seabed: seabed, top: bounds.top, halfWidth: bounds.halfW, glass: (wide, zB...zF),
+                    walkHalfWidth: ground.halfW, walkEye: ground.eye, landmarks: marks, solids: solids)
+    }()
+
     func step(dt: Float, t: Float, rng: inout RNG) {
         weed.step(dt: dt, t: t, movers: movers)
         seabed.relax(dt)

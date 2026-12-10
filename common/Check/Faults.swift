@@ -26,6 +26,7 @@ func checkRogue() -> Int {
         Rogue.strayParts = 0
         let scene = ReefScene(cols: cols, rows: rows, cellAspect: 2, seed: 7, kind: .reef, density: 0.8, scattered: true)
         scene.showHUD = false
+        scene.keepsCues = true
         var o = SceneKind.reef.defaults
         o.fish = true
         o.crab = true
@@ -69,6 +70,10 @@ func checkRogue() -> Int {
         expect(scene.charCount > cols * rows / 50, "rogue \(fault): only \(scene.charCount) characters were drawn")
         expect(Creatures.all.map { $0.species.key } == species, "rogue \(fault): the species are now \(Creatures.all.map { $0.species.key })")
         expect(silt <= 400, "rogue \(fault): \(silt) specks of silt hang in the water")
+        let heard = scene.cues
+        let measured = heard.allSatisfy { $0.force >= 0 && $0.force <= 1 && $0.pan.isFinite && $0.kind.count <= 16 }
+        expect(heard.count <= 64 * Int(scene.time * 60 + 1) && measured,
+               "rogue \(fault): \(heard.count) sounds were kept, some of them out of measure")
         for t in scene.troupes where t.veteran != nil {
             for (i, a) in t.active.enumerated() {
                 let v = a.vel, f = a.facing

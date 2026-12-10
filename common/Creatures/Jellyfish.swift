@@ -9,7 +9,8 @@ import simd
 final class Jellyfish: Veteran {
     static let species = Species(
         key: "jelly", name: "jellyfish", names: "jellyfish", about: "The moon jellyfish.",
-        realm: .water, home: [.reef, .forest, .stage, .water], size: 0.7, most: 5, parts: 40, heft: 0.4,
+        realm: .water, home: [.reef, .forest, .stage, .water], size: 0.7, sizes: [.aquarium: 0.36], most: 5, parts: 40,
+        heft: 0.4,
         knobs: [
             Species.Knob(key: "tentacles", title: "Tentacles",
                          about: "How long a jellyfish's tentacles are next to the usual: 0 the usual, -0.9 short, 3 long.",
@@ -20,7 +21,9 @@ final class Jellyfish: Veteran {
             Species.Knob(key: "weight", title: "Weight",
                          about: "How much heavier than the water it is next to the usual: -0.8 light, 0 the usual, 1 heavy.",
                          kind: .amount(-0.8...1), storedKey: "weight"),
-        ])
+        ],
+        // three in the kelp forest, not quite of one size
+        crowds: [.forest: Species.Crowd(count: 3, spread: 0.25)])
     static let tentacleCount = 12
     static let fill: [UInt8] = Array(".:;~=oO0".utf8)
     static let dense: [UInt8] = Array("o08@".utf8)
@@ -197,33 +200,6 @@ final class Jellyfish: Veteran {
         let wide = room.wall ?? room.halfW * max(room.eye.z - z, 1) / room.eye.z
         let low = room.bed(at.x * wide, z)
         return V3(at.x * wide, lerp(low, room.ceiling(z) + 0.3 * place.fishSize, at.y), z)
-    }
-
-    /// across the bell at rest: smaller in the tank
-    static func usualSize(in place: Habitat) -> Float { place is Aquarium ? 0.36 : species.size }
-
-    static func spreadOrder(_ what: String) -> [Float]? {
-        switch what {
-        case "size": return [0, 1, -1, 0.5, -0.5]
-        case "tentacles": return [0, -1, 1, 0.5, -0.5]
-        case "arms": return [0, 0.5, -0.5, -1, 1]
-        case "weight": return [0, -0.5, 0.5, 1, -1]
-        default: return nil
-        }
-    }
-
-    static func defaults(in kind: SceneKind) -> SpeciesOptions {
-        var o = species.defaults(in: kind)
-        if kind == .forest {
-            o.count = 3
-            o.spread = 0.25
-        }
-        return o
-    }
-
-    /// In open water it is the one to look at: there from the first frame.
-    static func settled(_ troupe: Troupe, in kind: SceneKind) {
-        if kind == .water { troupe.shown = true }
     }
 
     func set(_ knob: String, to value: Float) {
@@ -403,7 +379,7 @@ final class Jellyfish: Veteran {
 
     /// As low as it keeps: what hangs from it clear of the sand, and where there is an anemone, over its
     /// arms or, further back, over where the eye sees them.
-    private func low(_ b: SwimBounds, _ x: Float, _ z: Float) -> Float {
+    func low(_ b: SwimBounds, _ x: Float, _ z: Float) -> Float {
         let hang = 0.3 * size + 0.35 * max(tentacleLength, armLength)
         var floor = b.seabed.height(x, z)
         if !b.seabed.bare {
@@ -416,18 +392,18 @@ final class Jellyfish: Veteran {
         return min(floor + hang, high(b, z) - 0.2)
     }
 
-    private func high(_ b: SwimBounds, _ z: Float) -> Float {
+    func high(_ b: SwimBounds, _ z: Float) -> Float {
         if b.wall != nil { return b.top - 0.45 * size }
         let k = max(b.eye.z - z, 1) / b.eye.z
         return b.eye.y + (b.top - b.eye.y) * k - 0.4 * size
     }
 
-    private func side(_ b: SwimBounds, _ z: Float) -> Float {
+    func side(_ b: SwimBounds, _ z: Float) -> Float {
         if let w = b.wall { return max(w - 0.6 * size, 0.1) }
         return max(b.halfW * max(b.eye.z - z, 1) / b.eye.z - 0.6 * size, 0.3)
     }
 
-    private func depth(_ b: SwimBounds) -> ClosedRange<Float> {
+    func depth(_ b: SwimBounds) -> ClosedRange<Float> {
         b.wall != nil ? b.zLo...b.zHi : (b.zLo - 1.6)...(b.zHi + 0.3)
     }
 

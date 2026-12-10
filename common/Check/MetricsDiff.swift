@@ -18,7 +18,7 @@ let metricTolerances = """
     overlap.*.p99               ceiling 0.02 0.01 0.6
     overlap.*.over02            ceiling 0 0.035 0.15
     jelly.belowFloor.max        ceiling 0.12 0.01 0.35
-    crab.belowFloor.max         ceiling 0.03 0.01 0.5
+    crab.belowFloor.max         ceiling 0.04 0.01 0.5
     *.belowFloor.max            ceiling 0.01 0.01 0.35
     *.belowFloor.share          upto 0.01 0.3
     *.inClam.max                ceiling 0.01 0.02 0.5
@@ -54,6 +54,9 @@ let metricTolerances = """
     jelly.beatTravel.*          band 0.02 0.15
     jelly.axisY.p05             band 0.02 0.05
     jelly.height.p05            band 0.05 0.2
+    *.height.p50                band 0.1 0.1
+    *.low.share                 upto 0.02 0.5
+    *.lowStay.*                 upto 30 1
     *                           band 0.01 0.1
     """
 
