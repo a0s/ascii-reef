@@ -17,11 +17,11 @@ final class Surface: Habitat {
             Place.Knob(key: "sunside", title: "Sun left–right",
                        about: "How far from straight overhead the sun stands to the right of where the eye looks, or below "
                            + "0° to the left: past 90° it has set.",
-                       range: -95...95, usual: 14, step: 1, unit: .degrees),
+                       range: -95...95, usual: 14, step: 0.1, unit: .degrees),
             Place.Knob(key: "sunahead", title: "Sun back–ahead",
                        about: "How far from straight overhead the sun stands ahead, the way the eye looks, or below 0° "
                            + "behind it: past 90° it has set.",
-                       range: -95...95, usual: 26, step: 1, unit: .degrees),
+                       range: -95...95, usual: 26, step: 0.1, unit: .degrees),
             Place.Knob(key: "waves", title: "Waves",
                        about: "How rough the sea is next to the usual: at the least it is all but flat.",
                        range: -1...2, usual: 0, step: 0.05, unit: .percent),
@@ -86,6 +86,13 @@ final class Surface: Habitat {
     /// how much of the day is left, 1 until the sun is low and 0 once it has set, and how low it stands, 0 to 1
     private var day: Float = 1
     private var low: Float = 0
+    /// What the air leaves of the sun's light on its way down, next to what it leaves at noon: its colour, and how
+    /// strong it still looks; the colour of the glow round it; and what the sky's own light is tinted with at dusk.
+    private var sunTint = V3(repeating: 1), sunPower: Float = 1
+    private var glowTint = V3(repeating: 1)
+    private var duskTint = V3(repeating: 1)
+    /// for each cell, how much of its light is the sun's and its glow's, not the sky's
+    private var warmth: [Float]
     private var rough: Float = 1
     /// which of its styles the surface is drawn as, in their order: outlines, crests, half-tones, white caps
     private var style = 0
@@ -139,6 +146,7 @@ final class Surface: Habitat {
         shine = [Float](repeating: 0, count: cells)
         bent = shine
         beam = shine
+        warmth = shine
         reach = [Float](repeating: 1, count: grid.rows)
         shade = CellBuffer(depths: Surface.shadeCells, rows: Surface.shadeCells)
 
@@ -237,12 +245,11 @@ final class Surface: Habitat {
             let was = simd_dot(v, grey), now = simd_dot(r, grey)
             return strength(now > 1e-4 ? r * min((was / now).squareRoot(), 2) : r)
         }
-        // a low sun is orange, and so is the water it floods and the ray by it
-        let ember = V3(1.0, 0.60, 0.28), peach = V3(1.0, 0.78, 0.58)
-        inks = Surface.shades.map { ($0.light, $0.light > 1 ? strength(lerp(turned($0.tint), peach, 0.7 * low)) : turned($0.tint)) }
+        inks = Surface.shades.map { ($0.light, turned($0.tint)) }
         scatterInk = turned(Surface.scatterTint)
-        rayInk = (strength(lerp(Surface.rayNear, peach, 0.75 * low)), turned(Surface.rayMid), turned(Surface.rayFar))
-        sunInk = (strength(lerp(Surface.sunEdge, ember, 0.85 * low)), strength(lerp(Surface.sunCore, peach, 0.8 * low)))
+        // the sun, its edge more than its core, and the ray by it are of the colour the air has left the sun
+        rayInk = (strength(Surface.rayNear * lerp(V3(repeating: 1), sunTint, 0.8)), turned(Surface.rayMid), turned(Surface.rayFar))
+        sunInk = (strength(Surface.sunEdge * sunTint * sunTint), strength(Surface.sunCore * sunTint))
         speckInk = strength(Surface.speck)
         water = (turned(Surface.backdrop.top), turned(Surface.backdrop.deep))
     }
@@ -258,6 +265,20 @@ final class Surface: Habitat {
         let under = sin(min(zenith, .pi / 2)) / Surface.eta
         day = smooth(1.68, 1.43, zenith)
         low = smooth(0.95, 1.6, zenith)
+        // How much air its light crosses, next to straight down (Kasten and Young, 1989), and what is left of red,
+        // green and blue after the air's own scattering (as wavelength to the power -4.08), its haze and its ozone,
+        // which takes orange: at noon all but white, then straw, orange, and a dull red on the horizon.
+        let high = max(90 - zenith * 180 / .pi, 0)
+        let air = 1 / (sin(high * .pi / 180) + 0.50572 * pow(high + 6.07995, -1.6364))
+        let thick = V3(0.26, 0.30, 0.42)
+        let left = V3(exp(-thick.x * (air - 1)), exp(-thick.y * (air - 1)), exp(-thick.z * (air - 1)))
+        sunTint = left / max(left.x, 1e-6)
+        // the eye makes much of little light: a sun a thousand times weaker is still a sun
+        sunPower = pow(max(simd_dot(left, V3(0.3, 0.59, 0.11)), 1e-6), 0.22) * (0.25 + 0.75 * day)
+        // the glow round it is the same light scattered once more by the haze: less red than the sun itself
+        glowTint = V3(1, pow(sunTint.y, 0.6), pow(sunTint.z, 0.6))
+        // after it has set the sky's own light is what the ozone leaves: blue, with a little violet
+        duskTint = lerp(V3(repeating: 1), V3(0.62, 0.66, 1.0), 1 - day) * (0.45 + 0.55 * day)
         mix()
         light = Light(sun: ahead * under + V3(0, (1 - under * under).squareRoot(), 0))
         let fwd = -light.toward
@@ -364,6 +385,7 @@ final class Surface: Habitat {
                 reach[r] = 0
                 for c in 0..<cols {
                     shine[row + c] = 0.035
+                    warmth[row + c] = 0
                     bent[row + c] = -100
                     beam[row + c] = 0
                 }
@@ -401,7 +423,7 @@ final class Surface: Habitat {
                     si[k] = turned
                 }
                 let bend = Surface.lens * rough
-                shine[row + c] = through(V3(u, up, back) / long, hx * bend, hz * bend, far: far * long / high)
+                (shine[row + c], warmth[row + c]) = through(V3(u, up, back) / long, hx * bend, hz * bend, far: far * long / high)
                 bent[row + c] = hump
                 beam[row + c] = lit * fade * rough * day
             }
@@ -410,25 +432,36 @@ final class Surface: Habitat {
 
     /// The light along one ray from the eye, where the surface slopes by `hx` and `hz`; `far`: how many times as far
     /// through the water as straight up.
-    @inline(__always) private func through(_ ray: V3, _ hx: Float, _ hz: Float, far: Float) -> Float {
+    @inline(__always) private func through(_ ray: V3, _ hx: Float, _ hz: Float, far: Float) -> (Float, Float) {
         let face = V3(-hx, 1, -hz) / (1 + hx * hx + hz * hz).squareRoot()
         let ci = simd_dot(ray, face)
         let k = 1 - Surface.eta * Surface.eta * (1 - ci * ci)
         // it does not leave the water: the surface is a mirror there, and shows the deep
-        guard k > 0 else { return 0.035 }
+        guard k > 0 else { return (0.035, 0) }
         let out = ray * Surface.eta + face * (k.squareRoot() - Surface.eta * ci)
         let near = simd_dot(out, sunAir) - 1
         // the sky dims as the sun goes down, the glare round it less
-        var l = (0.15 + 0.2 * max(out.y, 0)) * (0.35 + 0.65 * day) + 0.95 * exp(near / 0.16) * (0.5 + 0.5 * day)
-            + 3.4 * exp(near / 0.0048)
+        let sky = (0.15 + 0.2 * max(out.y, 0)) * (0.35 + 0.65 * day)
+        // a low sun's glow lies wide along the horizon; the sun itself is as strong as the air has left it
+        let glare = 0.95 * (1 + 0.9 * low) * exp(near / (0.16 + 0.2 * low)) * (0.7 + 0.3 * day) + 3.4 * exp(near / 0.0048) * sunPower
         // less of it comes through where it all but stays in the water, and the longer way down dims it
-        l *= min(1, 2.6 * k.squareRoot())
-        return l * exp(-0.55 * (far - 1))
+        let through = min(1, 2.6 * k.squareRoot()) * exp(-0.55 * (far - 1))
+        return ((sky + glare) * through, glare / (sky + glare))
     }
 
     func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float, lit: ShadowMap) -> Bool {
         let i = r * grid.cols + c
-        (buf.glyph[i], buf.color[i]) = buf.mat[i] == Mat.empty ? sky(c, r, i) : (0, .zero)
+        guard buf.mat[i] == Mat.empty else {
+            (buf.glyph[i], buf.color[i]) = (0, .zero)
+            return false
+        }
+        var (g, tint) = sky(c, r, i)
+        if g != 0 {
+            // what shows the sun's glow takes its colour, the more the lower the sun; the rest the sky's at dusk
+            let most = max(tint.x, tint.y, tint.z)
+            tint = lerp(tint * duskTint, glowTint * max(most * 1.15, 0.5 * warmth[i] * low), min(warmth[i] * (0.25 + 0.75 * low), 1) * min(vivid, 1))
+        }
+        (buf.glyph[i], buf.color[i]) = (g, tint)
         return false
     }
 

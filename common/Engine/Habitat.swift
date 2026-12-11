@@ -121,9 +121,9 @@ struct Place {
 
         /// How a number reads next to its slider.
         func shows(_ value: Float) -> String {
-            guard case .number(_, _, _, let unit) = kind else { return "" }
+            guard case .number(_, _, let step, let unit) = kind else { return "" }
             switch unit {
-            case .degrees: return String(format: "%.0f°", value)
+            case .degrees: return String(format: step < 1 ? "%.1f°" : "%.0f°", value)
             case .percent: return String(format: "%+.0f%%", value * 100)
             case .plain: return String(format: "%.2f", value)
             }
