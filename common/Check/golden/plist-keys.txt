@@ -95,5 +95,8 @@ surfaceWeight
 surfaceWeightSpread
 surfaceHidden
 surfaceTilt
-surfaceSun
+surfaceSunside
+surfaceSunahead
 surfaceWaves
+surfaceHue
+surfaceVivid

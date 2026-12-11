@@ -74,6 +74,8 @@ struct Place {
             /// next to the usual, 0 being the usual
             case percent
             case plain
+            /// one of these, by its place among them from 0: a slider that stops at each and shows its name
+            case one([String])
         }
 
         /// "tilt": lower-case letters, 3...12; no option of an animal has the same
@@ -91,6 +93,7 @@ struct Place {
         /// How its value reads next to its slider.
         func shows(_ value: Float) -> String {
             switch unit {
+            case .one(let names): return names.isEmpty ? "" : names[min(max(Int(value.rounded()), 0), names.count - 1)]
             case .degrees: return String(format: "%.0f°", value)
             case .percent: return String(format: "%+.0f%%", value * 100)
             case .plain: return String(format: "%.2f", value)

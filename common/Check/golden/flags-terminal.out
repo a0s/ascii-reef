@@ -92,8 +92,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --fish 0
 [reef]
 fish = false
@@ -188,8 +191,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --fish 3
 [reef]
 fish = true
@@ -284,8 +290,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --crabs 0
 [reef]
 fish = true
@@ -380,8 +389,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --crabs 2
 [reef]
 fish = true
@@ -476,8 +488,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --crab 4
 [reef]
 fish = true
@@ -572,8 +587,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --jellies 0
 [reef]
 fish = true
@@ -668,8 +686,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --jellies 5
 [reef]
 fish = true
@@ -764,8 +785,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --jelly 1
 [reef]
 fish = true
@@ -860,8 +884,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --lowest 0.4
 [reef]
 fish = true
@@ -956,8 +983,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --lowest 2
 [reef]
 fish = true
@@ -1052,8 +1082,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --outlined
 [reef]
 fish = true
@@ -1148,8 +1181,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = []
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --hide anemone,fans
 [reef]
 fish = true
@@ -1244,8 +1280,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = ["anemone", "fans"]
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --hide stones,kelp
 [reef]
 fish = true
@@ -1340,8 +1379,11 @@ weight = 0.0
 weightSpread = 0.0
 hidden = ["kelp", "stones"]
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0
 $ --fish 2 --crabs 3 --jellies 4 --lowest 0.25 --outlined --hide clam
 [reef]
 fish = true
@@ -1436,5 +1478,8 @@ weight = 0.0
 weightSpread = 0.0
 hidden = ["clam"]
 tilt = 35.0
-sun = 30.0
+sunside = 14.0
+sunahead = 26.0
 waves = 0.0
+hue = 0.0
+vivid = 0.0

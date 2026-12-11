@@ -25,6 +25,10 @@ final class Surface: Habitat {
             Place.Knob(key: "waves", title: "Waves",
                        about: "How rough the sea is next to the usual: at the least it is all but flat.",
                        range: -1...2, usual: 0, step: 0.05, unit: .percent),
+            Place.Knob(key: "style", title: "Drawn as",
+                       about: "How the surface is drawn: 0 its humps outlined, 1 only their rims that face the sun, 2 in "
+                           + "half-tones with no lines, 3 with white caps on the tops of the waves.",
+                       range: 0...3, usual: 0, step: 1, unit: .one(Surface.styles)),
             Place.Knob(key: "hue", title: "Water hue",
                        about: "Which way the water's blues are turned: towards turquoise and green below 0°, towards violet above it. "
                            + "The sun keeps its own colour.",
@@ -82,6 +86,9 @@ final class Surface: Habitat {
     private var day: Float = 1
     private var low: Float = 0
     private var rough: Float = 1
+    static let styles = ["Outlines", "Crests", "Half-tones", "White caps"]
+    /// which of them the surface is drawn as
+    private var style = 0
     /// how far the water's hues are turned, and how strong every colour is, 1 the usual: two more of its knobs
     private var turn: Float = 0
     private var vivid: Float = 1
@@ -194,6 +201,8 @@ final class Surface: Habitat {
             }
         case "waves":
             rough = max(1 + value, 0.04)
+        case "style":
+            style = min(max(Int(value.rounded()), 0), Surface.styles.count - 1)
         case "hue":
             let a = clampf(value, -70, 50) * .pi / 180
             if a != turn {
@@ -471,12 +480,32 @@ final class Surface: Habitat {
                 return (g, lerp(sunInk.edge, sunInk.core, smooth(1.25, 3.0, much)) * min(0.72 + 0.1 * much, 1))
             }
         }
-        let edge = (h > 0) != (bent[right] > level) || (h > 0) != (bent[under] > level)
-        guard edge || h > 0 else { return ray(c, r, i) }
+        var edge = (h > 0) != (bent[right] > level) || (h > 0) != (bent[under] > level)
+        if style >= 2 { edge = false }
+        guard edge || h > 0 || style == 2 else { return ray(c, r, i) }
         let lit = smooth(0.12, 0.95, l)
         // the water is not of one kind all over: here a little lighter, there a little deeper
         let x = Float(at.c) / Float(cols), y = Float(at.r) / Float(rows)
         let water = l * (1 + 0.45 * sin(7 * x + 2.2 * sin(4 * y + 1.3)))
+        if style == 2 {
+            // half-tones: the light and the humps together as heavier and lighter characters, no lines; the rays in
+            // the hollows, where there is least of it
+            let much = lit * (0.55 + 0.45 * smooth(-0.8, 1.4, h)) + 0.22 * smooth(0.2, 1.6, h)
+            let grain = hash01(at.c * 5 + 2, at.r * 3 + 7)
+            guard grain < 0.25 + 0.75 * much, much > 0.1 else { return h > 0 ? (0, .zero) : ray(c, r, i) }
+            let tones: [UInt8] = Array(".:-=+*".utf8)
+            let g = tones[min(Int(much * 1.15 * Float(tones.count)), tones.count - 1)]
+            return (g, shade(water * (0.75 + 0.5 * smooth(-0.5, 1.5, h))) * (0.62 + 0.38 * lit))
+        }
+        if style == 3 {
+            // white caps: the top of each wave as a few pale strokes, the rest of its hump as a thin scatter
+            let top = h - 0.6
+            // along the line where the wave is highest between the cell over it and the one under it
+            if top > 0, bent[i] >= bent[above], bent[i] > bent[under] {
+                let g: UInt8 = top > 0.7 ? ch("^") : (hash01(at.c, at.r * 3 + 1) < 0.5 ? ch("~") : ch("-"))
+                return (g, lerp(shade(water + 0.4), sunInk.core, 0.5) * (0.55 + 0.45 * lit))
+            }
+        }
         if edge {
             var g = strokeGlyph(bent[above] - bent[under], bent[right] - bent[left])
             // an edge that runs level lies through the middle of its cell or along the foot of it
@@ -485,6 +514,8 @@ final class Surface: Habitat {
             let gx = bent[right] - bent[left], gy = (bent[above] - bent[under]) / cam.aspect
             let sx = sun.x - Float(c) - 0.5, sy = (Float(r) + 0.5 - sun.y) * cam.aspect
             let facing = -(gx * sx + gy * sy) / ((gx * gx + gy * gy) * (sx * sx + sy * sy) + 1e-9).squareRoot()
+            // crests: only the rim that faces the sun is drawn, so no patch is closed
+            if style == 1, facing < 0.15 { return h > 0 ? (0, .zero) : ray(c, r, i) }
             return (g, shade(water * (1 + 0.45 * facing) + 0.07 * facing) * (0.7 + 0.3 * lit))
         }
         let grain = hash01(at.c * 5 + 2, at.r * 3 + 7)

@@ -352,6 +352,12 @@ For each scene on its own:
   orange. Waves is how rough the sea is next to the usual, from -100%, all but
   flat, to +200%. In the settings file they are `tilt`, `sunside`, `sunahead`
   and `waves` under `[surface]`.
+- **Drawn as.** How the surface is drawn: **Outlines**, the humps of the
+  waves outlined and dotted with the light they gather; **Crests**, only the
+  rims that face the sun, so nothing is closed; **Half-tones**, no lines, the
+  light in heavier and lighter characters; **White caps**, pale strokes along
+  the tops of the waves. The default is Outlines; `style`, 0 to 3, in the
+  settings file.
 - **Water hue** and **Colour.** The surface's too. The hue turns the water's
   blues, from -70°, turquoise, to +50°, violet, and leaves the sun its own
   colour; the default is 0°. Colour is how strong the colours of the water

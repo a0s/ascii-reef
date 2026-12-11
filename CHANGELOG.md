@@ -12,9 +12,10 @@
   its own to turn, while it runs: the **camera angle**, from straight up to
   55° off it, where the **sun** stands, left or right and back or ahead of
   straight overhead, down to a sunset and past it, and the **waves**, from all
-  but flat to three times the usual; and two for its colours, the **water's
+  but flat to three times the usual; the way it is **drawn**, as outlines, crests, half-tones or
+  white caps; and two for its colours, the **water's
   hue**, from turquoise to violet, and how strong the **colour** is, down to
-  greys as by moonlight (`tilt`, `sunside`, `sunahead`, `waves`, `hue` and `vivid` under
+  greys as by moonlight (`tilt`, `sunside`, `sunahead`, `waves`, `style`, `hue` and `vivid` under
   `[surface]` in the settings file, `--set surface.tilt=20` on a command
   line). `make surface`, `--scene surface`.
 - A scene now says what it is in one place, as an animal does: its names,
