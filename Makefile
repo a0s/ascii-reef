@@ -114,7 +114,7 @@ frame: build/reef-render
 	build/reef-render --size 1512x982 --scale 2 --times 14.5 --out build/frame.png
 
 thumbnail: build/reef-render
-	build/reef-render --size 720x450 --scale 1 --times 96 --still --no-hud --out build/thumb.png
+	build/reef-render --size 720x450 --scale 1 --seed 19 --times 149.5 --still --no-hud --out build/thumb.png
 	sips -z 180 288 build/thumb.png --out macos/Resources/thumbnail.png >/dev/null
 	sips -z 360 576 build/thumb.png --out macos/Resources/thumbnail@2x.png >/dev/null
 

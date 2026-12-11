@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.7.0
+
+- Add an animal of your own. Give your AI coding agent one line,
+  `Follow https://github.com/a0s/ascii-reef/blob/main/ADD_YOUR_CREATURE.md and add seahorses.`,
+  with your animal at the end: it looks up the real animal, builds it, puts it
+  in the scenes, checks it and opens a pull request. An added animal shows up
+  everywhere with nothing else touched: in the Options on the Mac, the Linux
+  settings window, the terminal's flags and the site. `docs/CREATURES.md` is
+  what an animal is written against, and `docs/CHOOSING_A_MODEL.md` shows what
+  four models made of the same prompt. The fish, the crab and the jellyfish
+  are now built the same way as any added animal.
+- Real light and shadows. The dark patches under the crab, under the anemone
+  and round the stones in the tank were painted on; now each place has a
+  light, and whoever is low over the floor, the anemone, the sea fans, the
+  grass, the clam and the stones cast shadows on the sand and the stones.
+- Animals keep out of one another: a fish no longer swims through a
+  jellyfish's bell, nor a crab through either. The clam in the aquarium is
+  solid: a fish goes over it, a crab walks round it, a jellyfish settles on its
+  top. A crab on the reef no longer stands off its floor or shakes at the foot
+  of a sea fan, and in the tank a fish's snout and tail stay inside the glass.
+- The sea fans give way to everyone: a crab, a jellyfish or a fish coming
+  through bends their branches, and they ease back in about a second.
+- Silt a crab raises, once it has thinned, hazes a body behind it, instead of
+  not being drawn in front of it at all.
+- A jellyfish that touches the sand swims up off it, as moon jellyfish do,
+  instead of lying there or dragging its tentacles along the bottom.
+- The sand, the stones, the grass, the kelp and the shafts of light stay put
+  on the world as the eye sways, instead of sliding over it.
+- Up to 9 fish, crabs and jellyfish. Every animal has dice of its own, so
+  adding one no longer changes what the others do until it comes near them; a
+  jellyfish made smaller while it swims no longer darts off.
+- Frame rate: **Unlimited**, next to 30 and 60, draws as fast as the display
+  does, about 120 frames a second on a ProMotion screen (and twice the
+  processor of 60).
+- The saver could go black after a while and stay black until it was
+  dismissed: a jellyfish bell seen exactly straight on crashed it. Found and
+  fixed by @rwz.
+- For whoever works on an animal: `make creature NAME=…` shows it alone on a
+  stand, `make -C common shots NAME=…` takes pictures of it in every scene, and
+  `make -C common mesh NAME=…` shows its own triangles from five sides.
+
 ## 1.6.1
 
 - Linux: the settings window shows **Start after** only on GNOME, where the
