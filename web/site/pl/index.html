@@ -146,7 +146,7 @@
 <section class="band" id="alive">
   <p class="label" data-decode>01 / symulowane, nie odtwarzane</p>
   <h2 class="statement reveal">W środku nie ma żadnego filmu. Ryba, krab i ukwiał są symulowane w każdej klatce
-    i rysowane na siatce znaków, więc ryba <em>nigdy nie płynie dwa razy tak samo.</em></h2>
+    i rysowane na siatce komórek znakowych, więc ryba <em>nigdy nie płynie dwa razy tak samo.</em></h2>
 
   <div class="portrait reveal">
     <figure class="glass">
@@ -214,7 +214,7 @@
     <li class="reveal">
       <h3>Napisany raz</h3>
       <p>Sceny to zwykły Swift, ten sam na każdej platformie: na Macu wyświetla je Metal, na Linuksie OpenGL,
-        w terminalu trafiają jako kolorowy tekst, a tutaj działają dzięki WebAssembly. Licencja MIT.</p>
+        do terminala trafiają jako kolorowy tekst, a tutaj działają dzięki WebAssembly. Licencja MIT.</p>
     </li>
   </ul>
 </section>
@@ -299,8 +299,8 @@
   </div>
   <p class="aside reveal">Prawdziwe okno ma ich więcej: rozmiar każdego stworzenia, jak nisko pływa ryba, rozrzut pod
     każdym suwakiem, żeby pięć meduz nie było pięcioma kopiami jednej, liczbę klatek na sekundę, muzykę i jej głośność.
-    Jest też dryf dla ekranów OLED: kamera powoli przesuwa się nad sceną o tyle znaków w każdą stronę, ile ustawisz,
-    żeby nic nie stało ciągle na tych samych pikselach; 0, domyślnie, go wyłącza.</p>
+    Jest też dryf OLED, dla ekranów OLED: kamera powoli przesuwa się nad sceną o tyle znaków w każdą stronę, ile ustawisz,
+    żeby nic nie stało ciągle na tych samych pikselach; 0, wartość domyślna, go wyłącza.</p>
 </section>
 
 <section class="band" id="install">
@@ -315,7 +315,7 @@
       <span class="os">macOS</span><span class="what">Wygaszacz ekranu. macOS 13 lub nowszy, Apple silicon i Intel.</span>
     </button>
     <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">
-      <span class="os">Linux</span><span class="what">Na pełnym ekranie na każdym monitorze. W GNOME uruchamia się sam.</span>
+      <span class="os">Pulpit Linuksa</span><span class="what">Na pełnym ekranie na każdym monitorze. W GNOME uruchamia się sam.</span>
     </button>
     <button role="tab" id="tab-omarchy" aria-controls="panel-omarchy" aria-selected="false" tabindex="-1">
       <span class="os">Omarchy</span><span class="what">Zamiast wbudowanego wygaszacza Omarchy.</span>
@@ -356,7 +356,7 @@ make install</code></pre></div>
       <div>
         <ol>
           <li>Otwórz <b>Ustawienia systemowe → Tapeta</b> i kliknij <b>Wygaszacz ekranu…</b> pod podglądem tapety.</li>
-          <li>Obok <b>Użyj wygaszacza ekranu</b> (<i>Use Screen Saver</i>) wybierz <b>Własny</b> (<i>Custom</i>).</li>
+          <li>Obok <b>Użyj wygaszacza ekranu</b> wybierz <b>Własny</b>.</li>
           <li>Przewiń listę na sam dół, do sekcji <b>Inne</b>. <b>ASCII Reef</b> jest tam zwykle ostatni.
             Kliknij go, a potem <b>Gotowe</b>.</li>
         </ol>
@@ -375,7 +375,7 @@ make install</code></pre></div>
           <p>Usuń <code>~/Library/Screen Savers/AsciiReef.saver</code> albo
             <code>/Library/Screen Savers/AsciiReef.saver</code>, jeśli przeciągnięto go na folder w obrazie dysku.
             W sklonowanym repozytorium <code>make uninstall</code> usuwa pierwszy z nich.</p>
-          <p>Opcje są przechowywane osobno. Usuń ten folder, żeby je wyczyścić:</p>
+          <p>Opcje są przechowywane osobno od wygaszacza. Usuń ten folder, żeby je wyczyścić:</p>
           <div class="code"><pre><code>~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/Library/Application Support/com.a0s.AsciiReef</code></pre></div>
         </details>
       </div>
@@ -520,7 +520,7 @@ sudo make install</code></pre></div>
     <p class="line" lang="en"><span>Follow https://github.com/a0s/ascii-reef/blob/main/ADD_YOUR_CREATURE.md and add</span> <input id="animal" type="text" placeholder="koniki morskie" aria-label="Twoje zwierzę" autocomplete="off" spellcheck="false" maxlength="60" size="15"><span>.</span></p>
     <button type="button" class="copy-prompt">copy</button>
   </div>
-  <p class="fine prompt-note reveal">Linijka zostaje po angielsku; zwierzę możesz nazwać po polsku. Działa z Claude Code, Codex, Cursorem i podobnymi i zajmuje godzinę lub dłużej. Na jakim modelu ją uruchomić: <a href="https://github.com/a0s/ascii-reef/blob/main/docs/CHOOSING_A_MODEL.md">co zrobiły z tej samej linijki cztery modele</a> (po angielsku).</p>
+  <p class="fine prompt-note reveal">Linijka zostaje po angielsku; zwierzę możesz nazwać po polsku. Działa z Claude Code, Codexem, Cursorem i podobnymi; zajmuje godzinę lub dłużej. Na jakim modelu ją uruchomić: <a href="https://github.com/a0s/ascii-reef/blob/main/docs/CHOOSING_A_MODEL.md">co zrobiły z tej samej linijki cztery modele</a> (po angielsku).</p>
 </section>
 
 <section class="band" id="questions">
@@ -564,7 +564,7 @@ sudo make install</code></pre></div>
       <a href="https://www.reddit.com/r/ClaudeCode/comments/1yc1qs6/built_a_macos_screen_saver_in_ascii_with_claude/">Jak powstał</a>
     </nav>
   </div>
-  <p class="fine">Licencja MIT. Zbudowany przy pomocy Claude Code. Wygląd nawiązuje do klipów z akwarium ASCII publikowanych
+  <p class="fine">Licencja MIT. Zbudowany za pomocą Claude Code. Wygląd nawiązuje do klipów z akwarium ASCII publikowanych
     przez @ascii.lab; kod i muzyka są napisane od zera.</p>
 </footer>
 
