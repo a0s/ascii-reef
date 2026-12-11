@@ -1,0 +1,68 @@
+# Two security scanners, free and open source. A finding fails the check, and
+# the ruleset on main keeps such a pull request from being merged; the findings
+# also show under Security → Code scanning. Nothing is fixed automatically.
+#
+#   Semgrep (Community Edition): the code — Swift, JavaScript, HTML, shell —
+#   against the registry's default security rules. No build, no account.
+#   zizmor: the GitHub workflows themselves — injection through expressions,
+#   credentials left in checkouts, too broad permissions, unpinned actions.
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx install semgrep==1.189.0
+      - name: Scan
+        env:
+          SEMGREP_SEND_METRICS: "off"
+        # missing-integrity: it takes the pages' <link rel="canonical"/"alternate"> for loaded resources; they load nothing
+        run: >-
+          semgrep scan --config p/default --sarif-output=semgrep.sarif --error --metrics=off
+          --exclude-rule html.security.audit.missing-integrity.missing-integrity
+      - if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx install zizmor==1.33.1
+      - name: Audit the workflows
+        run: |
+          zizmor --offline --format sarif .github/workflows > zizmor.sarif || true
+          zizmor --offline .github/workflows
+      - if: always() && hashFiles('zizmor.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: zizmor.sarif
+          category: zizmor
