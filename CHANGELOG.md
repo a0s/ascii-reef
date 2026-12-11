@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.8.0
+
+- Manta rays on the reef. Up to two reef manta rays fly over it on slow,
+  uneven wingbeats: long straight passes and wide banked turns, a near stop
+  where they are cleaned over the anemone or a sea fan, a back-loop now and
+  then as they feed, and a quick bolt when something large comes at them.
+  Black by default, or the chevron colouring: pale shoulders, white belly. In the
+  Options: how many, their pace, how often they somersault, and the colour.
+  The first animal added through `ADD_YOUR_CREATURE.md`.
+- **OLED drift**, against burn-in on OLED screens: the eye flies slowly over
+  the scene, sideways and up and down, on a path that does not come round
+  again, so that nothing stays on the same pixels. The slider is how far it
+  goes either way, in characters: **Off**, then 0.5 to 10. Nearer things move
+  more, farther ones less. Off by default; `--drift N` in the terminal and on
+  Linux. Asked for in #12.
+- The site speaks German, Brazilian Portuguese and Japanese too, besides
+  English, Polish and Chinese, with a language menu in its header.
+
 ## 1.7.0
 
 - Add an animal of your own. Give your AI coding agent one line,
