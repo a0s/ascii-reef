@@ -434,6 +434,6 @@ hue = -2
 vivid = 0.4
 
 # How bright the water, its glints and the sun are next to the usual; the animals keep theirs.
-# a number from -0.8 to 0.3; default 0.
-bright = 0
+# a number from -0.8 to 0.3; default -0.15.
+bright = -0.15
 

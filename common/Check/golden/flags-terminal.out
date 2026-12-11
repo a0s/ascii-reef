@@ -98,7 +98,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --fish 0
 [reef]
 fish = false
@@ -199,7 +199,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --fish 3
 [reef]
 fish = true
@@ -300,7 +300,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --crabs 0
 [reef]
 fish = true
@@ -401,7 +401,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --crabs 2
 [reef]
 fish = true
@@ -502,7 +502,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --crab 4
 [reef]
 fish = true
@@ -603,7 +603,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --jellies 0
 [reef]
 fish = true
@@ -704,7 +704,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --jellies 5
 [reef]
 fish = true
@@ -805,7 +805,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --jelly 1
 [reef]
 fish = true
@@ -906,7 +906,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --lowest 0.4
 [reef]
 fish = true
@@ -1007,7 +1007,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --lowest 2
 [reef]
 fish = true
@@ -1108,7 +1108,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --outlined
 [reef]
 fish = true
@@ -1209,7 +1209,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --hide anemone,fans
 [reef]
 fish = true
@@ -1310,7 +1310,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --hide stones,kelp
 [reef]
 fish = true
@@ -1411,7 +1411,7 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
 $ --fish 2 --crabs 3 --jellies 4 --lowest 0.25 --outlined --hide clam
 [reef]
 fish = true
@@ -1512,4 +1512,4 @@ waves = -0.45
 style = halftones
 hue = -2.0
 vivid = 0.4
-bright = 0.0
+bright = -0.15
