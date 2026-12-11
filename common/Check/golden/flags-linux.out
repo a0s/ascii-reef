@@ -91,6 +91,9 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
 $ --fish
 [reef]
 fish = true
@@ -184,6 +187,9 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
 $ --no-fish
 [reef]
 fish = false
@@ -277,6 +283,9 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
 $ --no-crab
 [reef]
 fish = true
@@ -370,6 +379,9 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
 $ --outlined
 [reef]
 fish = true
@@ -463,6 +475,9 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
 $ --fish-count 3
 [reef]
 fish = true
@@ -556,6 +571,9 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
 $ --lowest 0.6
 [reef]
 fish = true
@@ -649,6 +667,9 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
 $ --fish-scale 0.5
 [reef]
 fish = true
@@ -742,6 +763,9 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
 $ --crab-scale 2
 [reef]
 fish = true
@@ -835,6 +859,9 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
 $ --spread 0.3
 [reef]
 fish = true
@@ -928,6 +955,9 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
 $ --fish --fish-count 5 --lowest 0.1 --fish-scale 1.5 --crab-scale 0.8 --spread 0.5 --outlined --no-crab
 [reef]
 fish = true
@@ -1021,3 +1051,6 @@ armsSpread = 0.0
 weight = 0.0
 weightSpread = 0.0
 hidden = []
+tilt = 35.0
+sun = 30.0
+waves = 0.0
