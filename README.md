@@ -440,6 +440,8 @@ shows what four models made of the same prompt. Those that came in so far:
 - **The seahorse** (`seahorse`, the reef and the aquarium): it swims upright and snaps up food. By @login.
 -->
 
+- **The manta ray** (`manta`, the reef): it flies over the reef on slow wingbeats, circles where it is cleaned and turns back-loops as it feeds. By @a0s.
+
 ## Working on the code
 
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): how a frame is made, what is in
