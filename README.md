@@ -1,6 +1,6 @@
 <p align="center">
   <img src="docs/demo.gif" width="820"
-       alt="A clownfish drawn in text characters swims up to a crab on the sand in front of its anemone; the crab raises its claws">
+       alt="A clownfish drawn in text characters comes out of its anemone and swims up to the screen over a crab on the sand, which raises its claws; a moon jellyfish drifts behind">
 </p>
 
 # ASCII Reef
@@ -51,7 +51,7 @@ It was built with Claude Code. How that went:
 [the post on r/ClaudeCode](https://www.reddit.com/r/ClaudeCode/comments/1yc1qs6/built_a_macos_screen_saver_in_ascii_with_claude/).
 
 <p align="center">
-  <img src="docs/screenshot.png" width="820" alt="The fish close to the screen, side on, over the crab, which has its claws up">
+  <img src="docs/screenshot.png" width="820" alt="The fish close to the screen, side on, with the crab below it raising its claws and the jellyfish over the anemone behind">
 </p>
 
 <p align="center">

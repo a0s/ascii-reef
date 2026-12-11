@@ -566,6 +566,38 @@ select {
 .code button:hover { color: var(--ink); border-color: var(--line-strong); }
 .code button.done { color: var(--coral); border-color: rgba(255, 138, 61, 0.5); }
 
+/* the line that adds an animal: the animal is typed into the sentence */
+.prompt { position: relative; margin-top: clamp(32px, 4vw, 52px); border: 1px solid var(--line); border-radius: 11px; background: rgba(0, 4, 9, 0.55); }
+.prompt .line { padding: 18px 96px 18px 20px; font: 500 14.5px/1.8 var(--mono); color: #dbe7f1; overflow-wrap: anywhere; }
+.prompt input {
+  width: 10ch;
+  max-width: 100%;
+  padding: 0 3px;
+  border: 0;
+  border-bottom: 1px dashed var(--coral);
+  border-radius: 0;
+  background: var(--coral-soft);
+  color: var(--coral);
+  font: inherit;
+}
+.prompt input::placeholder { color: rgba(255, 138, 61, 0.55); }
+.prompt input:focus { outline: none; border-bottom-style: solid; background: rgba(255, 138, 61, 0.16); }
+.prompt button {
+  position: absolute;
+  top: 13px;
+  right: 11px;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #06131f;
+  color: var(--dim);
+  font: 500 11.5px/1 var(--mono);
+  transition: color 0.2s, border-color 0.2s;
+}
+.prompt button:hover { color: var(--ink); border-color: var(--line-strong); }
+.prompt button.done { color: var(--coral); border-color: rgba(255, 138, 61, 0.5); }
+.prompt-note { margin-top: 18px; max-width: 46em; }
+
 details { border-top: 1px solid var(--line); }
 details > summary {
   display: flex;
@@ -649,6 +681,8 @@ details[open] > :not(summary) { animation: surface 0.4s var(--ease); }
   .step { grid-template-columns: minmax(0, 1fr); }
   .code pre { padding-right: 18px; padding-bottom: 46px; }
   .code button { top: auto; bottom: 9px; }
+  .prompt .line { padding: 16px 18px 52px; font-size: 13.5px; }
+  .prompt button { top: auto; bottom: 11px; }
   .row { grid-template-columns: minmax(0, 1fr) 42% 44px; }
 }
 
