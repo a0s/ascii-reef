@@ -22,6 +22,7 @@ func goldenTexts() -> [(name: String, text: String)] {
     full.hud = true
     full.charSize = 0.8
     full.fps = 60
+    full.oledDrift = 2.5
     full.idleMinutes = 5
     for kind in SceneKind.shown {
         if let o = optionSets(of: kind).first(where: { $0.name == "full" })?.options { full.set(o, for: kind) }

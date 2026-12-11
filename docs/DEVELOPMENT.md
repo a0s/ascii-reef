@@ -231,6 +231,7 @@ build/reef-render --scene aquarium --times 20 --text
 | `--cpu` | draws the frame with `Raster` from `common/Kit` instead of Metal |
 | `--no-hud` | without the status line |
 | `--char-size 1` | the size of the characters, as the option sets it |
+| `--drift 0` | the OLED drift, in characters, as the option sets it |
 | `--no-fish`, `--no-crab`, `--no-jelly` | without them |
 | `--lowest 0` | the fish's lowest level |
 | `--crabs 1..9`, `--crab-spread 0` | how many crabs, and how far they are from one size |

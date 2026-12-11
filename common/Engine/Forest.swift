@@ -8,6 +8,7 @@ final class Forest: Habitat {
     let seabed: Seabed
     var cam = Camera()
     var firstEye = Camera()
+    var flight = Flight()
     /// how far the lanes of light have moved on screen since the first frame
     private var lanes = SIMD2<Float>.zero
     var movers: [Mover] = []
@@ -27,6 +28,8 @@ final class Forest: Habitat {
     private let eyeY: Float = 1.6
     /// how far back the furthest kelp stands
     private static let back: Float = -3.4
+    /// and how far back the middle of them does
+    private static let middle: Float = -1
     private let top: Float
 
     init(grid: Grid, seed: UInt64, rng: inout RNG, hidden: Set<Scenery> = []) {
@@ -100,6 +103,8 @@ final class Forest: Habitat {
     func look(_ t: Float) {
         cam.pos.x = 0.25 * sin(t * 0.045)
         cam.pos.y = eyeY + 0.04 * sin(t * 0.037)
+        // the kelp's leaves begin 0.3 under the picture and its tops end 0.5 over it, wherever it stands
+        cam.pos += flight.offset(t, perUnit: cam.focal * cam.aspect / (eye.z - Forest.middle), down: 0.25, up: 0.45)
     }
 
     func draw(_ buf: CellBuffer, t: Float, cast: (Camera) -> Void, silt: (Camera) -> Void) {

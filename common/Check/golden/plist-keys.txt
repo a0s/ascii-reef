@@ -4,6 +4,7 @@ volume
 hud
 charSize
 fps
+oledDrift
 idleMinutes
 fish
 fishCount

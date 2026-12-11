@@ -29,6 +29,7 @@ public final class AsciiReefView: ScreenSaverView {
     private var stopped = false
     private var showHUD = true
     private var charSize: Float = 1
+    private var drift: Float = 0
     private var options = Settings.options(for: .reef)
     private var choice = SceneChoice.random
     private var kind = SceneKind.reef
@@ -156,6 +157,7 @@ public final class AsciiReefView: ScreenSaverView {
         }
         showHUD = Settings.hud
         charSize = Settings.charSize
+        drift = Settings.oledDrift
         choice = Settings.scene
         // `make reef` and `make aquarium` ask for a scene by name
         if let asked = ProcessInfo.processInfo.environment["ASCII_REEF_SCENE"].flatMap(SceneChoice.init) { choice = asked }
@@ -299,6 +301,7 @@ public final class AsciiReefView: ScreenSaverView {
         let dt = lastFrame == 0 ? 1.0 / 30.0 : now - lastFrame
         lastFrame = now
         scene.showHUD = showHUD && !isThumbnail
+        scene.drift = isThumbnail ? 0 : drift
         scene.fps = canvas.fps
         scene.keepUp(with: 1 / period)
         options.apply(to: scene)

@@ -291,6 +291,7 @@ Creatures.with([Probe.self]) {
     let pace = run("checkSmallJellyfish", checkSmallJellyfish)
     let resized = run("checkJellyfishResize", checkJellyfishResize)
     let haze = run("checkSiltHaze", checkSiltHaze)
+    let flight = run("checkFlight", checkFlight)
 
     if failures > 0 {
         summary(costs: costs, drawn: drawn)
@@ -326,5 +327,8 @@ Creatures.with([Probe.self]) {
           + "at most, those of the usual size at \(String(format: "%.2f", pace.usual)), and one made as small or as large as "
           + "it can be in the middle of a run goes on at \(String(format: "%.2f", resized)) of the pace of its new size at most; "
           + "thinned-out silt in front of a body takes \(haze.hazed) of its cells towards the colour of the dust and leaves "
-          + "their characters, and behind one changes none of \(haze.behind)")
+          + "their characters, and behind one changes none of \(haze.behind); at an OLED drift of 0 the eye is where it was, "
+          + "at 10 the middle of each place goes as far as the place lets it, in columns across, up and down, over an hour: "
+          + flight.map { "\($0.kind) \(String(format: "%.1f, %.1f, %.1f", $0.across, $0.up, $0.down))" }.joined(separator: ", ")
+          + ", inside what the place built, and nobody does anything else for it")
 }

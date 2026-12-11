@@ -139,6 +139,11 @@ enum Settings {
         set { var v = current(); v.fps = newValue; save(v) }
     }
 
+    static var oledDrift: Float {
+        get { Preferences.drift.snap(current().oledDrift) }
+        set { var v = current(); v.oledDrift = Preferences.drift.snap(newValue); save(v) }
+    }
+
     static func options(for kind: SceneKind) -> SceneOptions { current().options(for: kind) }
 
     static func set(_ options: SceneOptions, for kind: SceneKind) {

@@ -77,6 +77,7 @@ final class StageView: NSView {
         let dt = last == 0 ? 1.0 / 30 : now - last
         last = now
         scene.showHUD = Settings.hud
+        scene.drift = Settings.oledDrift
         scene.fps = canvas.fps
         scene.keepUp(with: rate == 0 ? pace?.hz ?? 60 : Double(rate))
         options.apply(to: scene)
@@ -118,10 +119,22 @@ final class Knob: NSObject {
     private let shown = NSTextField(labelWithString: "")
     private var step: Double
     private let format: (Float) -> String
+    /// the values it stops at, when they are not just every step
+    private var dial: Dial?
+    private var held: Float = 0
     var onChange: (() -> Void)?
 
+    /// One of the saver's sliders, as `Preferences` describes it.
+    convenience init(_ dial: Dial) {
+        self.init(dial.title, Double(dial.range.lowerBound)...Double(dial.range.upperBound), step: Double(dial.step),
+                  shownWidth: 100, format: dial.shows)
+        self.dial = dial
+        row.toolTip = dial.tip
+    }
+
     /// `under`: it belongs to the knob above it, and is set in a little behind a turned arrow.
-    init(_ title: String, _ range: ClosedRange<Double>, step: Double, under: Bool = false, format: @escaping (Float) -> String) {
+    init(_ title: String, _ range: ClosedRange<Double>, step: Double, under: Bool = false, shownWidth: CGFloat = 62,
+         format: @escaping (Float) -> String) {
         self.step = step
         self.format = format
         slider = NSSlider(value: 0, minValue: range.lowerBound, maxValue: range.upperBound, target: nil, action: nil)
@@ -145,7 +158,7 @@ final class Knob: NSObject {
         lead.widthAnchor.constraint(equalToConstant: StageControls.labelWidth).isActive = true
         shown.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
         shown.alignment = .right
-        shown.widthAnchor.constraint(equalToConstant: 62).isActive = true
+        shown.widthAnchor.constraint(equalToConstant: shownWidth).isActive = true
         row = NSStackView(views: [lead, slider, shown, stepper])
         row.orientation = .horizontal
         row.spacing = 8
@@ -163,11 +176,15 @@ final class Knob: NSObject {
     }
 
     var value: Float {
-        get { Float((slider.doubleValue / step).rounded() * step) }
+        get {
+            let v = Float((slider.doubleValue / step).rounded() * step)
+            return dial?.snap(v) ?? v
+        }
         set {
             slider.doubleValue = Double(newValue)
             stepper.doubleValue = Double(newValue)
             shown.stringValue = format(value)
+            held = value
         }
     }
 
@@ -190,7 +207,12 @@ final class Knob: NSObject {
     }
 
     @objc private func slid() { value = value; onChange?() }
-    @objc private func stepped() { value = Float(stepper.doubleValue); value = value; onChange?() }
+    @objc private func stepped() {
+        let to = Float(stepper.doubleValue)
+        value = dial?.move(from: held, towards: to) ?? to
+        value = value
+        onChange?()
+    }
 }
 
 /// The controls of one species, made from its block of `Panel`: its box and how many, then each row, every slider with
@@ -285,6 +307,7 @@ final class StageControls: NSObject {
     private let hudBox = NSButton(checkboxWithTitle: "Show the status line", target: nil, action: nil)
     private let charSize = Knob("Character size", Double(Settings.charSizes.lowerBound)...Double(Settings.charSizes.upperBound),
                                 step: 0.05) { String(format: "%.0f%%", $0 * 100) }
+    private let drift = Knob(Preferences.drift)
     private let rateMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let sceneMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let shownTabs = NSSegmentedControl(labels: SceneKind.shown.map(\.tab), trackingMode: .selectOne, target: nil, action: nil)
@@ -315,6 +338,11 @@ final class StageControls: NSObject {
             + "on a finer grid, with more columns and rows, and take more work; larger ones a coarser grid. "
             + "Each step is one pixel of a character's width."
         volume.onChange = { [weak self] in self?.changed(nil) }
+        drift.onChange = { [weak self] in
+            guard let self = self else { return }
+            Settings.oledDrift = self.drift.value
+            self.onChange?()
+        }
         charSize.onChange = { [weak self] in
             guard let self = self else { return }
             Settings.charSize = self.charSize.value
@@ -420,7 +448,7 @@ final class StageControls: NSObject {
             ])
         }
 
-        let stack = column([heading, musicBox, volume.row, hudBox, charSize.row, rateRow, sceneRow, line(), shownRow, sceneBox, buttons],
+        let stack = column([heading, musicBox, volume.row, hudBox, charSize.row, drift.row, rateRow, sceneRow, line(), shownRow, sceneBox, buttons],
                            spacing: 10)
         stack.setCustomSpacing(6, after: shownRow)
         stack.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
@@ -458,6 +486,7 @@ final class StageControls: NSObject {
         volume.value = Settings.volume
         hudBox.state = Settings.hud ? .on : .off
         charSize.value = Settings.charSize
+        drift.value = Settings.oledDrift
         rateMenu.selectItem(at: Settings.rates.firstIndex(of: Settings.fps) ?? 0)
         let choice = Settings.scene
         sceneMenu.selectItem(at: SceneChoice.allCases.firstIndex(of: choice) ?? 3)

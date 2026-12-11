@@ -29,6 +29,10 @@ charSize = 0.8
 # one of 30, 60, 0; default 30.
 fps = 60
 
+# OLED drift: how many characters the eye flies slowly over the scene either way, against burn-in; 0 is off, then 0.5 to 10 in steps of 0.1.
+# a number from 0 to 10; default 0.
+oledDrift = 2.5
+
 # Linux: minutes with nothing touched before the screen saver starts, 0 never (macOS sets this in System Settings).
 # a whole number from 0 to 60; default 2.
 idleMinutes = 5

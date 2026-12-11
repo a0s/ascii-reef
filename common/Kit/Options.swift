@@ -290,6 +290,27 @@ extension SceneOptions {
     }
 }
 
+/// A slider of the saver as a whole: what the options windows call it, its range and step, the values it stops at and
+/// how its value reads.
+struct Dial {
+    let title: String
+    let range: ClosedRange<Float>
+    let step: Float
+    let tip: String
+    let snap: (Float) -> Float
+    let shows: (Float) -> String
+
+    /// One step from `from` towards `to`, as an arrow next to the slider takes it: past whatever the snap holds it to.
+    func move(from: Float, towards to: Float) -> Float {
+        var x = to, v = snap(to)
+        while v == from && x != from && range.contains(x) {
+            x += to > from ? step : -step
+            v = snap(min(max(x, range.lowerBound), range.upperBound))
+        }
+        return v
+    }
+}
+
 /// Everything the user can choose, with its defaults: what "Options…" shows on
 /// macOS and what the settings file holds elsewhere.
 struct Preferences: Equatable {
@@ -301,6 +322,8 @@ struct Preferences: Equatable {
     /// characters make a finer grid, with more columns and rows.
     var charSize: Float = 1
     var fps = 30
+    /// how many characters the eye flies over the scene either way, for OLED screens; 0 off
+    var oledDrift: Float = 0
     /// Linux: how long nothing is touched before the idle service starts the saver, 0 never;
     /// macOS has its own setting for it in System Settings
     var idleMinutes = 2
@@ -315,6 +338,19 @@ struct Preferences: Equatable {
 
     static func rateTitle(_ rate: Int) -> String { rate == 0 ? "Unlimited" : "\(rate) fps" }
 
+    /// The OLED drift's slider: off, or from half a character to ten in tenths. What lies between 0 and 0.5 goes to the
+    /// nearer of them, wherever a value is read or set.
+    static let drift = Dial(
+        title: "OLED drift", range: 0...10, step: 0.1,
+        tip: "Against burn-in on OLED screens: the eye flies slowly over the scene, about this many characters either way "
+            + "at the middle of it, so that nothing stays on the same pixels. Off keeps it where it is.",
+        snap: { x in
+            guard x.isFinite else { return 0 }
+            if x < 0.5 { return x < 0.25 ? 0 : 0.5 }
+            return min((x * 10).rounded() / 10, 10)
+        },
+        shows: { $0 == 0 ? "Off" : String(format: "%.1f characters", $0) })
+
     static let fields: [Field<Preferences>] = [
         Field(key: "scene", doc: "Which scene: " + SceneChoice.allCases.map(\.rawValue).joined(separator: ", ")
                 + "; random is any of them each time.",
@@ -328,6 +364,11 @@ struct Preferences: Equatable {
                 charSizes, \.charSize),
         Field(key: "fps", doc: "Frames a second: 30 or 60, or 0 for as many as the display shows.", kind: .wholes(rates), get: { .whole($0.fps) }) { p, v in
             if let d = v.double, d.isFinite, rates.contains(Int(min(max(d, -1e6), 1e6))) { p.fps = Int(d) }
+        },
+        Field(key: "oledDrift", doc: "OLED drift: how many characters the eye flies slowly over the scene either way, against "
+                + "burn-in; 0 is off, then 0.5 to 10 in steps of 0.1.",
+              kind: .number(0...10), get: { .number(Double($0.oledDrift)) }) { p, v in
+            if let d = v.double, !d.isNaN { p.oledDrift = drift.snap(Float(min(max(d, -1), 11))) }
         },
         .whole("idleMinutes", "Linux: minutes with nothing touched before the screen saver starts, 0 never (macOS sets this in System Settings).",
                0...60, \.idleMinutes),

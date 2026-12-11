@@ -9,6 +9,7 @@ final class Reef: Habitat {
     let anemone: Anemone
     var cam = Camera()
     var firstEye = Camera()
+    var flight = Flight()
     /// how far the lanes of light have moved on screen since the first frame
     private var lanes = SIMD2<Float>.zero
     var movers: [Mover] = []
@@ -42,6 +43,11 @@ final class Reef: Habitat {
     private let topY: Float
     /// the eye kept still, close to the sand or up in the water
     private let still: Bool
+    /// how deep what the picture is about is: the anemone, or the crab or the jellyfish close up
+    private let middle: Float
+    /// how far the flight takes the eye down, no nearer the dunes in front of it than 0.06, and up
+    private let sink: Float
+    static let rise: Float = 0.3
     /// up in the water, the sand under the bottom of the picture: no floor in it
     private let open: Bool
     /// what the anemone and the sea fans keep of the light from the sand, worked out when it is first drawn
@@ -96,6 +102,12 @@ final class Reef: Habitat {
         // behind the anemone, as far to the side as the whole crab is in view there
         let z: Float = -1.1, reach = max(halfW * (cam.pos.z - z) / cam.pos.z - 0.42, 0.3)
         starts = (V3(rx * 0.9, 1.5, 0.6), bare ? V3(0, 0, 1.3) : V3(-0.8 * reach, 0, z))
+        middle = open ? starts.water.z : bare ? starts.floor.z : 0
+        var ahead = -Float.greatestFiniteMagnitude
+        for z in stride(from: eye.z - 3.5, through: eye.z - 0.5, by: 0.1) {
+            for x in stride(from: Float(-1.5), through: 1.5, by: 0.1) { ahead = max(ahead, seabed.laid(x, z)) }
+        }
+        sink = clampf(eye.y - 0.03 - ahead - 0.06, 0, 0.1)
 
         for _ in 0..<Int(70 * max(visW, visH) / 2.7) {
             snow.append(Snow(
@@ -205,6 +217,7 @@ final class Reef: Habitat {
         // the eye drifts a little, enough for the layers to slide over each other
         cam.pos.x = still ? 0 : 0.22 * sin(time * 0.045)
         cam.pos.y = 0.45 + 0.03 * sin(time * 0.037)
+        cam.pos += flight.offset(time, perUnit: cam.focal * cam.aspect / (eye.z - middle), down: sink, up: Reef.rise)
     }
 
     func draw(_ buf: CellBuffer, t time: Float, cast: (Camera) -> Void, silt: (Camera) -> Void) {

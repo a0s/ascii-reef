@@ -8,9 +8,21 @@ final class Knob {
     private let shown: Widget
     private let format: (Float) -> String
     private let step: Double
+    /// the values it stops at, when they are not just every step, and the one it was last at
+    private var dial: Dial?
+    private var held: Float = 0
     var onChange: (() -> Void)?
 
-    init(_ title: String, _ range: ClosedRange<Double>, step: Double, under: Bool = false, format: @escaping (Float) -> String) {
+    /// One of the saver's sliders, as `Preferences` describes it.
+    convenience init(_ dial: Dial) {
+        self.init(dial.title, Double(dial.range.lowerBound)...Double(dial.range.upperBound), step: Double(dial.step),
+                  shownWidth: 96, format: dial.shows)
+        self.dial = dial
+        tip(row, dial.tip)
+    }
+
+    init(_ title: String, _ range: ClosedRange<Double>, step: Double, under: Bool = false, shownWidth: Int32 = 54,
+         format: @escaping (Float) -> String) {
         self.format = format
         self.step = step
         scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, range.lowerBound, range.upperBound, step)!
@@ -18,19 +30,31 @@ final class Knob {
         gtk_widget_set_hexpand(scale, 1)
         shown = label("", small: true)
         gtk_label_set_xalign(cast(shown), 1)
-        gtk_widget_set_size_request(shown, 54, -1)
+        gtk_widget_set_size_request(shown, shownWidth, -1)
         let lead = under ? label("   ↳ " + title, small: true, dim: true) : label(title)
         gtk_widget_set_size_request(lead, 96, -1)
         row = box(false, spacing: 8, [lead, scale, shown])
         on(scale, "value-changed") { [unowned self] in
+            if let d = self.dial {
+                let to = Float((gtk_range_get_value(cast(self.scale)) / step).rounded() * step)
+                // a key moves it a step, past what the snap would hold it to; a drag goes where the snap puts it
+                let v = abs(to - self.held) < 1.5 * d.step ? d.move(from: self.held, towards: to) : d.snap(to)
+                self.held = v
+                // setting it calls this again, with the value it stops at
+                if v != to { gtk_range_set_value(cast(self.scale), Double(v)); return }
+            }
             gtk_label_set_text(cast(self.shown), self.format(self.value))
             self.onChange?()
         }
     }
 
     var value: Float {
-        get { Float((gtk_range_get_value(cast(scale)) / step).rounded() * step) }
+        get {
+            let v = Float((gtk_range_get_value(cast(scale)) / step).rounded() * step)
+            return dial?.snap(v) ?? v
+        }
         set {
+            held = dial?.snap(newValue) ?? newValue
             gtk_range_set_value(cast(scale), Double(newValue))
             gtk_label_set_text(cast(shown), format(newValue))
         }
@@ -129,6 +153,7 @@ final class Controls {
     private let hudBox = check("Show the status line")
     private let charSize = Knob("Character size", Double(Preferences.charSizes.lowerBound)...Double(Preferences.charSizes.upperBound),
                                 step: 0.05) { String(format: "%.0f%%", $0 * 100) }
+    private let drift = Knob(Preferences.drift)
     private let rateMenu = dropDown(Preferences.rates.map(Preferences.rateTitle))
     private let sceneMenu = dropDown(SceneChoice.allCases.map(\.title))
     /// how long nothing is touched before the idle service starts it
@@ -213,7 +238,7 @@ final class Controls {
         }
         let show = button("Show it now") { [unowned self] in self.showSaver() }
         tip(show, "Starts the screen saver on every display; any key or the mouse ends it.")
-        column += [musicBox, volume.row, hudBox, charSize.row, row("Frame rate", rateMenu), row("Screen saver", sceneMenu)]
+        column += [musicBox, volume.row, hudBox, charSize.row, drift.row, row("Frame rate", rateMenu), row("Screen saver", sceneMenu)]
         switch idleHost {
         case .gnome:
             column.append(row("Start after", waitMenu))
@@ -255,7 +280,7 @@ final class Controls {
                 self.loadScene()
             }
         }
-        for k in [volume, charSize] + species.flatMap(\.knobs) {
+        for k in [volume, charSize, drift] + species.flatMap(\.knobs) {
             k.onChange = { [unowned self] in self.changed() }
         }
         load()
@@ -270,6 +295,7 @@ final class Controls {
         volume.value = prefs.volume
         setChecked(hudBox, prefs.hud)
         charSize.value = prefs.charSize
+        drift.value = prefs.oledDrift
         select(rateMenu, Preferences.rates.firstIndex(of: prefs.fps) ?? 0)
         select(sceneMenu, SceneChoice.allCases.firstIndex(of: prefs.scene) ?? 3)
         select(waitMenu, prefs.idleMinutes == 0 ? Controls.waits.count - 1
@@ -307,6 +333,7 @@ final class Controls {
         prefs.volume = volume.value
         prefs.hud = checked(hudBox)
         prefs.charSize = charSize.value
+        prefs.oledDrift = drift.value
         prefs.fps = Preferences.rates[min(max(selected(rateMenu), 0), Preferences.rates.count - 1)]
         prefs.idleMinutes = Controls.waits[min(max(selected(waitMenu), 0), Controls.waits.count - 1)]
         var o = prefs.options(for: kind)

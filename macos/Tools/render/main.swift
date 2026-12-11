@@ -7,6 +7,7 @@
 //               [--crabs 1..9] [--crab-spread 0] [--spread 0]   how many crabs and how far from one size; --spread: every other spread at once
 //               [--scatter]                  the fish and the crab begin anywhere, as they do in the saver
 //               [--hide anemone,fans,stones,grass,clam,kelp]   leave these out of the scene
+//               [--drift 0..10]              the OLED drift: how many characters the eye flies either way
 //               [--scene reef|aquarium|forest]      which scene; [--crab-only] the crab close up on bare sand, [--jelly-only] a jellyfish in open water
 //   reef-render --size 1920x1080 --scale 1 --video 2,30,30 | ffmpeg -f rawvideo -pix_fmt bgra ...
 
@@ -38,6 +39,7 @@ var scattered = false
 var hidden: Set<Scenery> = []
 var video: (start: Double, length: Double, fps: Double)?
 var cuesPath: String?
+var drift: Float = 0
 
 var args = Array(CommandLine.arguments.dropFirst())
 while !args.isEmpty {
@@ -71,6 +73,7 @@ while !args.isEmpty {
     case "--spread": spread = Float(value()) ?? 0
     case "--crab-only": kind = .stage
     case "--jelly-only": kind = .water
+    case "--drift": drift = Preferences.drift.snap(Float(value()) ?? 0)
     case "--scene": kind = SceneKind(rawValue: value()) ?? .reef
     case "--strokes": outline = false
     case "--outlined": outline = true
@@ -108,6 +111,7 @@ if let t = crab {
     t.set("fits", choice: fidget ? "restless" : "still")
 }
 scene.showHUD = hud
+scene.drift = drift
 let fish = scene.troupe(Fish.species.key)
 if let t = fish {
     t.set("lowest", to: lowest)

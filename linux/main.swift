@@ -18,7 +18,7 @@ struct Options {
     /// a desktop screen saver: any key, a click or the mouse moving ends it
     var anyKey = false
     var fish: Bool?, crab: Bool?, outlined = false, count: Int?
-    var charSize: Float?, lowest: Float?, fishScale: Float?, crabScale: Float?, spread: Float?
+    var charSize: Float?, drift: Float?, lowest: Float?, fishScale: Float?, crabScale: Float?, spread: Float?
     var volume: Int?, frames: Int?, snapshot: String?, text = false, fixedStart = false, printOptions = false
     /// `--set` and `--<animal> N`, over the settings file
     var extra = SceneFlags()
@@ -31,6 +31,7 @@ struct Options {
       --size WxH          Window size, or image dimensions for --text (1280x720).
       --mute              Silence the ambient loop. --volume 0...100.
       --no-hud            Hide status line. --char-size 0.05...2 scales cells.
+      --drift N           OLED drift: the eye flies slowly about N characters either way (0 off, 0.5...10).
       --dismiss-on-mouse  Exit the screensaver on mouse movement or click.
       --wake-on-input     Exit it on any key as well as the mouse (how ascii-reef-idle starts it).
       --fish | --no-fish  Override the scene's setting. --fish-count 1...9
@@ -85,6 +86,9 @@ struct Options {
             case "--volume": volume = try integer(0...100)
             case "--no-hud": hud = false
             case "--char-size": charSize = try number(Preferences.charSizes)
+            case "--drift":
+                guard let v = Float(try value()), !v.isNaN else { throw Failure("invalid \(arg), expected 0...10") }
+                drift = Preferences.drift.snap(min(max(v, -1), 11))
             case "--fish": fish = true
             case "--no-fish": fish = false
             case "--no-crab": crab = false
@@ -132,6 +136,7 @@ func makeScene(_ layout: Layout, _ options: Options, _ prefs: Preferences, kind:
                           density: layout.density, scattered: !options.fixedStart, hidden: o.hidden)
     o.apply(to: scene)
     scene.showHUD = options.hud ?? prefs.hud
+    scene.drift = options.drift ?? prefs.oledDrift
     // Same 30 Hz stepping as macOS's reef-render for repeatable comparisons.
     var elapsed: Float = 0
     while elapsed < options.time {
