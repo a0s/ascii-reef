@@ -172,6 +172,19 @@
     </div>
   </div>
 
+  <div class="portrait reveal">
+    <figure class="glass">
+      <canvas data-tank="manta" aria-label="Uma raia-manta desenhada com caracteres de texto, de perto, voando em mar aberto"></canvas>
+      <figcaption>ao vivo · uma raia-manta, de perto</figcaption>
+    </figure>
+    <div class="about">
+      <h3>A raia-manta</h3>
+      <p>Voa com batidas lentas das nadadeiras e nunca para: a manta respira nadando. De manhã, paira quase imóvel sobre a
+        anêmona, onde é limpa; ao longo do dia, abre os lobos ao lado da boca, formando pás, e dá cambalhotas para
+        trás enquanto se alimenta.</p>
+    </div>
+  </div>
+
   <ul class="facts">
     <li class="reveal">
       <h3>Três cenas</h3>
@@ -259,6 +272,18 @@
           <input type="range" data-option="arms" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
         <label class="row"><span class="name">Peso</span>
           <input type="range" data-option="weight" data-percent min="-0.8" max="1" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset data-group="manta">
+        <legend><label><input type="checkbox" data-flag="manta"> Raias-manta</label></legend>
+        <label class="row"><span class="name">Quantidade</span>
+          <input type="range" data-option="mantaCount" min="1" max="2" step="1"><output></output></label>
+        <label class="row"><span class="name">Ritmo</span>
+          <input type="range" data-option="mantaPace" data-percent min="-0.5" max="1" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Cambalhotas</span>
+          <input type="range" data-option="mantaLoops" data-percent min="-1" max="2" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Cor</span>
+          <select data-option="mantaColour"><option value="0">Preta</option><option value="1">Ombros claros</option></select></label>
       </fieldset>
 
       <fieldset>

@@ -212,6 +212,9 @@ function press(group, button) {
     $$('button', group).forEach((b) => b.setAttribute('aria-pressed', b === button));
 }
 
+const docs = 'https://raw.githubusercontent.com/a0s/ascii-reef/main/docs/';
+const stills = { crab: `${docs}crab.gif`, jellyfish: `${docs}jelly.gif`, manta: new URL('img/manta.jpg', import.meta.url).href };
+
 function withoutEngine() {
     root.classList.add('no-live');
     $('.still').hidden = false;
@@ -219,7 +222,7 @@ function withoutEngine() {
         const picture = new Image();
         picture.loading = 'lazy';
         picture.alt = canvas.getAttribute('aria-label');
-        picture.src = `https://raw.githubusercontent.com/a0s/ascii-reef/main/docs/${canvas.dataset.tank === 'crab' ? 'crab' : 'jelly'}.gif`;
+        picture.src = stills[canvas.dataset.tank];
         canvas.replaceWith(picture);
     }
     $$('.glass figcaption').forEach((caption) => { caption.textContent = caption.textContent.replace(words.live, ''); });
@@ -267,7 +270,7 @@ async function live() {
     later(() => {
         // close up: one animal alone, larger than the scene makes it
         const closer = { crab: { crabSize: 0.5 }, jellyfish: { jellySize: 0.9 } };
-        const alone = { crab: 'crab', jellyfish: 'jelly' };
+        const alone = { crab: 'crab', jellyfish: 'jelly', manta: 'manta' };
         for (const canvas of $$('canvas[data-tank]')) {
             const options = { ...closer[canvas.dataset.tank] };
             for (const s of engine.species) options[s.key] = s.key === alone[canvas.dataset.tank] ? 1 : 0;
