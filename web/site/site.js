@@ -330,7 +330,10 @@ function options(stage, clock, settle) {
     const floorless = new Set(['forest', 'surface']);
     const shown = (input) => {
         const v = Number(input.value), out = input.parentElement.querySelector('output');
-        if (out) out.textContent = 'percent' in input.dataset ? `${v > 0 ? '+' : ''}${Math.round(v * 100)}%` : String(v);
+        if (out) {
+            out.textContent = 'percent' in input.dataset ? `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`
+                : 'degrees' in input.dataset ? `${v}°` : String(v);
+        }
     };
     const changed = () => { if (clock.paused) stage.frame(1 / 30); };
 
@@ -343,8 +346,8 @@ function options(stage, clock, settle) {
     };
     const row = (title, input) => make('label', { class: 'row' }, make('span', { class: 'name' }, title), input,
                                        ...(input.tagName === 'INPUT' ? [make('output')] : []));
-    const range = (key, min, max, step, percent) =>
-        make('input', { type: 'range', 'data-option': key, min, max, step, ...(percent ? { 'data-percent': '' } : {}) });
+    const range = (key, min, max, step, unit) =>
+        make('input', { type: 'range', 'data-option': key, min, max, step, ...(unit ? { [`data-${unit}`]: '' } : {}) });
     const sceneryGroup = scenery.closest('fieldset');
     for (const s of stage.species) {
         const count = $(`[data-option="${s.count}"]`, panel);
@@ -352,18 +355,35 @@ function options(stage, clock, settle) {
         if ($(`fieldset[data-group="${s.key}"]`, panel)) continue;
         const group = make('fieldset', { 'data-group': s.key },
             make('legend', {}, make('label', {}, make('input', { type: 'checkbox', 'data-flag': s.key }), ` ${s.title}`)),
-            row('How many', range(s.count, 1, s.most, 1, false)));
+            row('How many', range(s.count, 1, s.most, 1, '')));
         for (const r of s.rows) {
             if (r.items) {
                 group.append(row(r.title, make('select', { 'data-option': r.key },
                     ...r.items.map((item, i) => make('option', { value: i }, item)))));
             } else {
-                group.append(row(r.title, range(r.key, r.min, r.max, Math.max(r.step, 0.01), r.percent)));
+                group.append(row(r.title, range(r.key, r.min, r.max, Math.max(r.step, 0.01), r.percent ? 'percent' : '')));
             }
         }
         panel.insertBefore(group, sceneryGroup);
     }
     const walks = new Set(stage.species.filter((s) => s.walks).map((s) => s.key));
+    // the knobs of a scene's own place, over the animals: the page's own group is translated, one it has none for is
+    // in the words the place gives; either way the ranges are the engine's
+    for (const p of stage.places) {
+        let group = $(`fieldset[data-place="${p.scene}"]`, panel);
+        if (!group) {
+            group = make('fieldset', { 'data-place': p.scene }, make('legend', {}, p.title));
+            panel.insertBefore(group, $('fieldset[data-group]', panel));
+        }
+        for (const r of p.rows) {
+            let input = $(`[data-option="${r.key}"]`, group);
+            if (!input) {
+                input = range(r.key, r.min, r.max, r.step, r.unit);
+                group.append(row(r.title, input));
+            }
+            Object.assign(input, { min: r.min, max: r.max, step: r.step });
+        }
+    }
 
     function sync() {
         for (const flag of $$('[data-flag]', panel)) {
@@ -379,6 +399,7 @@ function options(stage, clock, settle) {
             input.value = stage.get(input.dataset.option);
             shown(input);
         }
+        for (const group of $$('fieldset[data-place]', panel)) group.hidden = group.dataset.place !== stage.kind;
         const names = sceneryOf[stage.kind];
         sceneryGroup.hidden = names.length === 0;
         scenery.replaceChildren(...names.map((name) => {

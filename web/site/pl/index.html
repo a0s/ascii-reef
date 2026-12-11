@@ -234,7 +234,7 @@
       <canvas id="stage" aria-label="Scena wygaszacza zgodna z opcjami obok"></canvas>
     </figure>
     <form class="panel" id="panel" autocomplete="off">
-      <div class="row">
+      <div class="row stack">
         <span class="name">Scena</span>
         <div class="segments small" role="group" aria-label="Pokazana scena" id="stage-scenes">
           <button type="button" data-scene="reef" aria-pressed="true">Rafa</button>
@@ -248,6 +248,16 @@
         <input type="range" id="char-size" min="40" max="200" step="5" value="100">
         <output for="char-size">100%</output>
       </label>
+
+      <fieldset data-place="surface" hidden>
+        <legend>Tafla wody</legend>
+        <label class="row"><span class="name">Kąt kamery</span>
+          <input type="range" data-option="surface.tilt" data-degrees min="0" max="55" step="1"><output></output></label>
+        <label class="row"><span class="name">Słońce od zenitu</span>
+          <input type="range" data-option="surface.sun" data-degrees min="0" max="70" step="1"><output></output></label>
+        <label class="row"><span class="name">Fale</span>
+          <input type="range" data-option="surface.waves" data-percent min="-1" max="2" step="0.05"><output></output></label>
+      </fieldset>
 
       <fieldset data-group="fish">
         <legend><label><input type="checkbox" data-flag="fish"> Ryby</label></legend>

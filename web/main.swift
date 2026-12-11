@@ -105,12 +105,29 @@ public func reefWater(_ id: Int32, _ channel: Int32) -> Float {
     }
 }
 
-/// One of the scene's options, by its place in `SceneOptions.fields`; a flag is on when `value` is not 0.
+/// The options the page sets by number: what every scene has, in the order of `SceneOptions.fields`, then the knobs
+/// of each scene's own place, which only a scene of that kind takes, under `<scene>.<key>`.
+let pageFields: [(kind: SceneKind?, key: String, field: Field<SceneOptions>)] = {
+    let shared = SceneOptions.fields
+    var all = shared.map { (SceneKind?.none, $0.key, $0) }
+    for kind in SceneKind.shown {
+        for f in SceneOptions.fields(for: kind).dropFirst(shared.count) { all.append((kind, kind.rawValue + "." + f.key, f)) }
+    }
+    return all
+}()
+
+/// The field of that number, if the scene of this tank has it.
+func pageField(_ tank: Tank, _ field: Int32) -> Field<SceneOptions>? {
+    guard pageFields.indices.contains(Int(field)) else { return nil }
+    let f = pageFields[Int(field)]
+    return f.kind == nil || f.kind == tank.scene.kind ? f.field : nil
+}
+
+/// One of the scene's options, by its place in `pageFields`; a flag is on when `value` is not 0.
 @_expose(wasm, "reef_set")
 @_cdecl("reef_set")
 public func reefSet(_ id: Int32, _ field: Int32, _ value: Float) {
-    guard let tank = tanks[id], SceneOptions.fields.indices.contains(Int(field)) else { return }
-    let f = SceneOptions.fields[Int(field)]
+    guard let tank = tanks[id], let f = pageField(tank, field) else { return }
     switch f.kind {
     case .flag: f.put(&tank.cast, .flag(value != 0))
     case .whole, .wholes: f.put(&tank.cast, .whole(Int(value.rounded())))
@@ -123,42 +140,44 @@ public func reefSet(_ id: Int32, _ field: Int32, _ value: Float) {
 @_expose(wasm, "reef_get")
 @_cdecl("reef_get")
 public func reefGet(_ id: Int32, _ field: Int32) -> Float {
-    guard let tank = tanks[id], SceneOptions.fields.indices.contains(Int(field)) else { return 0 }
-    switch SceneOptions.fields[Int(field)].get(tank.cast) {
+    guard let tank = tanks[id], let f = pageField(tank, field) else { return 0 }
+    switch f.get(tank.cast) {
     case .flag(let on): return on ? 1 : 0
     case .whole(let n): return Float(n)
     case .number(let x): return Float(x)
     case .word(let w):
-        if case .word(let all) = SceneOptions.fields[Int(field)].kind { return Float(all.firstIndex(of: w) ?? 0) }
+        if case .word(let all) = f.kind { return Float(all.firstIndex(of: w) ?? 0) }
         return 0
     default: return 0
     }
 }
 
 let keyList: UnsafeMutablePointer<UInt8> = {
-    let text = Array(SceneOptions.fields.map(\.key).joined(separator: " ").utf8) + [0]
+    let text = Array(pageFields.map(\.key).joined(separator: " ").utf8) + [0]
     let p = UnsafeMutablePointer<UInt8>.allocate(capacity: text.count)
     p.update(from: text, count: text.count)
     return p
 }()
 
-/// The keys of `SceneOptions.fields` in order, with a space between them and a zero at the end.
+/// The keys of `pageFields` in order, with a space between them and a zero at the end.
 @_expose(wasm, "reef_keys")
 @_cdecl("reef_keys")
 public func reefKeys() -> UnsafeMutablePointer<UInt8> { keyList }
+
+/// a word as JSON has it
+func text(_ s: String) -> String {
+    var out = "\""
+    for c in s {
+        if c == "\"" || c == "\\" { out.append("\\") }
+        out.append(c)
+    }
+    return out + "\""
+}
 
 /// Every species as the options windows lay it out, for the page to make a group of options for those it has none
 /// for: `[{key, count, title, most, walks, rows: [{key, spread, title, min, max, step, percent} | {key, title, items}]}]`,
 /// a choice set by the place of its word.
 let speciesList: UnsafeMutablePointer<UInt8> = {
-    func text(_ s: String) -> String {
-        var out = "\""
-        for c in s {
-            if c == "\"" || c == "\\" { out.append("\\") }
-            out.append(c)
-        }
-        return out + "\""
-    }
     let blocks = Panel.blocks.map { b -> String in
         let rows = b.rows.map { row -> String in
             switch row {
@@ -182,6 +201,32 @@ let speciesList: UnsafeMutablePointer<UInt8> = {
 @_expose(wasm, "reef_species")
 @_cdecl("reef_species")
 public func reefSpecies() -> UnsafeMutablePointer<UInt8> { speciesList }
+
+/// The knobs of each scene's own place, for the page to show while that scene is on:
+/// `[{scene, title, rows: [{key, title, min, max, step, unit}]}]`, `unit` being degrees, percent or nothing.
+let placeList: UnsafeMutablePointer<UInt8> = {
+    let places = SceneKind.shown.filter { !$0.place.knobs.isEmpty }.map { kind -> String in
+        let rows = kind.place.knobs.map { k -> String in
+            let unit: String
+            switch k.unit {
+            case .degrees: unit = "degrees"
+            case .percent: unit = "percent"
+            case .plain: unit = ""
+            }
+            return "{\"key\":\(text(kind.rawValue + "." + k.key)),\"title\":\(text(k.title)),\"min\":\(k.range.lowerBound),"
+                + "\"max\":\(k.range.upperBound),\"step\":\(k.step),\"unit\":\(text(unit))}"
+        }
+        return "{\"scene\":\(text(kind.rawValue)),\"title\":\(text(kind.place.title)),\"rows\":[\(rows.joined(separator: ","))]}"
+    }
+    let bytes = Array(("[" + places.joined(separator: ",") + "]").utf8) + [0]
+    let p = UnsafeMutablePointer<UInt8>.allocate(capacity: bytes.count)
+    p.update(from: bytes, count: bytes.count)
+    return p
+}()
+
+@_expose(wasm, "reef_places")
+@_cdecl("reef_places")
+public func reefPlaces() -> UnsafeMutablePointer<UInt8> { placeList }
 
 /// The day outside, as the page has it: the hour, 0..<24 in local time, and the day of the year, 1...366.
 @_expose(wasm, "reef_clock")
