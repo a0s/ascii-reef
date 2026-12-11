@@ -29,7 +29,7 @@ final class Surface: Habitat {
     var movers: [Mover] = []
     /// the floor is behind the eye
     let walkable = false
-    let water = (top: V3(0.008, 0.046, 0.098), deep: V3(0.010, 0.022, 0.074))
+    let water = (top: V3(0.006, 0.046, 0.104), deep: V3(0.014, 0.018, 0.080))
     /// the sun as it is under the water, its rays bent towards straight down
     private(set) var light: Light
 
@@ -240,7 +240,7 @@ final class Surface: Habitat {
         for i in 0..<shade.count { shade.depth[i] = .greatestFiniteMagnitude }
         cast(shade, sunEye)
         cast(buf, cam)
-        let pale = rgb(150, 214, 236)
+        let pale = rgb(232, 224, 196)
         for s in specks {
             let p = cam.project(s.p)
             if p.z < 0.9 { continue }
@@ -349,20 +349,24 @@ final class Surface: Habitat {
         return false
     }
 
-    /// The water's colours by how much light a cell shows, from the deep the surface mirrors to the sun: not one ink in
-    /// many strengths, but a hue of its own for each.
+    /// The water's colours by how much light a cell shows, from the deep the surface mirrors, through indigo, blue and
+    /// cyan, to the pale water by the sun: not one ink in many strengths, but a hue of its own for each.
     private static let shades: [(light: Float, tint: V3)] = [
-        (0.03, V3(0.10, 0.10, 0.40)),
-        (0.20, V3(0.07, 0.21, 0.56)),
-        (0.45, V3(0.08, 0.40, 0.72)),
-        (0.80, V3(0.16, 0.64, 0.88)),
-        (1.20, V3(0.42, 0.88, 0.92)),
-        (1.90, V3(0.86, 0.97, 0.92)),
-        (3.00, V3(1.00, 0.97, 0.86)),
+        (0.035, V3(0.39, 0.35, 1.00)),
+        (0.10, V3(0.28, 0.35, 1.00)),
+        (0.18, V3(0.16, 0.41, 1.00)),
+        (0.28, V3(0.12, 0.52, 0.98)),
+        (0.42, V3(0.15, 0.64, 0.97)),
+        (0.65, V3(0.28, 0.80, 0.96)),
+        (1.10, V3(0.66, 0.88, 0.99)),
+        (1.80, V3(0.90, 0.96, 1.00)),
     ]
-    /// what the light scattered within a patch is turned towards, and a ray close by the sun and far from it
-    private static let scatterTint = V3(0.30, 0.86, 0.72)
-    private static let rayNear = V3(0.62, 0.92, 0.96), rayFar = V3(0.14, 0.34, 0.80)
+    /// the sun, the one warm thing in the picture, at its ragged edge and in its middle
+    private static let sunEdge = V3(1.00, 0.93, 0.74), sunCore = V3(1.00, 0.98, 0.90)
+    /// what one dot in five of a patch is turned towards, the blue of the animals; and a ray by the sun, on its way and
+    /// far from it
+    private static let scatterTint = V3(0.58, 0.62, 1.00)
+    private static let rayNear = V3(0.96, 0.94, 0.84), rayMid = V3(0.36, 0.74, 0.96), rayFar = V3(0.20, 0.44, 0.95)
 
     /// The colour of this much light.
     @inline(__always) private static func shade(_ l: Float) -> V3 {
@@ -391,26 +395,33 @@ final class Surface: Habitat {
             let much = l * (0.85 + 0.3 * smooth(-0.5, 1, h))
             if hash01(at.c, at.r) < 0.12 + 0.76 * smooth(1.25, 3.0, much) {
                 let g: UInt8 = much > 3.1 ? ch("@") : (much > 2.5 ? ch("#") : (much > 1.9 ? ch("*") : ch("+")))
-                return (g, Surface.shade(much) * min(0.6 + 0.14 * much, 1))
+                return (g, lerp(Surface.sunEdge, Surface.sunCore, smooth(1.25, 3.0, much)) * min(0.72 + 0.1 * much, 1))
             }
         }
-        let tint = Surface.shade(l)
+        let edge = (h > 0) != (bent[right] > level) || (h > 0) != (bent[under] > level)
+        guard edge || h > 0 else { return ray(c, r, i) }
         let lit = smooth(0.12, 0.95, l)
-        if (h > 0) != (bent[right] > level) || (h > 0) != (bent[under] > level) {
+        // the water is not of one kind all over: here a little lighter, there a little deeper
+        let x = Float(at.c) / Float(cols), y = Float(at.r) / Float(rows)
+        let water = l * (1 + 0.45 * sin(7 * x + 2.2 * sin(4 * y + 1.3)))
+        if edge {
             var g = strokeGlyph(bent[above] - bent[under], bent[right] - bent[left])
             // an edge that runs level lies through the middle of its cell or along the foot of it
             if g == ch("-"), (h > 0) != (bent[under] > level), h / (bent[i] - bent[under]) > 0.3 { g = ch("_") }
-            return (g, tint * (0.7 + 0.3 * lit))
+            // the rim of a patch that faces the sun is of a lighter water than the rim that faces away
+            let gx = bent[right] - bent[left], gy = (bent[above] - bent[under]) / cam.aspect
+            let sx = sun.x - Float(c) - 0.5, sy = (Float(r) + 0.5 - sun.y) * cam.aspect
+            let facing = -(gx * sx + gy * sy) / ((gx * gx + gy * gy) * (sx * sx + sy * sy) + 1e-9).squareRoot()
+            return (g, Surface.shade(water * (1 + 0.45 * facing) + 0.07 * facing) * (0.7 + 0.3 * lit))
         }
-        if h > 0 {
-            let grain = hash01(at.c * 5 + 2, at.r * 3 + 7)
-            let dense = (0.14 + 0.62 * lit) * smooth(0, 1.1, h)
-            if grain < dense {
-                return (grain < 0.3 * dense ? ch(":") : ch("."), lerp(tint, Surface.scatterTint, 0.4) * (0.6 + 0.4 * lit))
-            }
-            return (0, .zero)
-        }
-        return ray(c, r, i)
+        let grain = hash01(at.c * 5 + 2, at.r * 3 + 7)
+        let dense = (0.14 + 0.62 * lit) * smooth(0, 1.1, h)
+        guard grain < dense else { return (0, .zero) }
+        // each dot of a water of its own, a little lighter or deeper than the patch
+        let pick = hash01(at.c * 3 + 11, at.r * 7 + 5)
+        let own = Surface.shade(min(water * (0.6 + pick), 1.1))
+        return (grain < 0.3 * dense ? ch(":") : ch("."),
+                (pick < 0.22 ? lerp(own, Surface.scatterTint, 0.5) : own) * (0.6 + 0.4 * lit))
     }
 
     /// The sun's light in the water, where the ray of a cell crosses more of it than the water has of itself. All of
@@ -432,7 +443,9 @@ final class Surface: Habitat {
         let steepness = smooth(0.2, 0.45, abs(ay) / off)
         let inten = gathered * steepness * unshaded(c, r)
         guard inten > 0.03 else { return (0, .zero) }
-        let tint = lerp(Surface.rayNear, Surface.rayFar, smooth(0, 0.55 * Float(grid.cols), off))
+        let far = smooth(0, 0.55 * Float(grid.cols), off)
+        let tint = far < 0.3 ? lerp(Surface.rayNear, Surface.rayMid, far / 0.3)
+            : lerp(Surface.rayMid, Surface.rayFar, (far - 0.3) / 0.7)
         return (strokeGlyph(dx, dy), tint * min(0.38 + 1.1 * inten, 1.15))
     }
 
