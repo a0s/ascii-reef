@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <script>
-// a browser that prefers Polish or Chinese to English, or a reader who chose one here before, goes to that page
+// a browser that prefers one of the translations to English, or a reader who chose one here before, goes to that page
 (function () {
   var chosen; try { chosen = localStorage.getItem('lang'); } catch (e) {}
   var wanted = chosen || (navigator.languages || [navigator.language || '']).map(function (l) { return l.slice(0, 2).toLowerCase(); })
-    .filter(function (l) { return l === 'en' || l === 'pl' || l === 'zh'; })[0];
-  if (wanted === 'pl' || wanted === 'zh') location.replace(wanted + '/' + location.search + location.hash);
+    .filter(function (l) { return ['en', 'de', 'pl', 'pt', 'ja', 'zh'].indexOf(l) >= 0; })[0];
+  if (wanted && wanted !== 'en') location.replace(wanted + '/' + location.search + location.hash);
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -20,13 +20,19 @@
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://ascii-reef.github.io/">
 <link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/">
+<link rel="alternate" hreflang="de" href="https://ascii-reef.github.io/de/">
 <link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/">
+<link rel="alternate" hreflang="pt-BR" href="https://ascii-reef.github.io/pt/">
+<link rel="alternate" hreflang="ja" href="https://ascii-reef.github.io/ja/">
 <link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/">
 <link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ASCII Reef">
 <meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
 <meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="ja_JP">
 <meta property="og:locale:alternate" content="zh_CN">
 <meta property="og:title" content="ASCII Reef: a screen saver drawn in text characters">
 <meta property="og:description" content="A free screen saver for macOS and Linux, drawn in text characters and simulated on every frame. This page runs it live.">
@@ -102,11 +108,17 @@
       <a class="nav" href="#options">Options</a>
       <a class="nav" href="#install">Install</a>
       <a class="nav" href="https://github.com/a0s/ascii-reef" rel="noopener">GitHub<span aria-hidden="true">&nbsp;↗</span></a>
-      <div class="lang" role="group" aria-label="Language">
-        <a href="./" hreflang="en" lang="en" aria-current="page">EN</a>
-        <a href="pl/" hreflang="pl" lang="pl" title="Po polsku">PL</a>
-        <a href="zh/" hreflang="zh-Hans" lang="zh-Hans" title="简体中文">中文</a>
-      </div>
+      <details class="lang">
+        <summary aria-label="Language"><svg class="globe" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="3.9" ry="9.2"/><path d="M2.8 12h18.4M4.4 7h15.2M4.4 17h15.2"/></svg><span>EN</span></summary>
+        <div class="menu">
+          <a href="./" hreflang="en" lang="en" aria-current="page">English</a>
+          <a href="de/" hreflang="de" lang="de">Deutsch</a>
+          <a href="pl/" hreflang="pl" lang="pl">Polski</a>
+          <a href="pt/" hreflang="pt-BR" lang="pt-BR">Português</a>
+          <a href="ja/" hreflang="ja" lang="ja">日本語</a>
+          <a href="zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a>
+        </div>
+      </details>
     </div>
   </nav>
 

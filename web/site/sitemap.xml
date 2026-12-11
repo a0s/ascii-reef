@@ -3,21 +3,60 @@
   <url>
     <loc>https://ascii-reef.github.io/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://ascii-reef.github.io/de/"/>
     <xhtml:link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://ascii-reef.github.io/pt/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ascii-reef.github.io/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/"/>
+  </url>
+  <url>
+    <loc>https://ascii-reef.github.io/de/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://ascii-reef.github.io/de/"/>
+    <xhtml:link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://ascii-reef.github.io/pt/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ascii-reef.github.io/ja/"/>
     <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/"/>
   </url>
   <url>
     <loc>https://ascii-reef.github.io/pl/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://ascii-reef.github.io/de/"/>
     <xhtml:link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://ascii-reef.github.io/pt/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ascii-reef.github.io/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/"/>
+  </url>
+  <url>
+    <loc>https://ascii-reef.github.io/pt/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://ascii-reef.github.io/de/"/>
+    <xhtml:link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://ascii-reef.github.io/pt/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ascii-reef.github.io/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/"/>
+  </url>
+  <url>
+    <loc>https://ascii-reef.github.io/ja/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://ascii-reef.github.io/de/"/>
+    <xhtml:link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://ascii-reef.github.io/pt/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ascii-reef.github.io/ja/"/>
     <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/"/>
   </url>
   <url>
     <loc>https://ascii-reef.github.io/zh/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://ascii-reef.github.io/de/"/>
     <xhtml:link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://ascii-reef.github.io/pt/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ascii-reef.github.io/ja/"/>
     <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/"/>
   </url>

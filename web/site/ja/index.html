@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Reef：文字だけで描く macOS・Linux 用スクリーンセーバー</title>
+<meta name="description" content="ASCII Reef は、文字だけで描かれた macOS・Linux 用の無料・オープンソースのスクリーンセーバーです。カクレクマノミ、カニ、ミズクラゲをリアルタイムでシミュレーションしています。このページで実際に動く様子をご覧いただけます。">
+<meta name="author" content="a0s">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#04101b">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://ascii-reef.github.io/ja/">
+<link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/">
+<link rel="alternate" hreflang="de" href="https://ascii-reef.github.io/de/">
+<link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/">
+<link rel="alternate" hreflang="pt-BR" href="https://ascii-reef.github.io/pt/">
+<link rel="alternate" hreflang="ja" href="https://ascii-reef.github.io/ja/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/">
+<link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ASCII Reef">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:title" content="ASCII Reef：文字だけで描かれたスクリーンセーバー">
+<meta property="og:description" content="文字だけで描かれ、フレームごとにシミュレーションされる macOS・Linux 用の無料スクリーンセーバー。このページでそのまま動いています。">
+<meta property="og:url" content="https://ascii-reef.github.io/ja/">
+<meta property="og:image" content="https://ascii-reef.github.io/img/card.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ASCII Reef：暗い海の中、色とりどりの文字で描かれたカクレクマノミとそのイソギンチャク、そしてカニ">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ASCII Reef：文字だけで描かれたスクリーンセーバー">
+<meta name="twitter:description" content="文字だけで描かれ、フレームごとにシミュレーションされる macOS・Linux 用の無料スクリーンセーバー。このページでそのまま動いています。">
+<meta name="twitter:image" content="https://ascii-reef.github.io/img/card.jpg">
+<meta name="twitter:image:alt" content="ASCII Reef：暗い海の中、色とりどりの文字で描かれたカクレクマノミとそのイソギンチャク、そしてカニ">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://ascii-reef.github.io/ja/#page",
+      "url": "https://ascii-reef.github.io/ja/",
+      "name": "ASCII Reef：文字だけで描く macOS・Linux 用スクリーンセーバー",
+      "inLanguage": "ja",
+      "isPartOf": { "@id": "https://ascii-reef.github.io/#site" },
+      "about": { "@id": "https://ascii-reef.github.io/ja/#app" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://ascii-reef.github.io/ja/#app",
+      "name": "ASCII Reef",
+      "description": "ASCII Reef は、文字だけで描かれた macOS・Linux 用の無料・オープンソースのスクリーンセーバーです。カクレクマノミ、カニ、ミズクラゲをリアルタイムでシミュレーションしています。このページで実際に動く様子をご覧いただけます。",
+      "inLanguage": "ja",
+      "url": "https://ascii-reef.github.io/ja/",
+      "image": "https://ascii-reef.github.io/img/card.jpg",
+      "applicationCategory": "MultimediaApplication",
+      "applicationSubCategory": "スクリーンセーバー",
+      "operatingSystem": "macOS 13 以降、Linux",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "license": "https://opensource.org/license/mit",
+      "downloadUrl": "https://github.com/a0s/ascii-reef/releases/latest",
+      "sameAs": ["https://github.com/a0s/ascii-reef"],
+      "author": { "@type": "Person", "name": "a0s", "url": "https://github.com/a0s" }
+    }
+  ]
+}
+</script>
+<link rel="preload" href="../reef.wasm" as="fetch" type="application/wasm" crossorigin>
+<link rel="preload" href="../fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/analytics.js" async></script>
+<link rel="stylesheet" href="../site.css">
+<script type="module" src="../site.js"></script>
+</head>
+<body>
+
+<div class="bubbles" aria-hidden="true"></div>
+
+<header class="hero" id="top">
+  <canvas class="sea" id="sea" aria-hidden="true"></canvas>
+  <img class="still" src="../img/still.webp" alt="文字で描かれたサンゴ礁：画面のすぐ手前にカクレクマノミ、その下にハサミを振り上げたカニ" hidden>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <nav class="bar veil">
+    <a class="mark" href="#top">ASCII&nbsp;Reef</a>
+    <div class="links">
+      <a class="coffee" href="https://buymeacoffee.com/_a0s" rel="noopener" aria-label="コーヒーをおごる">
+        <span class="say" data-short="コーヒー">コーヒーをおごる</span>
+      </a>
+      <a class="nav" href="#alive">概要</a>
+      <a class="nav" href="#options">オプション</a>
+      <a class="nav" href="#install">インストール</a>
+      <a class="nav" href="https://github.com/a0s/ascii-reef" rel="noopener">GitHub<span aria-hidden="true">&nbsp;↗</span></a>
+      <details class="lang">
+        <summary aria-label="言語"><svg class="globe" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="3.9" ry="9.2"/><path d="M2.8 12h18.4M4.4 7h15.2M4.4 17h15.2"/></svg><span>JA</span></summary>
+        <div class="menu">
+          <a href="../" hreflang="en" lang="en">English</a>
+          <a href="../de/" hreflang="de" lang="de">Deutsch</a>
+          <a href="../pl/" hreflang="pl" lang="pl">Polski</a>
+          <a href="../pt/" hreflang="pt-BR" lang="pt-BR">Português</a>
+          <a href="./" hreflang="ja" lang="ja" aria-current="page">日本語</a>
+          <a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a>
+        </div>
+      </details>
+    </div>
+  </nav>
+
+  <div class="copy veil">
+    <p class="eyebrow">スクリーンセーバー · macOS · Linux · ターミナル</p>
+    <h1>ASCII Reef</h1>
+    <p class="lead">カクレクマノミ、カニ、そしてミズクラゲ。すべて文字で描かれています。<span class="live-only">この文章の後ろで動いているのは動画ではありません。スクリーンセーバーそのものが、いま、あなたのブラウザで動いています。</span></p>
+    <div class="cta">
+      <a class="button" href="#install">インストール</a>
+      <button class="button ghost live-only" id="watch" type="button">ただ眺める</button>
+    </div>
+  </div>
+
+  <div class="deck veil live-only">
+    <div class="segments" role="group" aria-label="シーン" id="scenes">
+      <button type="button" data-scene="reef" aria-pressed="true">サンゴ礁</button>
+      <button type="button" data-scene="aquarium" aria-pressed="false">水槽</button>
+      <button type="button" data-scene="forest" aria-pressed="false">ケルプの森</button>
+    </div>
+    <button class="chip" type="button" id="anew" title="同じシーンを、新しい配置で">配置を変える</button>
+    <button class="chip" type="button" id="pause" aria-pressed="false">一時停止</button>
+    <button class="chip" type="button" id="sound" aria-pressed="false" title="スクリーンセーバーと一緒に流れるアンビエント音楽">サウンド オフ</button>
+    <output class="status" id="status" aria-label="ステータス">文字 ····   ·· fps</output>
+  </div>
+  <audio id="ambient" src="../ambient.m4a" loop preload="none"></audio>
+</header>
+
+<main>
+
+<section class="band" id="alive">
+  <p class="label" data-decode>01 / 再生ではなく、シミュレーション</p>
+  <h2 class="statement reveal">動画は入っていません。魚もカニもイソギンチャクも、フレームごとにシミュレーションされ、文字のマス目に描き出されます。だから魚は<em>二度と同じ泳ぎ方をしません。</em></h2>
+
+  <div class="portrait reveal">
+    <figure class="glass">
+      <canvas data-tank="crab" aria-label="砂の上を動く、文字で描かれたカニのクローズアップ"></canvas>
+      <figcaption>ライブ · カニのクローズアップ</figcaption>
+    </figure>
+    <div class="about">
+      <h3>カニ</h3>
+      <p>その場に座り込んで砂をつつき、横歩きで別の場所へ走り、魚が近づきすぎるとハサミを振り上げます。何匹かいるときは互いをよけて回り込み、ほかのカニが先に取った場所は譲ります。</p>
+    </div>
+  </div>
+
+  <div class="portrait flip reveal">
+    <figure class="glass">
+      <canvas data-tank="jellyfish" aria-label="開けた水中を泳ぐ、文字で描かれたミズクラゲのクローズアップ"></canvas>
+      <figcaption>ライブ · ミズクラゲのクローズアップ</figcaption>
+    </figure>
+    <div class="about">
+      <h3>ミズクラゲ</h3>
+      <p>傘がきゅっと縮んではまた開き、触手と口腕が後ろにたなびきます。軽いクラゲは拍動の合間も水中にとどまり、ゆったりと泳ぎます。重いクラゲはすぐに沈むので、もっと強く拍動しなければなりません。</p>
+    </div>
+  </div>
+
+  <ul class="facts">
+    <li class="reveal">
+      <h3>3 つのシーン</h3>
+      <p>サンゴ礁では、カクレクマノミがイソギンチャクをすみかにしています。水槽はカニの貸し切りで、海草とシャコガイ、よじ登れる石があります。ケルプの森では、高く伸びた茎のあいだをクラゲが漂います。3 つの中からランダムに選ばせることもできます。</p>
+    </li>
+    <li class="reveal">
+      <h3>ガラスのすぐそばまで</h3>
+      <p>ときどき魚が画面のすぐ手前までやって来て、数秒こちらを見つめてから戻っていきます。</p>
+    </li>
+    <li class="reveal">
+      <h3>ディスプレイごとに</h3>
+      <p>ディスプレイが複数あれば、1 台ごとに別々のシーンが映り、魚もカニもそれぞれ別です。</p>
+    </li>
+    <li class="reveal">
+      <h3>音楽も計算で</h3>
+      <p>流れるアンビエント音楽は録音ではなく、サンプルも一切使っていません。プログラムが計算して作っています。低いドローンの上に、ゆっくりとした D マイナーのパッド、水の音、ガラスのように澄んだ音がいくつか。192 秒の曲が、継ぎ目なく繰り返されます。
+        <button class="inline live-sound" type="button" id="listen" aria-pressed="false">聴いてみる</button></p>
+    </li>
+    <li class="reveal">
+      <h3>マシンにやさしい</h3>
+      <p>M2 では、1 フレームの計算にかかる時間は約 2&nbsp;ms。毎秒 30 フレーム（設定すれば 60 フレーム）で描画し、スクリーンセーバーが解除されると止まります。</p>
+    </li>
+    <li class="reveal">
+      <h3>一度書けば、どこでも</h3>
+      <p>シーンは素の Swift で書かれていて、どのプラットフォームでも同じです。画面に映すのは、Mac では Metal、Linux では OpenGL、ターミナルではカラーテキスト、そしてここでは WebAssembly。MIT ライセンスです。</p>
+    </li>
+  </ul>
+</section>
+
+<section class="band live-only" id="options">
+  <p class="label" data-decode>02 / オプション</p>
+  <div class="split reveal">
+    <h2>自由に組み替えて</h2>
+    <p>スクリーンセーバーのオプションウィンドウでは、動いているシーンのすぐ横にオプションが並び、変更はその場で反映されます。ここでも同じことができます（項目は一部だけです）。</p>
+  </div>
+
+  <div class="stage reveal">
+    <figure class="glass">
+      <canvas id="stage" aria-label="横のオプションに合わせて変わるスクリーンセーバーのシーン"></canvas>
+    </figure>
+    <form class="panel" id="panel" autocomplete="off">
+      <div class="row">
+        <span class="name">シーン</span>
+        <div class="segments small" role="group" aria-label="表示するシーン" id="stage-scenes">
+          <button type="button" data-scene="reef" aria-pressed="true">サンゴ礁</button>
+          <button type="button" data-scene="aquarium" aria-pressed="false">水槽</button>
+          <button type="button" data-scene="forest" aria-pressed="false">ケルプ</button>
+        </div>
+      </div>
+      <label class="row">
+        <span class="name">文字サイズ</span>
+        <input type="range" id="char-size" min="40" max="200" step="5" value="100">
+        <output for="char-size">100%</output>
+      </label>
+
+      <fieldset data-group="fish">
+        <legend><label><input type="checkbox" data-flag="fish"> 魚</label></legend>
+        <label class="row"><span class="name">数</span>
+          <input type="range" data-option="fishCount" min="1" max="9" step="1"><output></output></label>
+        <label class="row"><span class="name">大きさ</span>
+          <input type="range" data-option="fishSize" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset data-group="crab">
+        <legend><label><input type="checkbox" data-flag="crab"> カニ</label></legend>
+        <label class="row"><span class="name">数</span>
+          <input type="range" data-option="crabCount" min="1" max="9" step="1"><output></output></label>
+        <label class="row"><span class="name">脚</span>
+          <select data-option="outline"><option value="0">線</option><option value="1">縁取り</option></select></label>
+        <p class="note" hidden>ケルプの森には海底がないので、カニはいません。</p>
+      </fieldset>
+
+      <fieldset data-group="jelly">
+        <legend><label><input type="checkbox" data-flag="jelly"> クラゲ</label></legend>
+        <label class="row"><span class="name">数</span>
+          <input type="range" data-option="jellyCount" min="1" max="9" step="1"><output></output></label>
+        <label class="row"><span class="name">触手</span>
+          <input type="range" data-option="tentacles" data-percent min="-0.9" max="3" step="0.05"><output></output></label>
+        <label class="row"><span class="name">口腕</span>
+          <input type="range" data-option="arms" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
+        <label class="row"><span class="name">重さ</span>
+          <input type="range" data-option="weight" data-percent min="-0.8" max="1" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>背景</legend>
+        <div class="checks" id="scenery"></div>
+      </fieldset>
+
+      <div class="row end">
+        <button class="chip" type="button" id="start-over">リセット</button>
+      </div>
+    </form>
+  </div>
+  <p class="aside reveal">実際のウィンドウには、さらに多くの項目があります。生き物ごとの大きさ、魚が泳ぐ深さ、5 匹のクラゲが同じ 1 匹のコピーにならないよう各項目の下に付く「ばらつき」、フレームレート、音楽とその音量。そして、OLED 画面向けの「OLED ドリフト」。カメラがシーンの上をゆっくりと動き（上下左右とも、設定した文字数まで）、同じものが同じピクセルに表示され続けないようにします。初期値の 0 ではオフです。</p>
+</section>
+
+<section class="band" id="install">
+  <p class="label" data-decode>03 / インストールと削除</p>
+  <div class="split reveal">
+    <h2>動かせる環境</h2>
+    <p>使いたい環境を選んでください。それぞれに入れ方と外し方があります。</p>
+  </div>
+
+  <div class="tabs reveal" role="tablist" aria-label="プラットフォーム">
+    <button role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true">
+      <span class="os">macOS</span><span class="what">スクリーンセーバー。macOS 13 以降、Apple シリコンと Intel に対応。</span>
+    </button>
+    <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">
+      <span class="os">Linux デスクトップ</span><span class="what">すべてのディスプレイで全画面表示。GNOME では自動で起動します。</span>
+    </button>
+    <button role="tab" id="tab-omarchy" aria-controls="panel-omarchy" aria-selected="false" tabindex="-1">
+      <span class="os">Omarchy</span><span class="what">Omarchy 標準のスクリーンセーバーの代わりに。</span>
+    </button>
+    <button role="tab" id="tab-terminal" aria-controls="panel-terminal" aria-selected="false" tabindex="-1">
+      <span class="os">ターミナル</span><span class="what">Linux、Raspberry Pi、Mac で、24 ビットカラーのテキスト表示。</span>
+    </button>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos" tabindex="0">
+    <div class="step">
+      <h3>インストール</h3>
+      <div>
+        <p>Homebrew を使う場合：</p>
+        <div class="code"><pre><code>brew install --cask a0s/ascii-reef/ascii-reef</code></pre></div>
+        <p class="fine">新しいバージョンへは <code>brew upgrade --cask ascii-reef</code> で更新できます。</p>
+        <details>
+          <summary>ディスクイメージからインストールする場合</summary>
+          <p><a href="https://github.com/a0s/ascii-reef/releases/latest/download/AsciiReef.dmg">AsciiReef.dmg</a>
+            をダウンロードして開きます。表示されたウィンドウで <b>AsciiReef</b> をダブルクリックすると、macOS がインストールし、ASCII Reef を選択した状態でスクリーンセーバーの設定を開きます。隣の
+            <b>Screen Savers</b> フォルダにドラッグした場合は、この Mac のすべてのユーザー向けにインストールされ、その際にパスワードを求められます。</p>
+          <p class="fine">スクリーンセーバーとディスクイメージは Developer ID で署名され、Apple の公証を受けているため、macOS は警告なしで開きます。</p>
+        </details>
+        <details>
+          <summary>ソースからビルドする場合</summary>
+          <p>Xcode Command Line Tools（<code>xcode-select --install</code>）が必要です。Xcode 本体は不要です。</p>
+          <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef
+make install</code></pre></div>
+          <p class="fine">インストール前に見てみたいときは、<code>make run</code> でウィンドウに表示できます。</p>
+        </details>
+      </div>
+    </div>
+    <div class="step">
+      <h3>有効にする</h3>
+      <div>
+        <ol>
+          <li><b>システム設定 → 壁紙</b>を開き、壁紙のプレビューの下にある<b>スクリーンセーバ…</b>をクリックします。</li>
+          <li><b>スクリーンセーバを使用</b>の横で<b>カスタム</b>を選びます。</li>
+          <li>リストをいちばん下の<b>その他</b>までスクロールします。<b>ASCII Reef</b> はたいていその最後にあります。それをクリックし、続いて<b>完了</b>をクリックします。</li>
+        </ol>
+        <p class="fine">macOS 13 では<b>システム設定 → スクリーンセーバ</b>を開き、リストのいちばん下にある<b>その他</b>から選びます。すぐに見たいときは
+          <code>open -a ScreenSaverEngine</code> を実行します。<b>オプション…</b>ボタンを押すと、ASCII Reef のオプションが開きます。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>削除</h3>
+      <div>
+        <p>Homebrew でインストールした場合：</p>
+        <div class="code"><pre><code>brew uninstall --cask ascii-reef</code></pre></div>
+        <p class="fine"><code>--zap</code> を付けると、保存されたオプションも削除されます。</p>
+        <details>
+          <summary>ほかの方法でインストールした場合</summary>
+          <p><code>~/Library/Screen Savers/AsciiReef.saver</code> を削除します。ディスクイメージ内のフォルダにドラッグした場合は
+            <code>/Library/Screen Savers/AsciiReef.saver</code> です。ソースをチェックアウトしてある場合は、<code>make uninstall</code> で前者を削除できます。</p>
+          <p>オプションはスクリーンセーバー本体とは別に保存されています。消去するには、次のフォルダを削除してください：</p>
+          <div class="code"><pre><code>~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/Library/Application Support/com.a0s.AsciiReef</code></pre></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" tabindex="0" hidden>
+    <div class="step">
+      <h3>インストール</h3>
+      <div>
+        <p>glibc 2.38 以降の x86-64 環境（Ubuntu 24.04、Debian 13、Fedora 39、Arch など）なら、コマンド 1 つで現在のユーザー向けにインストールできます：</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh</code></pre></div>
+        <p class="fine">最新リリースをダウンロードしてチェックサムを検証し、スクリーンセーバー、設定ウィンドウ、音楽を <code>~/.local</code> 以下に配置します。足りないライブラリ（SDL2、Cairo、OpenGL ES、GTK 4、libmpv）は apt、pacman、dnf のいずれかでインストールし、その際にパスワードを求められます。新しいバージョンにするには、同じコマンドをもう一度実行してください。</p>
+        <details>
+          <summary>ほかのマシンでは、ソースからビルド</summary>
+          <p><a href="https://www.swift.org/install/">swift.org</a> の Swift ツールチェーン（6.4.3 でビルド・テスト済み）と、SDL2、Cairo、OpenGL ES、GTK 4、libmpv の開発用ファイルが必要です。Ubuntu と Debian では
+            <code>libsdl2-dev libcairo2-dev libgles-dev libgtk-4-dev libmpv-dev</code>、Arch では
+            <code>sdl2 cairo libglvnd gtk4 mpv</code> です。</p>
+          <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef/linux
+make
+make install-gnome    # GNOME 以外では make install</code></pre></div>
+        </details>
+      </div>
+    </div>
+    <div class="step">
+      <h3>有効にする</h3>
+      <div>
+        <p><b>GNOME では</b>何も有効にする必要はありません。インストーラーが追加するユーザーサービスが、2 分間何も操作がないと、すべてのディスプレイで ASCII Reef を起動します。キーを押すか、クリックするか、マウスを動かすと終了します。設定ウィンドウ（メニューの <b>ASCII Reef</b>）の <b>Start after</b> でこの時間を変更でき、<b>Show it now</b> ですぐに起動できます。</p>
+        <p class="fine">それとは別に、GNOME も独自のタイマーで画面を暗くします（<b>設定 → 電源 → 画面のブランク</b>）。この時間を ASCII Reef が始まるまでの時間より長くしておかないと、先に画面が暗くなってしまいます。そうなる設定のときは、設定ウィンドウが警告します。</p>
+        <p><b>それ以外の環境では</b>、お使いのアイドルデーモンから起動させます：</p>
+        <div class="code"><pre><code>ascii-reef --screensaver --wake-on-input</code></pre></div>
+        <p class="fine">Enter、Escape、または <code>SIGTERM</code> で終了します。<code>--wake-on-input</code> を付けると、どのキーやマウス操作でも終了します。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>削除</h3>
+      <div>
+        <p>コマンド 1 つでインストールした場合：</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall</code></pre></div>
+        <p class="fine">ソースからビルドした場合は、<code>linux/</code> で <code>make uninstall</code> を実行します。どちらの場合も設定は <code>~/.config/ascii-reef</code> に残ります。消去するには、このフォルダを削除してください。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-omarchy" aria-labelledby="tab-omarchy" tabindex="0" hidden>
+    <div class="step">
+      <h3>インストール</h3>
+      <div>
+        <p>ほかの Linux デスクトップと同じく、コマンド 1 つです：</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh</code></pre></div>
+        <p class="fine">何かを変更する前に見てみるには、<code>ascii-reef --fullscreen --mute --screensaver</code> を実行します。Enter か Escape で閉じます。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>有効にする</h3>
+      <div>
+        <p>Omarchy は独自のアイドルサービスからスクリーンセーバーを起動します。連携機能は、そのサービスを複製して、代わりに ASCII Reef を起動するプラグインにします。認証はこれまでどおりロックサービスが担当し、アイドル時間やロックまでの時間も変わりません。</p>
+        <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef
+linux/omarchy/build-plugin "$HOME/.local/bin/ascii-reef" random</code></pre></div>
+        <p>プラグインの生成先が表示されます。その後の手順は
+          <a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md">Omarchy ガイド</a>（英語）をご覧ください。配置、有効化、そしてロックが引き続き認証を求めることの確認まで説明しています。</p>
+        <p class="fine">Omarchy 4.6.0-1 向けに作られています。ジェネレーターはパッチを当てる前に、インストール済みのサービスを確認します。Omarchy を更新する前に、プラグインを無効にしてください。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>削除</h3>
+      <div>
+        <p>プラグインを無効にすると、Omarchy 標準のスクリーンセーバーに戻ります：</p>
+        <div class="code"><pre><code>omarchy plugin disable ascii-reef.idle</code></pre></div>
+        <p>続いて、スクリーンセーバー本体を削除します：</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall</code></pre></div>
+        <p class="fine">プラグインのフォルダは <code>~/.config/omarchy/plugins/ascii-reef.idle</code> です。取り除く方法は
+          <a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md#revert">ガイド</a>にあります。設定は <code>~/.config/ascii-reef</code> に残ります。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-terminal" aria-labelledby="tab-terminal" tabindex="0" hidden>
+    <div class="step">
+      <h3>インストール</h3>
+      <div>
+        <p>Swift ツールチェーンを使ってソースからビルドします。Linux では
+          <a href="https://www.swift.org/install/">swift.org</a> のもの（6.4.3 でビルド・テスト済み）、Mac では Xcode Command Line Tools を使います。</p>
+        <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef/terminal
+make
+sudo make install</code></pre></div>
+        <p class="fine"><code>asciireef</code> が <code>/usr/local/bin</code> にコピーされます。プログラムには Swift ランタイムが含まれているので、Swift が入っていないマシンでも動きます。x86-64 の Linux と Raspberry Pi CM4 で動作を確認しています。Raspberry Pi 向けのビルド方法は
+          <a href="https://github.com/a0s/ascii-reef/blob/main/terminal/README.md">terminal/README.md</a> にあります。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>起動する</h3>
+      <div>
+        <div class="code"><pre><code>asciireef</code></pre></div>
+        <p>alacritty、kitty、foot、WezTerm、Konsole、GNOME Terminal など、24 ビットカラーに対応したターミナルで実行します（<code>--256</code> を付ければ 256 色で動きます）。ターミナルのフォントサイズがそのまま文字の大きさになり、フォントを小さくするほどマス目が細かくなります。</p>
+        <p class="keys"><kbd>←</kbd><kbd>→</kbd> でシーンを切り替え、<kbd>↑</kbd><kbd>↓</kbd> で配置を変え、<kbd>q</kbd> で終了します。</p>
+        <p class="fine">スクリーンセーバーとして使う <code>asciireef --saver</code> では、矢印キーはシーンの切り替えに使われ、それ以外のキー、クリック、マウスの移動で終了します。そのため、アイドル監視ツールから起動できます。</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>削除</h3>
+      <div>
+        <div class="code"><pre><code>sudo rm /usr/local/bin/asciireef</code></pre></div>
+        <p class="fine">設定は <code>~/.config/ascii-reef</code> に残ります。消去するには、このフォルダを削除してください。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="your-animal">
+  <p class="label" data-decode>04 / 好きな動物</p>
+  <div class="split reveal">
+    <h2>好きな動物を加えよう</h2>
+    <p>この 1 行の最後に動物の名前を入れて、AI コーディングエージェントに渡してください。実際の動物を調べて形を作り、シーンに入れてチェックし、プルリクエストまで出してくれます。</p>
+  </div>
+  <div class="prompt reveal">
+    <p class="line" lang="en"><span>Follow https://github.com/a0s/ascii-reef/blob/main/ADD_YOUR_CREATURE.md and add</span> <input id="animal" type="text" placeholder="タツノオトシゴ" aria-label="動物の名前" autocomplete="off" spellcheck="false" maxlength="60" size="15"><span>.</span></p>
+    <button type="button" class="copy-prompt">copy</button>
+  </div>
+  <p class="fine prompt-note reveal">この 1 行は英語のまま使いますが、動物の名前は日本語でもかまいません。Claude Code、Codex、Cursor などで使えます。作業には 1 時間以上かかります。どのモデルで動かすかは、<a href="https://github.com/a0s/ascii-reef/blob/main/docs/CHOOSING_A_MODEL.md">4 つのモデルが同じ 1 行から作ったもの</a>（英語）を参考にしてください。</p>
+</section>
+
+<section class="band" id="questions">
+  <p class="label" data-decode>05 / よくある質問</p>
+  <div class="faq reveal">
+    <details>
+      <summary>音楽を止めるには？</summary>
+      <p>Mac では<b>オプション…</b>を開き、<b>Play ambient music</b> のチェックを外します。<b>Volume</b> はそのすぐ下にあります。Linux では設定ウィンドウに同じチェックボックスがあります。ターミナル版には音楽はありません。</p>
+    </details>
+    <details>
+      <summary>マシンへの負荷はどのくらいですか？</summary>
+      <p>M2 で 3 台のディスプレイにサンゴ礁を表示した場合、標準の文字サイズで、30 fps では 1 コアの約 31%、60 fps では約 64% でした。文字を小さくすると負荷は増え、ほぼマス目の数に比例します。Raspberry Pi CM4 では、ターミナル版で 1 コアの約半分を使います。</p>
+    </details>
+    <details>
+      <summary>Windows 版はありますか？</summary>
+      <p>いいえ。Windows 版はなく、いまのところ予定もありません。</p>
+    </details>
+    <details>
+      <summary>自分でシーンを作れますか？</summary>
+      <p>はい。シーンは <code>common/Engine</code> にある生息環境（habitat）のファイル 1 つです。シーンの一覧に登録すれば、すべてのプラットフォームで使えるようになります。フレームがどう作られるか、作業中にシーンをどう確認するかは <a href="https://github.com/a0s/ascii-reef/blob/main/docs/DEVELOPMENT.md">docs/DEVELOPMENT.md</a>（英語）で説明しています。</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <pre class="wave" aria-hidden="true"></pre>
+  <div class="foot-row">
+    <p><a class="mark" href="#top">ASCII&nbsp;Reef</a></p>
+    <nav aria-label="関連リンク">
+      <a href="https://github.com/a0s/ascii-reef">GitHub</a>
+      <a href="https://github.com/a0s/ascii-reef/releases/latest">最新リリース</a>
+      <a href="https://github.com/a0s/ascii-reef/blob/main/CHANGELOG.md">変更履歴</a>
+      <a href="https://buymeacoffee.com/_a0s" rel="noopener">コーヒーをおごる</a>
+      <a href="https://www.reddit.com/r/ClaudeCode/comments/1yc1qs6/built_a_macos_screen_saver_in_ascii_with_claude/">制作の経緯</a>
+    </nav>
+  </div>
+  <p class="fine">MIT ライセンス。Claude Code で制作しました。見た目は @ascii.lab が投稿した ASCII 水族館の動画を参考にしています。コードと音楽はすべて一から書いたものです。</p>
+</footer>
+
+</body>
+</html>
