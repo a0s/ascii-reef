@@ -235,7 +235,10 @@ async function live() {
     clock.paused = calm;
     const settle = (tank) => { for (let i = 0; i < 75; i++) tank.frame(1 / 30); };
 
-    const hero = new Tank($('#sea'), engine, { kind: 'reef' });
+    // a visit opens on the reef or under the surface, one as often as the other
+    const first = Math.random() < 0.5 ? 'reef' : 'surface';
+    const hero = new Tank($('#sea'), engine, { kind: first });
+    press($('#scenes'), $(`#scenes [data-scene="${first}"]`));
     if (calm) settle(hero);
     clock.add(hero, { lead: true });
     hero.frame(1 / 30);

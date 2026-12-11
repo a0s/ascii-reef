@@ -517,7 +517,9 @@ final class Surface: Habitat {
         let l = shine[i], h = bent[i] - level
         let right = c + 1 < cols ? i + 1 : i, under = r + 1 < rows ? i + cols : i
         let left = c > 0 ? i - 1 : i, above = r > 0 ? i - cols : i
-        let at = cam.laid(c, r, depth: reach[r], by: firstEye)
+        // the grain is the picture's own, not laid on the surface: each row sees the surface at its own distance, and
+        // laid there the grain of one row after another would jump a cell as the eye sways, in bands across the picture
+        let at = (c: c, r: r)
         if l > 1.25 {
             // ragged at its edge, whole in its middle, and brightest under a hump
             let much = l * (0.85 + 0.3 * smooth(-0.5, 1, h))
