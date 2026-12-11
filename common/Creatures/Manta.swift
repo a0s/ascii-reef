@@ -9,8 +9,8 @@ import simd
 final class Manta: Creature {
     static let species = Species(
         key: "manta", name: "manta ray", names: "manta rays",
-        about: "The reef manta ray: it flies over the reef on slow wingbeats, circles where it is cleaned and turns "
-            + "back-loops as it feeds.",
+        about: "The reef manta ray: it flies over the reef on slow wingbeats, hangs almost still where it is cleaned "
+            + "and turns back-loops as it feeds.",
         // a real one is thirty clownfish across: this is a manta seen small, as large as the picture has room for
         realm: .water, home: [.reef], size: 1.6, sizes: [.aquarium: 0.62, .stage: 0.8], most: 2, parts: 8,
         heft: 5,
@@ -22,8 +22,9 @@ final class Manta: Creature {
                          about: "How often a feeding manta ray turns back-loops next to the usual: at the least, never.",
                          kind: .amount(-1...2), step: 0.05),
             Species.Knob(key: "colour", title: "Colour",
-                         about: "The pale shoulders and white belly of most reef mantas, or the black of a few.",
-                         kind: .choice(["chevron", "black"])),
+                         about: "Black all over but for a white blaze on its belly, or the pale shoulders and white belly "
+                             + "of most reef mantas.",
+                         kind: .choice(["black", "chevron"])),
         ])
 
     static let ink = rgb(30, 44, 92)
@@ -115,15 +116,17 @@ final class Manta: Creature {
     private var F = V3(1, 0, 0), U = V3(0, 1, 0), S = V3(0, 0, 1)
     private var yaw: Float = 0, pitch: Float = 0, bank: Float = 0, yawRate: Float = 0
     private var speed: Float
-    private var pace: Float = 1, loopy: Float = 1, black = false
+    private var pace: Float = 1, loopy: Float = 1, black = true
 
     private enum Leg: String { case cruise, clean, feed, loop, follow, bolt }
     private var leg = Leg.cruise
     private var legTime: Float = 0
     private var goal: V3
     private var sinceClean = 0
-    /// where it is cleaned: what it circles, how wide, which way round, how far round it has gone and means to go
-    private var hub = V3.zero, ring: Float = 1, way: Float = 1, turned: Float = 0, rounds: Float = 2, bearing: Float = 0
+    /// where it is cleaned: over what, how far across, whether it is there yet and how long it stays
+    private var hub = V3.zero, ring: Float = 1, hovering = false, hoverFor: Float = 15
+    /// which way round a tank it goes
+    private var way: Float = 1
     /// the back-loops it still means to turn on this run, when, how far round it is and how the loops drift
     private var loopsDue = 0, loopAt: Float = 0, looped: Float = 0, loopSpin: Float = 0
     /// the one it follows, for how long and how fast
@@ -258,13 +261,17 @@ final class Manta: Creature {
         case .loop:
             break
         case .clean:
-            let at = atan2(pos.z - hub.z, pos.x - hub.x)
-            let off = V3(pos.x - hub.x, 0, pos.z - hub.z)
-            if simd_length(off) < 1.6 * ring { turned += abs(wrapAngle(at - bearing)) }
-            bearing = at
-            let a = at + way * 0.9
-            goal = w.fit(V3(hub.x + ring * cos(a), hub.y, hub.z + ring * sin(a)))
-            if turned > rounds * TAU || legTime > 100 || world.clock.night > 0.5 { next(world, w, others) }
+            if !hovering {
+                let off = V3(hub.x - pos.x, 0, hub.z - pos.z)
+                if simd_length(off) < ring || legTime > 40 {
+                    // over it, it all but stops: on across, as slowly as a manta can and still breathe
+                    hovering = true
+                    legTime = 0
+                    goal = w.fit(pos + norm(V3(F.x, 0, F.z), V3(1, 0, 0)) * (2 * ring) + V3(0, hub.y - pos.y, 0))
+                }
+            } else if there || legTime > hoverFor || world.clock.night > 0.5 {
+                next(world, w, others)
+            }
         case .follow:
             guard legTime < followFor, let o = others.first(where: { $0.id == leader }), simd_length(o.pos - pos) < 4 * size else {
                 next(world, w, others)
@@ -297,13 +304,11 @@ final class Manta: Creature {
         if !marks.isEmpty, sinceClean > 2, dice.uni() < (1 - night) * lerp(0.55, 0.15, smooth(8, 17, hour)) {
             let m = marks[dice.int(marks.count)]
             let zs = w.depths
-            ring = max(min(dice.range(0.5, 0.65) * size, 0.5 * (zs.upperBound - zs.lowerBound)), 0.05)
+            ring = max(min(0.55 * size, 0.5 * (zs.upperBound - zs.lowerBound)), 0.05)
             let top = m.at.y + m.high + (m.kind == .shelter ? 1.25 : 0.7)
             hub = V3(m.at.x, top + 0.3 * size, clampf(m.at.z, zs.lowerBound + ring, max(zs.upperBound - ring, zs.lowerBound + ring)))
-            way = dice.uni() < 0.5 ? 1 : -1
-            turned = 0
-            rounds = dice.range(1.5, 3.5)
-            bearing = atan2(pos.z - hub.z, pos.x - hub.x)
+            hovering = false
+            hoverFor = dice.range(10, 22)
             sinceClean = 0
             leg = .clean
             goal = w.fit(hub)
@@ -358,7 +363,7 @@ final class Manta: Creature {
         switch leg {
         case .bolt: full = 1.2
         case .loop: full = 0.9
-        case .clean: full = 0.55
+        case .clean: full = hovering ? 0.35 : 0.6
         case .feed: full = 0.8
         default: full = 1
         }
@@ -367,21 +372,21 @@ final class Manta: Creature {
         let lengths = speed / max(size, 1e-3) / 0.53
         var hz = (0.19 + 0.22 * lengths) * clampf(pow(born / max(size, 1e-3), 0.35), 0.6, 1.8)
         if gliding { hz *= 0.3 }
-        flap += ((gliding ? 0.05 : full) - flap) * min(1, dt * (gliding ? 1.4 : 2.2))
+        flap += ((gliding ? 0.05 : full) - flap) * min(1, dt * (gliding ? 0.9 : 1.2))
         let before = beat, top: Float = 2.2
         beat += TAU * hz * dt
         if !gliding, before < top, beat >= top {
             beatsLeft -= 1
             if beatsLeft <= 0 {
                 let slow = leg == .clean || leg == .feed
-                beatsLeft = (slow ? 2 : 3) + dice.int(slow ? 3 : 5)
-                if leg != .bolt && leg != .loop && abs(yawRate) < 0.5 && pitch < 0.15 { glideLeft = dice.range(1.5, 3.5) }
+                beatsLeft = 2 + dice.int(slow ? 2 : 4)
+                if leg != .bolt && leg != .loop && abs(yawRate) < 0.3 && pitch < 0.15 { glideLeft = dice.range(2.5, 5) }
             }
         }
         if beat >= TAU { beat -= TAU }
         if gliding {
             glideLeft -= dt
-            if leg == .bolt || leg == .loop || abs(yawRate) > 0.75 { glideLeft = 0 }
+            if leg == .bolt || leg == .loop || abs(yawRate) > 0.4 { glideLeft = 0 }
         }
         lean += (clampf(yawRate, -1, 1) - lean) * min(1, dt * 2)
 
@@ -391,7 +396,7 @@ final class Manta: Creature {
         let open: Float = feeding ? (abs(yawRate) > 0.55 && leg == .feed ? 0.25 : 1) : (leg == .clean ? 0.55 : 0.2)
         gape += (open - gape) * min(1, dt * 1.3)
         // the body goes up as the wings come down
-        bob = -0.012 * flap * sin(beat - 0.5)
+        bob = -0.008 * flap * sin(beat - 0.5)
         pose()
     }
 
@@ -404,7 +409,7 @@ final class Manta: Creature {
             let amp = flap * (1 + (side == 1 ? -0.26 : 0.26) * lean)
             func wave(_ e: Float) -> Float { beat - 1.5 * e - 0.22 * sin(beat - 1.5 * e) }
             func roll(_ e: Float) -> Float {
-                0.04 + (0.1 + 0.14 * still) * e + amp * 0.95 * (0.2 + 0.8 * pow(e, 1.15)) * sin(wave(e))
+                0.04 + (0.1 + 0.14 * still) * e + amp * 0.8 * (0.2 + 0.8 * pow(e, 1.15)) * sin(wave(e))
             }
             var y: Float = 0, z = Manta.across[Manta.root]
             for j in (Manta.root + 1)..<n {
@@ -413,7 +418,7 @@ final class Manta: Creature {
                 y += sin(mid) * ds
                 z += cos(mid) * ds
                 // the front edge leads: nose up on the way up, nose down on the way down
-                wings[side][j] = Line(y: y, z: z, roll: roll(e1), twist: amp * 0.34 * pow(e1, 0.8) * cos(wave(e1)))
+                wings[side][j] = Line(y: y, z: z, roll: roll(e1), twist: amp * 0.28 * pow(e1, 0.8) * cos(wave(e1)))
             }
         }
     }
@@ -440,7 +445,7 @@ final class Manta: Creature {
         var cruise: Float
         switch leg {
         case .cruise: cruise = 0.26
-        case .clean: cruise = 0.12
+        case .clean: cruise = hovering ? 0.04 : 0.14
         case .feed: cruise = 0.15
         case .loop: cruise = 0.22
         case .follow: cruise = tow
@@ -483,16 +488,17 @@ final class Manta: Creature {
             // a wing tip down in a turn stays clear of what is under it
             let under = pos.y - w.ground(pos.x, pos.z) - 0.1 * size
             let tilt = asin(clampf(under / (0.45 * size), 0.1, 0.94))
-            // mantas turn at 18 degrees a second, 67 at the most (J Exp Biol 221, 2018)
-            let most: Float = (leg == .bolt ? 1.15 : (w.tank ? 0.6 : 0.3) + 0.4 * smooth(0.5, 2, abs(off))) * (0.5 + 0.5 * min(tilt, 1))
-            yawRate += (clampf(off * 0.8, -most, most) - yawRate) * min(1, dt * 2)
+            // mantas turn at 11 degrees a second, half the time less, and 67 at the most (J Exp Biol 221, 2018)
+            let wide: Float = w.tank ? 0.6 : 0.22 + 0.25 * smooth(0.5, 2, abs(off))
+            let most = (leg == .bolt ? 1 : wide) * (0.5 + 0.5 * min(tilt, 1))
+            yawRate += (clampf(off * 0.6, -most, most) - yawRate) * min(1, dt * 1.2)
             yaw = wrapAngle(yaw + yawRate * dt)
-            pitch += (wantPitch - pitch) * min(1, dt * 1.1)
-            bank += (clampf(yawRate * 1.1, -tilt, tilt) - bank) * min(1, dt * 1.8)
+            pitch += (wantPitch - pitch) * min(1, dt * 0.8)
+            bank += (clampf(yawRate * 1.3, -tilt, tilt) - bank) * min(1, dt * 1.2)
             frame()
         }
         // each stroke drives it on
-        let surge = 1 + 0.06 * flap * sin(2 * beat - 0.9)
+        let surge = 1 + 0.03 * flap * sin(2 * beat - 0.9)
         vel = F * (speed * surge) + V3(0, lift, 0) + world.current
         pos += vel * dt
     }
@@ -576,7 +582,7 @@ final class Manta: Creature {
         let sun = max(0, simd_dot(n, world.light)), eye = max(0, simd_dot(n, norm(cam.pos - p)))
         // light rippling down from the surface, on what faces it
         let ripple = 0.74 + 0.52 * vnoise(p.x * 2.8 + world.time * 0.8, p.z * 2.8 + p.y * 1.5 - world.time * 0.5)
-        let l = (0.2 + 0.5 * sun * ripple + 0.3 * eye + 0.12 * max(0, -n.y)) * (0.55 + 0.6 * mass)
+        let l = (0.2 + 0.5 * sun * ripple + 0.3 * eye + 0.12 * max(0, -n.y)) * (0.7 + 0.45 * mass)
         return min(l, 1) * (0.45 + 0.55 * cam.fog(s.z))
     }
 
@@ -796,9 +802,7 @@ final class Manta: Creature {
     private func back(_ patch: Patch, _ l: Float) -> (UInt8, V3) {
         let x = patch.par.x, a = abs(patch.par.y)
         var tint = lerp(Manta.ink, Manta.slate, smooth(0.1, 0.75, l))
-        if black {
-            tint = tint * 0.72
-        } else if patch.part == Manta.backPart {
+        if !black && patch.part == Manta.backPart {
             // the front of a patch runs back from behind the eye and turns in towards the middle
             let edge = a < 0.1 ? lerp(0.03, 0.085, smooth(0.015, 0.1, a)) : min(0.085 + (a - 0.1) * 1.5, Manta.front(a) - 0.03)
             let shoulder = smooth(0.012, 0.035, a) * smooth(0.31, 0.2, a) * smooth(0, 0.012, edge - x) * smooth(0.12, 0.035, edge - x)
@@ -806,8 +810,9 @@ final class Manta: Creature {
             tint = lerp(tint, Manta.pale, 0.85 * max(shoulder, 0.6 * chevron))
         }
         let e = patch.rim()
-        if e.edge { return (rimGlyph(e.gx, e.gy, round: true), lerp(tint, Manta.steel, 0.5) * (0.55 + 0.5 * l)) }
-        return (fill(l), tint * (0.5 + 0.62 * l))
+        // a black one is known by its outline
+        if e.edge { return (rimGlyph(e.gx, e.gy, round: true), lerp(tint, black ? Manta.pale : Manta.steel, 0.6) * (0.6 + 0.5 * l)) }
+        return (fill(l), tint * ((black ? 0.62 : 0.5) + 0.62 * l))
     }
 
     /// The belly: white, a charcoal band along the trailing edge of each wing, five gill slits a side and its own spots.
@@ -816,7 +821,7 @@ final class Manta: Creature {
         var tint = lerp(Manta.ash, Manta.white, smooth(0.05, 0.6, l))
         if black {
             // a black one keeps a white blaze down the middle
-            tint = lerp(Manta.soot, tint, smooth(0.1, 0.06, a + 0.4 * abs(x + 0.02)))
+            tint = lerp(lerp(Manta.ink, Manta.slate, smooth(0.05, 0.6, l)), tint, smooth(0.15, 0.09, a + 0.45 * abs(x + 0.03)))
         }
         tint = lerp(tint, Manta.soot, 0.6 * smooth(0.78, 0.97, c) * smooth(0.1, 0.25, a))
         tint = lerp(tint, Manta.ash, 0.5 * smooth(0.4, 0.5, a))
@@ -831,8 +836,8 @@ final class Manta: Creature {
             return (ch("o"), Manta.soot * (0.6 + 0.5 * l))
         }
         let e = patch.rim()
-        if e.edge { return (rimGlyph(e.gx, e.gy, round: true), tint * (0.6 + 0.45 * l)) }
-        return (fill(l), tint * (0.5 + 0.6 * l))
+        if e.edge { return (rimGlyph(e.gx, e.gy, round: true), lerp(tint, Manta.pale, black ? 0.6 : 0) * (0.6 + 0.45 * l)) }
+        return (fill(l), tint * ((black ? 0.62 : 0.5) + 0.6 * l))
     }
 }
 
@@ -900,7 +905,7 @@ private struct Waters {
 
     /// How far to either side its middle goes and all of it is still in the picture, or in the tank.
     func side(_ z: Float) -> Float {
-        tank ? max(room.halfWidth(z) - 0.52 * size, 0.04) : max(room.halfWidth(z) - (scene == .water ? 0.55 : 0.25) * size, 0.2)
+        tank ? max(room.halfWidth(z) - 0.52 * size, 0.04) : max(room.halfWidth(z) - 0.25 * size, 0.2)
     }
 
     /// And how far when it leaves the picture: in open water out of it, wings and all.
@@ -908,11 +913,8 @@ private struct Waters {
 
     var depths: ClosedRange<Float> {
         let d = room.depth
-        var lo = d.lowerBound + (tank ? 0.42 : 0.1) * size
-        let hi = d.upperBound - (tank ? 0.42 : 0.3) * size
+        let lo = d.lowerBound + (tank ? 0.42 : 0.1) * size, hi = d.upperBound - (tank ? 0.42 : 0.3) * size
         let mid = (d.lowerBound + d.upperBound) / 2
-        // close up, it keeps to the nearer water
-        if scene == .water { lo = max(lo, min(mid, hi)) }
         return lo <= hi ? lo...hi : mid...mid
     }
 
