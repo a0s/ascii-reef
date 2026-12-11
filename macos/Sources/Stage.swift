@@ -384,7 +384,10 @@ final class StageControls: NSObject {
         heading.font = .boldSystemFont(ofSize: 14)
         let rateRow = row("Frame rate", rateMenu)
         let sceneRow = row("Screen saver", sceneMenu)
-        let shownRow = row("Shown here", shownTabs)
+        // four scenes do not fit beside their label: the tabs go under it, across the panel
+        shownTabs.segmentDistribution = .fillEqually
+        let shownRow = column([NSTextField(labelWithString: "Shown here"), shownTabs], spacing: 6)
+        shownTabs.widthAnchor.constraint(equalTo: shownRow.widthAnchor).isActive = true
         // a creature and how many of it, on one line
         func head(_ box: NSButton, _ menu: NSPopUpButton) -> NSStackView {
             let r = NSStackView(views: [box, NSView(), NSTextField(labelWithString: Panel.count), menu])

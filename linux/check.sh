@@ -50,4 +50,4 @@ grep -q ' cells$' "$tmp/saver.log"
 kill -TERM "$pid"
 wait "$pid"
 pid=
-echo 'OK: three animated scenes, repeatable PNG captures, 30-frame playback and SIGTERM'
+echo 'OK: four animated scenes, repeatable PNG captures, 30-frame playback and SIGTERM'
