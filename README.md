@@ -341,14 +341,22 @@ For each scene on its own:
 - **Crab's legs.** How the crab's legs are drawn: **Strokes**, as lines that
   run along them, or **Outlined**, with an outline and a filling like its
   claws. The default is Strokes.
-- **Camera angle**, **Sun from zenith** and **Waves.** The surface's own, in a
-  block over the animals', turned while the scene runs. The camera angle is
-  how far from straight up the eye looks, from 0° to 55°: at 0° it lies on its
-  back under the surface; the default is 35°. The sun's is how far from
-  straight overhead it stands in the sky, from 0° to 70°; the default is 30°.
-  Waves is how rough the sea is next to the usual, from -100%, all but flat,
-  to +200%. In the settings file they are `tilt`, `sun` and `waves` under
-  `[surface]`.
+- **Camera angle**, **Sun left–right**, **Sun back–ahead** and **Waves.** The
+  surface's own, in a block over the animals', turned while the scene runs.
+  The camera angle is how far from straight up the eye looks, from 0° to 55°:
+  at 0° it lies on its back under the surface; the default is 35°. The sun
+  has two angles, each from -95° to +95°: how far from straight overhead it
+  stands to the right of where the eye looks (below 0° to the left), and how
+  far ahead (below 0° behind); the defaults are 14° and 26°. Past 90° it has
+  set: the rays go, the sky dims, and on its way down its light turns
+  orange. Waves is how rough the sea is next to the usual, from -100%, all but
+  flat, to +200%. In the settings file they are `tilt`, `sunside`, `sunahead`
+  and `waves` under `[surface]`.
+- **Water hue** and **Colour.** The surface's too. The hue turns the water's
+  blues, from -70°, turquoise, to +50°, violet, and leaves the sun its own
+  colour; the default is 0°. Colour is how strong the colours of the water
+  and the sun are next to the usual, from -100%, all greys as by moonlight,
+  to +50%. In the settings file they are `hue` and `vivid`.
 - **Scenery.** What stands or grows in the scene, each of it shown or left
   out: on the reef the **anemone and its mound** and the **red sea fans**, in
   the aquarium the **stones**, the **sea grass** and the **clam**, in the kelp

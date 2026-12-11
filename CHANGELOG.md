@@ -8,10 +8,13 @@
   meets there and shows what it then points at. The humps of the waves gather
   the light into patches with bright edges, and that gathered light comes down
   in rays, which fan out from where the sun stands; manta rays pass overhead,
-  seen from below, and shade the rays under them. Three things about it are
+  seen from below, and shade the rays under them. Several things about it are
   its own to turn, while it runs: the **camera angle**, from straight up to
-  55° off it, the **sun**'s angle from the zenith, and the **waves**, from all
-  but flat to three times the usual (`tilt`, `sun` and `waves` under
+  55° off it, where the **sun** stands, left or right and back or ahead of
+  straight overhead, down to a sunset and past it, and the **waves**, from all
+  but flat to three times the usual; and two for its colours, the **water's
+  hue**, from turquoise to violet, and how strong the **colour** is, down to
+  greys as by moonlight (`tilt`, `sunside`, `sunahead`, `waves`, `hue` and `vivid` under
   `[surface]` in the settings file, `--set surface.tilt=20` on a command
   line). `make surface`, `--scene surface`.
 - A scene now says what it is in one place, as an animal does: its names,

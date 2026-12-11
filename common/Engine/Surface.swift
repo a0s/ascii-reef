@@ -14,12 +14,25 @@ final class Surface: Habitat {
             Place.Knob(key: "tilt", title: "Camera angle",
                        about: "How far from straight up the eye looks: at 0° it lies on its back under the surface.",
                        range: 0...55, usual: 35, step: 1, unit: .degrees),
-            Place.Knob(key: "sun", title: "Sun from zenith",
-                       about: "How far from straight overhead the sun stands in the sky.",
-                       range: 0...70, usual: 30, step: 1, unit: .degrees),
+            Place.Knob(key: "sunside", title: "Sun left–right",
+                       about: "How far from straight overhead the sun stands to the right of where the eye looks, or below "
+                           + "0° to the left: past 90° it has set.",
+                       range: -95...95, usual: 14, step: 1, unit: .degrees),
+            Place.Knob(key: "sunahead", title: "Sun back–ahead",
+                       about: "How far from straight overhead the sun stands ahead, the way the eye looks, or below 0° "
+                           + "behind it: past 90° it has set.",
+                       range: -95...95, usual: 26, step: 1, unit: .degrees),
             Place.Knob(key: "waves", title: "Waves",
                        about: "How rough the sea is next to the usual: at the least it is all but flat.",
                        range: -1...2, usual: 0, step: 0.05, unit: .percent),
+            Place.Knob(key: "hue", title: "Water hue",
+                       about: "Which way the water's blues are turned: towards turquoise and green below 0°, towards violet above it. "
+                           + "The sun keeps its own colour.",
+                       range: -70...50, usual: 0, step: 1, unit: .degrees),
+            Place.Knob(key: "vivid", title: "Colour",
+                       about: "How strong the colours of the water and the sun are next to the usual: at the least it is all "
+                           + "greys, as by moonlight.",
+                       range: -1...0.5, usual: 0, step: 0.05, unit: .percent),
         ])
 
     let seabed: Seabed
@@ -29,7 +42,8 @@ final class Surface: Habitat {
     var movers: [Mover] = []
     /// the floor is behind the eye
     let walkable = false
-    let water = (top: V3(0.006, 0.046, 0.104), deep: V3(0.014, 0.018, 0.080))
+    private static let backdrop = (top: V3(0.006, 0.046, 0.104), deep: V3(0.014, 0.018, 0.080))
+    private(set) var water = Surface.backdrop
     /// the sun as it is under the water, its rays bent towards straight down
     private(set) var light: Light
 
@@ -62,12 +76,24 @@ final class Surface: Habitat {
     /// how far from straight up the eye looks, and from straight overhead the sun stands in the sky; how rough the
     /// sea is, 1 the usual: the place's knobs, turned while it runs
     private var tilt: Float
-    private var zenith: Float
+    private var sunSide: Float
+    private var sunAhead: Float
+    /// how much of the day is left, 1 until the sun is low and 0 once it has set, and how low it stands, 0 to 1
+    private var day: Float = 1
+    private var low: Float = 0
     private var rough: Float = 1
+    /// how far the water's hues are turned, and how strong every colour is, 1 the usual: two more of its knobs
+    private var turn: Float = 0
+    private var vivid: Float = 1
+    /// the colours as those two leave them: the water's by its light, the sun's edge and core, what some of the
+    /// scattered light leans to, a ray near the sun, further off and far from it, and a speck
+    private var inks: [(light: Float, tint: V3)] = Surface.shades
+    private var sunInk = (edge: Surface.sunEdge, core: Surface.sunCore)
+    private var scatterInk = Surface.scatterTint
+    private var rayInk = (near: Surface.rayNear, mid: Surface.rayMid, far: Surface.rayFar)
+    private var speckInk = Surface.speck
     /// the eye has been tilted since the first frame: what is laid out by its cells is laid out anew
     private var tilted = false
-    /// which way round from straight ahead the sun stands
-    private let sunRound: Float
     /// the way to the sun over the water, where its rays have not been bent yet
     private var sunAir = V3(0, 1, 0)
 
@@ -112,7 +138,8 @@ final class Surface: Habitat {
         let knobs = Surface.place.knobs
         let usual = knobs[0].usual * .pi / 180
         tilt = usual
-        zenith = knobs[1].usual * .pi / 180
+        sunSide = knobs[1].usual * .pi / 180
+        sunAhead = knobs[2].usual * .pi / 180
         // the room is the picture at the usual tilt, at the height it is measured at
         wide = 0.95 * tanH * Surface.middle / cos(usual)
         deep = clampf(Surface.middle * (tan(usual) - tan(usual - atan(tanV))), 1.6, 4)
@@ -123,20 +150,20 @@ final class Surface: Habitat {
         cam.cy = Float(grid.rows) / 2
         cam.hazeFrom = 4.8
 
-        sunRound = rng.range(0.3, 0.75) * (rng.uni() < 0.5 ? -1 : 1)
         light = Light(sun: V3(0, 1, 0))
 
         // a swell that runs with the wind, and the chop on it, which runs every way
         let wind = rng.range(0, TAU)
-        let lengths: [Float] = [5.6, 3.8, 2.6, 1.8, 1.25, 0.9, 0.62]
-        let steep: [Float] = [0.07, 0.085, 0.09, 0.085, 0.075, 0.06, 0.05]
+        // many trains, no length a simple share of another: a few of them come round together and show as a pattern
+        let lengths: [Float] = [7.3, 5.6, 4.37, 3.8, 3.07, 2.6, 2.13, 1.8, 1.43, 1.25, 0.9, 0.62]
+        let steep: [Float] = [0.045, 0.055, 0.06, 0.065, 0.065, 0.07, 0.065, 0.065, 0.06, 0.055, 0.05, 0.045]
         // the humps are those of the longer waves: the short ones would break their edges into crumbs
-        let humps: [Float] = [0.5, 0.8, 1, 0.9, 0.45, 0.12, 0]
+        let humps: [Float] = [0.4, 0.6, 0.8, 0.9, 1, 1, 0.9, 0.8, 0.6, 0.4, 0.12, 0]
         var sum: Float = 0
         for k in lengths.indices { sum += pow(steep[k] * TAU / lengths[k] * humps[k], 2) / 2 }
         var all: [Wave] = []
         for (k, length) in lengths.enumerated() {
-            let a = k < 2 ? wind + rng.range(-0.8, 0.8) : rng.range(0, TAU), n = TAU / length
+            let a = k < 3 ? wind + rng.range(-1.1, 1.1) : rng.range(0, TAU), n = TAU / length
             all.append(Wave(kx: n * cos(a), kz: n * sin(a), speed: (0.3 * n).squareRoot(), sx: steep[k] * cos(a),
                             sz: steep[k] * sin(a), hump: steep[k] * n * humps[k] / sum.squareRoot(), phase: rng.range(0, TAU)))
         }
@@ -159,25 +186,68 @@ final class Surface: Habitat {
                 tilt = a
                 tilted = true
             }
-        case "sun":
-            let a = clampf(value, 0, 70) * .pi / 180
-            if a != zenith {
-                zenith = a
+        case "sunside", "sunahead":
+            let a = clampf(value, -95, 95) * .pi / 180
+            if knob == "sunside" ? a != sunSide : a != sunAhead {
+                if knob == "sunside" { sunSide = a } else { sunAhead = a }
                 aim()
             }
         case "waves":
             rough = max(1 + value, 0.04)
+        case "hue":
+            let a = clampf(value, -70, 50) * .pi / 180
+            if a != turn {
+                turn = a
+                mix()
+            }
+        case "vivid":
+            let v = clampf(1 + value, 0, 1.5)
+            if v != vivid {
+                vivid = v
+                mix()
+            }
         default:
             break
         }
     }
 
+    /// The colours as the hue and colour knobs leave them. A hue is turned round the greys and kept half way to as
+    /// light as it was: blue turned to green would else come out far brighter. The sun, the rays by it and the specks
+    /// keep their hue.
+    private func mix() {
+        let grey = V3(0.3, 0.59, 0.11), axis = V3(repeating: 1 / Float(3).squareRoot())
+        let c = cos(turn), s = sin(turn), strong = vivid
+        func strength(_ v: V3) -> V3 {
+            let l = simd_dot(v, grey)
+            return pointwiseMax(lerp(V3(repeating: l), v, strong), .zero)
+        }
+        func turned(_ v: V3) -> V3 {
+            let r = pointwiseMax(v * c + simd_cross(axis, v) * s + axis * (simd_dot(axis, v) * (1 - c)), .zero)
+            let was = simd_dot(v, grey), now = simd_dot(r, grey)
+            return strength(now > 1e-4 ? r * min((was / now).squareRoot(), 2) : r)
+        }
+        // a low sun is orange, and so is the water it floods and the ray by it
+        let ember = V3(1.0, 0.60, 0.28), peach = V3(1.0, 0.78, 0.58)
+        inks = Surface.shades.map { ($0.light, $0.light > 1 ? strength(lerp(turned($0.tint), peach, 0.7 * low)) : turned($0.tint)) }
+        scatterInk = turned(Surface.scatterTint)
+        rayInk = (strength(lerp(Surface.rayNear, peach, 0.75 * low)), turned(Surface.rayMid), turned(Surface.rayFar))
+        sunInk = (strength(lerp(Surface.sunEdge, ember, 0.85 * low)), strength(lerp(Surface.sunCore, peach, 0.8 * low)))
+        speckInk = strength(Surface.speck)
+        water = (turned(Surface.backdrop.top), turned(Surface.backdrop.deep))
+    }
+
     /// The sun where the knob has it: over the water, and bent towards straight down under it; and the eye the
     /// animals' shadows are worked out with, which looks down along its light.
     private func aim() {
-        let ahead = V3(sin(sunRound), 0, -cos(sunRound))
+        // the two angles are how far from overhead it is and which way, as on a map of the sky with the zenith in its middle
+        let zenith = min((sunSide * sunSide + sunAhead * sunAhead).squareRoot(), 1.75)
+        let ahead = norm(V3(sunSide, 0, -sunAhead), V3(0, 0, -1))
         sunAir = ahead * sin(zenith) + V3(0, cos(zenith), 0)
-        let under = sin(zenith) / Surface.eta
+        // once it has set its last light still comes down the way it did from the horizon, and fades
+        let under = sin(min(zenith, .pi / 2)) / Surface.eta
+        day = smooth(1.68, 1.43, zenith)
+        low = smooth(0.95, 1.6, zenith)
+        mix()
         light = Light(sun: ahead * under + V3(0, (1 - under * under).squareRoot(), 0))
         let fwd = -light.toward
         let right = norm(V3(1, 0, 0) - fwd * fwd.x, V3(0, 0, 1))
@@ -240,7 +310,7 @@ final class Surface: Habitat {
         for i in 0..<shade.count { shade.depth[i] = .greatestFiniteMagnitude }
         cast(shade, sunEye)
         cast(buf, cam)
-        let pale = rgb(232, 224, 196)
+        let pale = speckInk
         for s in specks {
             let p = cam.project(s.p)
             if p.z < 0.9 { continue }
@@ -322,7 +392,7 @@ final class Surface: Habitat {
                 let bend = Surface.lens * rough
                 shine[row + c] = through(V3(u, up, back) / long, hx * bend, hz * bend, far: far * long / high)
                 bent[row + c] = hump
-                beam[row + c] = lit * fade * rough
+                beam[row + c] = lit * fade * rough * day
             }
         }
     }
@@ -337,7 +407,9 @@ final class Surface: Habitat {
         guard k > 0 else { return 0.035 }
         let out = ray * Surface.eta + face * (k.squareRoot() - Surface.eta * ci)
         let near = simd_dot(out, sunAir) - 1
-        var l = 0.15 + 0.2 * max(out.y, 0) + 0.95 * exp(near / 0.16) + 3.4 * exp(near / 0.0048)
+        // the sky dims as the sun goes down, the glare round it less
+        var l = (0.15 + 0.2 * max(out.y, 0)) * (0.35 + 0.65 * day) + 0.95 * exp(near / 0.16) * (0.5 + 0.5 * day)
+            + 3.4 * exp(near / 0.0048)
         // less of it comes through where it all but stays in the water, and the longer way down dims it
         l *= min(1, 2.6 * k.squareRoot())
         return l * exp(-0.55 * (far - 1))
@@ -363,15 +435,16 @@ final class Surface: Habitat {
     ]
     /// the sun, the one warm thing in the picture, at its ragged edge and in its middle
     private static let sunEdge = V3(1.00, 0.93, 0.74), sunCore = V3(1.00, 0.98, 0.90)
+    private static let speck = rgb(232, 224, 196)
     /// what one dot in five of a patch is turned towards, the blue of the animals; and a ray by the sun, on its way and
     /// far from it
     private static let scatterTint = V3(0.58, 0.62, 1.00)
     private static let rayNear = V3(0.96, 0.94, 0.84), rayMid = V3(0.36, 0.74, 0.96), rayFar = V3(0.20, 0.44, 0.95)
 
     /// The colour of this much light.
-    @inline(__always) private static func shade(_ l: Float) -> V3 {
-        var a = shades[0]
-        for b in shades.dropFirst() {
+    @inline(__always) private func shade(_ l: Float) -> V3 {
+        var a = inks[0]
+        for b in inks.dropFirst() {
             if l < b.light { return lerp(a.tint, b.tint, clamp01((l - a.light) / (b.light - a.light))) }
             a = b
         }
@@ -395,7 +468,7 @@ final class Surface: Habitat {
             let much = l * (0.85 + 0.3 * smooth(-0.5, 1, h))
             if hash01(at.c, at.r) < 0.12 + 0.76 * smooth(1.25, 3.0, much) {
                 let g: UInt8 = much > 3.1 ? ch("@") : (much > 2.5 ? ch("#") : (much > 1.9 ? ch("*") : ch("+")))
-                return (g, lerp(Surface.sunEdge, Surface.sunCore, smooth(1.25, 3.0, much)) * min(0.72 + 0.1 * much, 1))
+                return (g, lerp(sunInk.edge, sunInk.core, smooth(1.25, 3.0, much)) * min(0.72 + 0.1 * much, 1))
             }
         }
         let edge = (h > 0) != (bent[right] > level) || (h > 0) != (bent[under] > level)
@@ -412,16 +485,16 @@ final class Surface: Habitat {
             let gx = bent[right] - bent[left], gy = (bent[above] - bent[under]) / cam.aspect
             let sx = sun.x - Float(c) - 0.5, sy = (Float(r) + 0.5 - sun.y) * cam.aspect
             let facing = -(gx * sx + gy * sy) / ((gx * gx + gy * gy) * (sx * sx + sy * sy) + 1e-9).squareRoot()
-            return (g, Surface.shade(water * (1 + 0.45 * facing) + 0.07 * facing) * (0.7 + 0.3 * lit))
+            return (g, shade(water * (1 + 0.45 * facing) + 0.07 * facing) * (0.7 + 0.3 * lit))
         }
         let grain = hash01(at.c * 5 + 2, at.r * 3 + 7)
         let dense = (0.14 + 0.62 * lit) * smooth(0, 1.1, h)
         guard grain < dense else { return (0, .zero) }
         // each dot of a water of its own, a little lighter or deeper than the patch
         let pick = hash01(at.c * 3 + 11, at.r * 7 + 5)
-        let own = Surface.shade(min(water * (0.6 + pick), 1.1))
+        let own = shade(min(water * (0.6 + pick), 1.1))
         return (grain < 0.3 * dense ? ch(":") : ch("."),
-                (pick < 0.22 ? lerp(own, Surface.scatterTint, 0.5) : own) * (0.6 + 0.4 * lit))
+                (pick < 0.22 ? lerp(own, scatterInk, 0.5) : own) * (0.6 + 0.4 * lit))
     }
 
     /// The sun's light in the water, where the ray of a cell crosses more of it than the water has of itself. All of
@@ -444,8 +517,7 @@ final class Surface: Habitat {
         let inten = gathered * steepness * unshaded(c, r)
         guard inten > 0.03 else { return (0, .zero) }
         let far = smooth(0, 0.55 * Float(grid.cols), off)
-        let tint = far < 0.3 ? lerp(Surface.rayNear, Surface.rayMid, far / 0.3)
-            : lerp(Surface.rayMid, Surface.rayFar, (far - 0.3) / 0.7)
+        let tint = far < 0.3 ? lerp(rayInk.near, rayInk.mid, far / 0.3) : lerp(rayInk.mid, rayInk.far, (far - 0.3) / 0.7)
         return (strokeGlyph(dx, dy), tint * min(0.38 + 1.1 * inten, 1.15))
     }
 
