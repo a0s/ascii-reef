@@ -54,7 +54,7 @@ struct Opts {
 let usage = """
 asciireef - the ASCII Reef screen saver, in a terminal
 
-  asciireef [--settings FILE] [--scene \(SceneChoice.allCases.map(\.rawValue).joined(separator: "|"))] [--fps 30|60] [--no-hud] [--seed N]
+  asciireef [--settings FILE] [--scene \(SceneChoice.allCases.map(\.rawValue).joined(separator: "|"))] [--fps 30|60|0] [--no-hud] [--seed N]
             [--fish 0-9] [--crabs 0-9] [--jellies 0-9] [--lowest 0..1] [--outlined]
             [--hide anemone,fans,stones,grass,clam,kelp] [--aspect H/W] [--256] [--tolerance 0-32]
             [--saver [--dpad-note FILE]]
@@ -106,7 +106,10 @@ func parseOpts() -> Opts {
             if name == "kelp" { name = "forest" }
             guard SceneChoice(rawValue: name) != nil else { fail("unknown scene \(name)") }
             o.scene = name
-        case "--fps": o.fps = int(5, 60)
+        case "--fps":
+            let n = int(0, 60)
+            guard n == 0 || n >= 5 else { fail("--fps takes 0 (unlimited) or 5...60, not \(n)") }
+            o.fps = n
         case "--settings": o.settings = value()
         case "--check-settings": o.checkSettings = true
         case "--no-hud": o.hud = false
@@ -633,7 +636,9 @@ func runLive(_ o: Opts) -> Int32 {
     var day = DayKeeper()
     var pointer = PointerWatch(quietUntil: now() + 1)
     var edgeAt = 0.0, edgeSent = UInt32.max
-    let frame = 1 / Double(o.fps ?? prefs.fps)
+    // unlimited: as fast as the terminal takes the frames, which no screen shows faster than 120 a second
+    let rate = o.fps ?? prefs.fps
+    let frame = 1 / Double(rate == 0 ? 120 : rate)
 
     func step(_ by: Int) {
         guard stand == nil else { rebuild = true; return }
@@ -717,6 +722,7 @@ func runLive(_ o: Opts) -> Int32 {
         last = t
         s.showHUD = hud || stand != nil
         s.fps = shownFps
+        s.keepUp(with: 1 / frame)
         if let st = stand { s.hudText = st.help + "  [r] start over  [q] quit" }
         cast.apply(to: s)
         day.keep(s, at: t)

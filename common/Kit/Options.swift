@@ -310,8 +310,10 @@ struct Preferences: Equatable {
     /// Wide on purpose, to play with: the renderer stops at characters 2 pixels
     /// wide, and a scene needs a few dozen columns to be one.
     static let charSizes: ClosedRange<Float> = 0.05...2
-    /// how many frames a second there are to choose from
-    static let rates = [30, 60]
+    /// how many frames a second there are to choose from; 0 is as many as the display shows
+    static let rates = [30, 60, 0]
+
+    static func rateTitle(_ rate: Int) -> String { rate == 0 ? "Unlimited" : "\(rate) fps" }
 
     static let fields: [Field<Preferences>] = [
         Field(key: "scene", doc: "Which scene: " + SceneChoice.allCases.map(\.rawValue).joined(separator: ", ")
@@ -324,7 +326,7 @@ struct Preferences: Equatable {
         .flag("hud", "Show the status line in the corner.", \.hud),
         .number("charSize", "The size of the characters next to the default: 0.5 half as large, for a finer grid; 2 twice.",
                 charSizes, \.charSize),
-        Field(key: "fps", doc: "Frames a second: 30 or 60.", kind: .wholes(rates), get: { .whole($0.fps) }) { p, v in
+        Field(key: "fps", doc: "Frames a second: 30 or 60, or 0 for as many as the display shows.", kind: .wholes(rates), get: { .whole($0.fps) }) { p, v in
             if let d = v.double, d.isFinite, rates.contains(Int(min(max(d, -1e6), 1e6))) { p.fps = Int(d) }
         },
         .whole("idleMinutes", "Linux: minutes with nothing touched before the screen saver starts, 0 never (macOS sets this in System Settings).",

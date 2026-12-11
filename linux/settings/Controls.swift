@@ -129,7 +129,7 @@ final class Controls {
     private let hudBox = check("Show the status line")
     private let charSize = Knob("Character size", Double(Preferences.charSizes.lowerBound)...Double(Preferences.charSizes.upperBound),
                                 step: 0.05) { String(format: "%.0f%%", $0 * 100) }
-    private let rateMenu = dropDown(Preferences.rates.map { "\($0) fps" })
+    private let rateMenu = dropDown(Preferences.rates.map(Preferences.rateTitle))
     private let sceneMenu = dropDown(SceneChoice.allCases.map(\.title))
     /// how long nothing is touched before the idle service starts it
     private static let waits = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 0]

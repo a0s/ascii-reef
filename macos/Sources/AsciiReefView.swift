@@ -35,6 +35,11 @@ public final class AsciiReefView: ScreenSaverView {
     /// the scene a random choice came to, for as long as this run of the saver lasts
     private var drawn = AsciiReefView.anyScene()
     private var stage: Stage?
+    /// frames a second as chosen, 0 for as many as the display shows: those come from `pace`
+    private var rate = 30
+    private var pace: DisplayPace?
+    private var pacedAt: CFTimeInterval = 0
+    private var owed = false
     private static let live = NSHashTable<AsciiReefView>.weakObjects()
     private var startedAt: CFTimeInterval = 0
     private var dismissedAt: CFTimeInterval?
@@ -57,10 +62,11 @@ public final class AsciiReefView: ScreenSaverView {
         DistributedNotificationCenter.default().removeObserver(self)
         if holdsMusic { Music.shared.release() }
         stage?.close()
+        pace?.stop()
     }
 
     private func setUp() {
-        animationTimeInterval = 1 / Double(Settings.fps)
+        animationTimeInterval = 1 / Double(Settings.fps == 0 ? 60 : Settings.fps)
         wantsLayer = true
         AsciiReefView.live.add(self)
         log.info("view \(Int(self.bounds.width))x\(Int(self.bounds.height)) in \(ProcessInfo.processInfo.processName, privacy: .public)[\(getpid())]")
@@ -104,6 +110,8 @@ public final class AsciiReefView: ScreenSaverView {
         super.stopAnimation()
         log.info("stop \(Int(self.bounds.width))x\(Int(self.bounds.height))")
         stage?.close()
+        pace?.stop()
+        pace = nil
         musicPending = false
         if holdsMusic {
             holdsMusic = false
@@ -132,7 +140,20 @@ public final class AsciiReefView: ScreenSaverView {
 
     private func readOptions() {
         // a view that is running takes the new pace as it is set
-        animationTimeInterval = 1 / Double(Settings.fps)
+        rate = Settings.fps
+        if rate == 0 {
+            // the host's own frames go on at 60, for when the display link is not heard from
+            animationTimeInterval = 1 / 60
+            if pace == nil {
+                let p = DisplayPace(view: self) { [weak self] in self?.pacedFrame() }
+                p.start()
+                pace = p
+            }
+        } else {
+            pace?.stop()
+            pace = nil
+            animationTimeInterval = 1 / Double(rate)
+        }
         showHUD = Settings.hud
         charSize = Settings.charSize
         choice = Settings.scene
@@ -172,8 +193,18 @@ public final class AsciiReefView: ScreenSaverView {
         guard !stopped else { return }
         watchForDismissal()
         guard !dormant else { return }
+        if pace != nil && CACurrentMediaTime() - pacedAt < 0.1 { return }
         drawFrame()
     }
+
+    private func pacedFrame() {
+        guard !stopped, !dormant else { return }
+        pacedAt = CACurrentMediaTime()
+        drawFrame()
+    }
+
+    /// how long a frame is meant to take
+    private var period: Double { rate == 0 ? 1 / (pace?.hz ?? 60) : 1 / Double(rate) }
 
     private static func isRunning(_ bundleID: String) -> Bool {
         !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
@@ -242,6 +273,7 @@ public final class AsciiReefView: ScreenSaverView {
         // a frame that is not ready when the next is due is not waited for: that one is left out
         if busy {
             AsciiReefView.missedOne()
+            owed = pace != nil
             return
         }
         if musicPending {
@@ -268,13 +300,14 @@ public final class AsciiReefView: ScreenSaverView {
         lastFrame = now
         scene.showHUD = showHUD && !isThumbnail
         scene.fps = canvas.fps
+        scene.keepUp(with: 1 / period)
         options.apply(to: scene)
         guard let frame = canvas.next() else { return }
         busy = true
         if AsciiReefView.apart {
             // what they take apart is more than they would take together, so this is on the safe side
             let all = AsciiReefView.live.allObjects.filter { !$0.dormant }.reduce(0) { $0 + $1.took }
-            if all < 0.5 * animationTimeInterval { AsciiReefView.apart = false }
+            if all < 0.5 * period { AsciiReefView.apart = false }
         }
         day.keep(scene, at: CACurrentMediaTime())
         (AsciiReefView.apart ? alone : AsciiReefView.together).async { [weak self] in
@@ -289,6 +322,11 @@ public final class AsciiReefView: ScreenSaverView {
                 self.took = took
                 // not if the scene was dropped or changed meanwhile
                 if drawn, self.scene === scene, canvas.present(frame) { self.framesDrawn += 1 }
+                // as fast as the display draws: one that came while this was drawn is begun now, not a frame later
+                if self.owed {
+                    self.owed = false
+                    if !self.stopped && !self.dormant { self.drawFrame() }
+                }
             }
         }
     }

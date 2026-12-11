@@ -60,8 +60,9 @@ goes over the file.
 ## Options
 
 `asciireef --help` lists them: `--scene reef|aquarium|forest|random` (random is
-the default, as in the screen saver), `--fps 30|60`, `--no-hud`, `--fish`,
-`--crabs` and `--jellies` (0 to 9), `--lowest`, `--outlined`,
+the default, as in the screen saver), `--fps 30|60|0` (0: as fast as the
+terminal takes the frames, at most 120), `--no-hud`, `--fish`, `--crabs` and
+`--jellies` (0 to 9), `--lowest`, `--outlined`,
 `--hide anemone,fans,stones,grass,clam,kelp`, `--seed`, and `--aspect` for the
 height of a cell over its width when the terminal does not report its pixel
 size. `--dump` prints frames as text, or in colour with `--ansi`, without a

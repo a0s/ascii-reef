@@ -168,7 +168,13 @@ final class Display {
 
     deinit { viewer_destroy(handle) }
 
-    func draw(options: Options, prefs: Preferences, dt: Float, fps: Float) throws -> Bool {
+    /// frames a second its display shows, 60 when it does not say
+    var refresh: Double {
+        let hz = viewer_refresh(handle)
+        return hz > 0 ? Double(hz) : 60
+    }
+
+    func draw(options: Options, prefs: Preferences, dt: Float, fps: Float, hz: Double) throws -> Bool {
         guard viewer_select(handle) else { throw Failure("could not activate display") }
         var w: Int32 = 0, h: Int32 = 0
         viewer_size(&w, &h)
@@ -186,6 +192,7 @@ final class Display {
         }
         guard let scene else { return false }
         scene.fps = fps
+        scene.keepUp(with: hz)
         if options.snapshot == nil {
             day.keep(scene, at: Double(DispatchTime.now().uptimeNanoseconds) / 1e9)
             scene.advance(dt)
@@ -254,18 +261,25 @@ func run(_ options: Options) throws {
         else { fputs("ascii-reef: missing ambient.m4a next to the executable\n", stderr) }
     }
 
-    let frame = 1 / Double(prefs.fps)
+    // unlimited: as fast as the fastest display shows
+    func rate() -> Double { prefs.fps == 0 ? displays.map(\.refresh).max() ?? 60 : Double(prefs.fps) }
+    var hz = rate()
+    var frame = 1 / hz
     func now() -> Double { ProcessInfo.processInfo.systemUptime }
     var last = now() - frame, sampleStart = now(), fps: Float = 0
     var total = 0, sampled = 0
     while true {
         let event = viewer_events()
         if event == REEF_QUIT { break }
-        if event == REEF_DISPLAYS_CHANGED && options.saver { try syncDisplays() }
+        if event == REEF_DISPLAYS_CHANGED && options.saver {
+            try syncDisplays()
+            hz = rate()
+            frame = 1 / hz
+        }
         let start = now()
         var shown = false
         for view in displays {
-            if try view.draw(options: options, prefs: prefs, dt: Float(start - last), fps: fps) { shown = true }
+            if try view.draw(options: options, prefs: prefs, dt: Float(start - last), fps: fps, hz: hz) { shown = true }
         }
         last = start
         if shown {
