@@ -15,7 +15,7 @@ sand around it and a moon jellyfish drifts overhead.
 In the aquarium the crab has a small sea-water tank to itself: sea grass, a
 giant clam, a stone to climb on, air bubbling up. In the kelp forest jellyfish
 drift in open water between tall, taut stems of kelp. Under the surface you lie
-on the sea floor and look straight up: the sun through the waves, its light
+on the sea floor and look up: the sun through the waves, its light
 coming down in rays, and manta rays passing overhead.
 
 **[See it running in your browser](https://ascii-reef.github.io/)**: the
@@ -341,6 +341,14 @@ For each scene on its own:
 - **Crab's legs.** How the crab's legs are drawn: **Strokes**, as lines that
   run along them, or **Outlined**, with an outline and a filling like its
   claws. The default is Strokes.
+- **Camera angle**, **Sun from zenith** and **Waves.** The surface's own, in a
+  block over the animals', turned while the scene runs. The camera angle is
+  how far from straight up the eye looks, from 0° to 55°: at 0° it lies on its
+  back under the surface; the default is 35°. The sun's is how far from
+  straight overhead it stands in the sky, from 0° to 70°; the default is 30°.
+  Waves is how rough the sea is next to the usual, from -100%, all but flat,
+  to +200%. In the settings file they are `tilt`, `sun` and `waves` under
+  `[surface]`.
 - **Scenery.** What stands or grows in the scene, each of it shown or left
   out: on the reef the **anemone and its mound** and the **red sea fans**, in
   the aquarium the **stones**, the **sea grass** and the **clam**, in the kelp

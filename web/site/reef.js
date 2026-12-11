@@ -101,7 +101,9 @@ export function loadEngine(url) {
         const keys = text(x.reef_keys());
         // every species as the options windows lay it out
         const species = JSON.parse(text(x.reef_species()));
-        return { x, fields: Object.fromEntries(keys.split(' ').map((key, i) => [key, i])), species };
+        // and the knobs of each scene's own place
+        const places = x.reef_places ? JSON.parse(text(x.reef_places())) : [];
+        return { x, fields: Object.fromEntries(keys.split(' ').map((key, i) => [key, i])), species, places };
     })();
     return engine;
 }
@@ -141,11 +143,12 @@ function atlas(cw, ch) {
 
 /// One scene on one canvas.
 export class Tank {
-    constructor(canvas, { x, fields, species = [] }, { kind = 'reef', charSize = 1, hidden = [], maxScale = 2, options = {} } = {}) {
+    constructor(canvas, { x, fields, species = [], places = [] }, { kind = 'reef', charSize = 1, hidden = [], maxScale = 2, options = {} } = {}) {
         this.canvas = canvas;
         this.x = x;
         this.fields = fields;
         this.species = species;
+        this.places = places;
         this.kind = kind;
         this.charSize = charSize;
         this.hidden = new Set(hidden);

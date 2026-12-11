@@ -28,7 +28,7 @@ enum Settings {
         var all: [String: Any] = [:]
         for f in Preferences.fields { all[f.key] = f.get(values).any }
         for kind in SceneKind.shown {
-            for (key, value) in values.options(for: kind).saved { all[kind.plistKey(key)] = value }
+            for (key, value) in values.options(for: kind).saved(in: kind) { all[kind.plistKey(key)] = value }
         }
         return all
     }

@@ -27,7 +27,10 @@ func goldenTexts() -> [(name: String, text: String)] {
     for kind in SceneKind.shown {
         if let o = optionSets(of: kind).first(where: { $0.name == "full" })?.options { full.set(o, for: kind) }
     }
-    let plist = Preferences.fields.map(\.key) + SceneKind.shown.flatMap { kind in keys.map { kind.plistKey($0) } }
+    // each scene's own keys: what every scene has, then the knobs of its place
+    let plist = Preferences.fields.map(\.key) + SceneKind.shown.flatMap { kind in
+        SceneOptions.fields(for: kind).map(\.key).filter { !added.contains($0) }.map { kind.plistKey($0) }
+    }
     return [("settings-default.toml", without(SettingsFile.render(Preferences()))),
             ("settings-full.toml", without(SettingsFile.render(full))),
             ("plist-keys.txt", plist.joined(separator: "\n") + "\n"),
@@ -177,6 +180,103 @@ func checkFlags() {
     expect((try? f.take("--frobnicate", &none)) == false, "a flag of nobody's is taken")
 }
 
+/// The knobs of each scene's own place: every one has a key no other option of its scene has, a sentence and a usual
+/// value within its range; it is kept within that range, and at its usual when it is given no number; the settings
+/// file, `--print-options` and `--set` have it in its own scene and in no other; and the windows have a slider for it.
+/// Returns how many knobs there are.
+func checkPlaces() -> Int {
+    var count = 0
+    var changed = Preferences()
+    for kind in SceneKind.shown {
+        let knobs = kind.place.knobs
+        count += knobs.count
+        let keys = SceneOptions.fields(for: kind).map(\.key)
+        expect(Set(keys).count == keys.count, "\(kind): an option's key is used twice: \(keys)")
+        expect(keys.count == SceneOptions.fields.count + knobs.count, "\(kind) has \(keys.count) options for \(knobs.count) knobs")
+        var o = changed.options(for: kind)
+        for (i, k) in knobs.enumerated() {
+            expect(k.key.count >= 3 && k.key.count <= 12 && k.key.allSatisfy { $0 >= "a" && $0 <= "z" },
+                   "\(kind): the knob \(k.key) is not 3...12 lower-case letters")
+            expect(k.title.count > 2 && k.about.count > 5, "\(kind): the knob \(k.key) says nothing about itself")
+            expect(k.range.contains(k.usual) && k.step > 0 && k.range.lowerBound < k.range.upperBound,
+                   "\(kind): the knob \(k.key) has no usual value in a range of its own")
+            expect(!Preferences.fields.contains { $0.key == k.key }, "\(kind): the knob \(k.key) has the key of a setting of the saver")
+            var t = SceneOptions()
+            expect(t.value(of: k) == k.usual, "\(kind): \(k.key) is \(t.value(of: k)) before anyone turns it")
+            for (given, kept) in [(k.range.upperBound + 1e6, k.range.upperBound), (k.range.lowerBound - 1e6, k.range.lowerBound),
+                                  (Float.nan, k.usual), (Float.infinity, k.usual)] {
+                t.set(given, for: k)
+                expect(t.value(of: k) == kept, "\(kind): \(k.key) given \(given) is \(t.value(of: k)), not \(kept)")
+            }
+            t.set(k.usual, for: k)
+            expect(t == SceneOptions(), "\(kind): \(k.key) at its usual is kept as if it were not")
+            // an end of its range that is not its usual, for the file to read back
+            o.set(k.usual == k.range.upperBound || (i % 2 == 0 && k.usual != k.range.lowerBound) ? k.range.lowerBound : k.range.upperBound,
+                  for: k)
+        }
+        changed.set(o, for: kind)
+        let turns = Panel.settings.first { $0.kind == kind }?.turns ?? []
+        expect(turns.map(\.key) == knobs.map(\.key), "\(kind): the windows have sliders for \(turns.map(\.key)), not for its knobs")
+        for (t, k) in zip(turns, knobs) {
+            var p = SceneOptions()
+            t.put(&p, k.range.upperBound)
+            expect(t.get(p) == k.range.upperBound && p.value(of: k) == k.range.upperBound && t.shows(k.usual) == k.shows(k.usual),
+                   "\(kind): the slider of \(k.key) does not set it")
+        }
+    }
+    let back = SettingsFile.parse(SettingsFile.render(changed))
+    expect(back.problems.isEmpty && back.values == changed, "the places' knobs do not read back from the settings file: \(back.problems)")
+
+    // a knob is in the section, the listing and the property list of its own scene, and of no other
+    let text = SettingsFile.render(changed)
+    var section = "", lines: [String: Set<String>] = [:]
+    for line in text.split(separator: "\n") where !line.hasPrefix("#") {
+        if line.hasPrefix("[") { section = String(line.dropFirst().dropLast()) }
+        else if let eq = line.range(of: " = ") { lines[section, default: []].insert(String(line[..<eq.lowerBound])) }
+    }
+    for kind in SceneKind.shown {
+        let own = Set(kind.place.knobs.map(\.key))
+        for other in SceneKind.shown {
+            let has = Set(other.place.knobs.map(\.key))
+            let listed = Set(changed.options(for: other).listing(in: other).split(separator: "\n").compactMap { $0.split(separator: " ").first.map(String.init) })
+            for key in own {
+                expect((lines[other.rawValue] ?? []).contains(key) == has.contains(key),
+                       "\(key) of \(kind) is \(has.contains(key) ? "not " : "")in [\(other)] of the settings file")
+                expect(listed.contains(key) == has.contains(key), "\(key) of \(kind) is \(has.contains(key) ? "not " : "")listed for \(other)")
+                expect((changed.options(for: other).saved(in: other)[key] != nil) == has.contains(key),
+                       "\(key) of \(kind) is \(has.contains(key) ? "not " : "")saved for \(other)")
+            }
+        }
+    }
+
+    // read from a file, one out of its range is the nearest it can be and is reported; one of another scene is unknown
+    for kind in SceneKind.shown {
+        guard let k = kind.place.knobs.first else { continue }
+        let far = SettingsFile.parse("[\(kind.rawValue)]\n\(k.key) = 1e30\n")
+        expect(far.problems.count == 1 && far.values.options(for: kind).value(of: k) == k.range.upperBound,
+               "\(kind): \(k.key) far out of its range is \(far.values.options(for: kind).value(of: k)): \(far.problems)")
+        for other in SceneKind.shown where !other.place.knobs.contains(where: { $0.key == k.key }) {
+            let lost = SettingsFile.parse("[\(other.rawValue)]\n\(k.key) = \(k.usual)\n")
+            expect(lost.problems.count == 1 && lost.values == Preferences(), "\(k.key) of \(kind) is read in [\(other)]")
+            var f = SceneFlags(), rest = ["\(other.rawValue).\(k.key)=\(k.usual)"]
+            expect((try? f.take("--set", &rest)) == nil, "--set \(other.rawValue).\(k.key) is taken")
+        }
+        // on a command line: with its scene in front or without, and never out of its range
+        let to = k.usual == k.range.lowerBound ? k.range.upperBound : k.range.lowerBound
+        for name in ["\(kind.rawValue).\(k.key)", k.key] {
+            var f = SceneFlags(), rest = ["\(name)=\(to)"]
+            expect((try? f.take("--set", &rest)) == true, "--set \(name)=\(to) is not taken")
+            var p = Preferences()
+            f.apply(to: &p)
+            expect(p.options(for: kind).value(of: k) == to, "--set \(name)=\(to) leaves it at \(p.options(for: kind).value(of: k))")
+            for other in SceneKind.shown where other != kind { expect(p.options(for: other) == Preferences().options(for: other), "--set \(name) changes \(other)") }
+        }
+        var f = SceneFlags(), rest = ["\(kind.rawValue).\(k.key)=\(k.range.upperBound + 1000)"]
+        expect((try? f.take("--set", &rest)) == nil, "--set takes \(k.key) out of its range")
+    }
+    return count
+}
+
 /// `build/check fields`: every key the macOS property list can hold, a line each, for `reefctl`: the key, what it is
 /// (flag, whole LO HI, wholes A,B, number LO HI, word A,B, words A,B) and its default, with tabs between.
 func printFields() {
@@ -205,6 +305,8 @@ func printFields() {
     for kind in SceneKind.shown {
         let o = defaults.options(for: kind)
         let here = Scenery.allCases.filter { $0.scene == kind }.map(\.rawValue)
-        for f in SceneOptions.fields { print(line(kind.plistKey(f.key), f.kind, f.get(o), words: f.key == "hidden" ? here : nil)) }
+        for f in SceneOptions.fields(for: kind) {
+            print(line(kind.plistKey(f.key), f.kind, f.get(o), words: f.key == "hidden" ? here : nil))
+        }
     }
 }

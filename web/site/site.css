@@ -496,6 +496,9 @@ h2 em { color: var(--coral); }
 }
 .panel > .row { padding-top: 6px; }
 .row .segments, .row select { grid-column: 2 / -1; justify-self: end; }
+/* four scenes do not fit beside their name: the buttons go under it */
+.row.stack { grid-template-columns: minmax(0, 1fr); row-gap: 7px; padding-bottom: 6px; }
+.row.stack .segments { grid-column: 1; justify-self: start; max-width: 100%; flex-wrap: wrap; }
 .row.end { display: flex; justify-content: flex-end; padding-top: 14px; }
 .row .name { color: var(--dim); }
 .row output { text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; }
@@ -728,7 +731,8 @@ details[open] > :not(summary) { animation: surface 0.4s var(--ease); }
 @media (max-width: 420px) {
   .tabs { grid-template-columns: minmax(0, 1fr); }
   .lang summary span { display: none; }
-  .segments button { padding: 8px 11px; }
+  .segments { flex-wrap: wrap; justify-content: center; max-width: 100%; border-radius: 18px; }
+  .segments button { padding: 8px 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

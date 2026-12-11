@@ -57,6 +57,37 @@ enum Panel {
         }
     }
 
+    /// A slider of the place itself: one of its knobs, with no spread under it.
+    struct Turn {
+        let key: String
+        let title: String
+        let tip: String
+        let range: ClosedRange<Float>
+        let step: Float
+        let shows: (Float) -> String
+        let get: (SceneOptions) -> Float
+        let put: (inout SceneOptions, Float) -> Void
+    }
+
+    /// The knobs of a scene's own place, in a block of their own over the animals': none for most scenes.
+    struct Setting {
+        let kind: SceneKind
+        let turns: [Turn]
+        var title: String { kind.place.title }
+    }
+
+    /// Those scenes that have any, in the order of the tabs.
+    static var settings: [Setting] {
+        SceneKind.shown.compactMap { kind in
+            let knobs = kind.place.knobs
+            guard !knobs.isEmpty else { return nil }
+            return Setting(kind: kind, turns: knobs.map { k in
+                Turn(key: k.key, title: k.title, tip: k.about, range: k.range, step: k.step, shows: k.shows,
+                     get: { $0.value(of: k) }, put: { $0.set($1, for: k) })
+            })
+        }
+    }
+
     static let count = "How many"
     static let spread = "Spread"
     static let spreads = SceneOptions.spreads

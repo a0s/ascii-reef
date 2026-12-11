@@ -117,6 +117,8 @@ struct SceneOptions: Equatable {
     var hidden: Set<Scenery> = []
     /// the species in common/Creatures, by key: only those not as `SpeciesOptions()` has them
     private(set) var cast: [String: SpeciesOptions] = [:]
+    /// the place's own knobs, by key: only those not at their usual
+    private(set) var turned: [String: Float] = [:]
 
     private static let spread = "How far they are from one another in this, either way: 0 all alike, 0.5 the most."
     private static let size = "Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice."
@@ -138,8 +140,27 @@ struct SceneOptions: Equatable {
         set(o, for: species)
     }
 
+    /// What one of a place's knobs is set to.
+    func value(of knob: Place.Knob) -> Float { turned[knob.key] ?? knob.usual }
+
+    /// Kept within the knob's range, and not at all when it is the usual; what is not a number is the usual.
+    mutating func set(_ value: Float, for knob: Place.Knob) {
+        let v = value.isFinite ? min(max(value, knob.range.lowerBound), knob.range.upperBound) : knob.usual
+        turned[knob.key] = v == knob.usual ? nil : v
+    }
+
     /// The options every scene has, then those of each added species.
     static var fields: [Field<SceneOptions>] { builtIn + Creatures.added.flatMap { fields(of: $0.species) } }
+
+    /// The options of one scene: what every scene has, then the knobs of the place itself.
+    static func fields(for kind: SceneKind) -> [Field<SceneOptions>] { fields + kind.place.knobs.map(field(of:)) }
+
+    private static func field(of k: Place.Knob) -> Field<SceneOptions> {
+        Field(key: k.key, doc: k.about, kind: .number(Double(k.range.lowerBound)...Double(k.range.upperBound)),
+              get: { .number(Double($0.value(of: k))) }) { o, v in
+            if let d = v.double { o.set(Float(d), for: k) }
+        }
+    }
 
     /// What every scene has whatever has been added: the options of the animals that came with the project, and
     /// what stands or grows there.
@@ -155,21 +176,25 @@ struct SceneOptions: Equatable {
         },
     ]
 
-    /// Whatever `source` has a value for replaces what is here.
-    mutating func take(_ source: (String) -> Any?) {
-        for f in SceneOptions.fields { if let v = Stored(source(f.key)) { f.put(&self, v) } }
+    /// Whatever `source` has a value for replaces what is here: the options of the scene `kind`.
+    mutating func take(in kind: SceneKind, _ source: (String) -> Any?) {
+        for f in SceneOptions.fields(for: kind) { if let v = Stored(source(f.key)) { f.put(&self, v) } }
     }
 
-    /// Every option as `key = value`, a line each, as a front end's `--print-options` shows what its flags made.
-    var listing: String { SceneOptions.fields.map { "\($0.key) = \($0.get(self).any)" }.joined(separator: "\n") }
+    /// Every option of the scene `kind` as `key = value`, a line each, as a front end's `--print-options` shows what
+    /// its flags made.
+    func listing(in kind: SceneKind) -> String {
+        SceneOptions.fields(for: kind).map { "\($0.key) = \($0.get(self).any)" }.joined(separator: "\n")
+    }
 
-    var saved: [String: Any] {
+    func saved(in kind: SceneKind) -> [String: Any] {
         var all: [String: Any] = [:]
-        for f in SceneOptions.fields { all[f.key] = f.get(self).any }
+        for f in SceneOptions.fields(for: kind) { all[f.key] = f.get(self).any }
         return all
     }
 
     func apply(to scene: ReefScene) {
+        for k in scene.kind.place.knobs { scene.set(k.key, to: value(of: k)) }
         for type in Creatures.all {
             let s = type.species
             guard let t = scene.troupe(s.key) else { continue }
@@ -384,7 +409,7 @@ struct Preferences: Equatable {
         for f in Preferences.fields { if let v = Stored(source(nil, f.key)) { f.put(&self, v) } }
         for kind in SceneKind.shown {
             var o = options(for: kind)
-            o.take { source(kind, $0) }
+            o.take(in: kind) { source(kind, $0) }
             set(o, for: kind)
         }
     }

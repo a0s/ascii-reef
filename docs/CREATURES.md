@@ -109,7 +109,7 @@ Where it may be:
 
 - what it is: `hasFloor` (a floor in the picture to stand on: not in the kelp forest, nor in the close-up in open
   water, nor under the surface), `enclosed` and `tank` (a tank, with glass and a surface: how far to either side the
-  glass is, and its depths), `fromBelow` (the eye lies on the floor and looks straight up: see below), `depth` (the
+  glass is, and its depths), `fromBelow` (the eye lies on the floor and looks up from under the animals: see below), `depth` (the
   depths, z, a swimmer has; the eye looks towards lower z), `floorDepth` (those a walker has), `eye`, `landmarks`
   (below);
 - heights and widths: `floor(x, z)` (the sand, or where it is out of sight the lowest height in the picture),

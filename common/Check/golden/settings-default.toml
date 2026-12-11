@@ -405,3 +405,15 @@ weightSpread = 0
 # a list of any of "anemone", "fans", "stones", "grass", "clam", "kelp"; default [].
 hidden = []
 
+# How far from straight up the eye looks: at 0° it lies on its back under the surface.
+# a number from 0 to 55; default 35.
+tilt = 35
+
+# How far from straight overhead the sun stands in the sky.
+# a number from 0 to 70; default 30.
+sun = 30
+
+# How rough the sea is next to the usual: at the least it is all but flat.
+# a number from -1 to 2; default 0.
+waves = 0
+

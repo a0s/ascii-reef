@@ -96,7 +96,7 @@ func checkSpecies() {
     // the macOS property list keeps every scene's options in one place, the scene's prefix in front (Settings.key)
     var plist = Set(Preferences.fields.map(\.key))
     for kind in SceneKind.shown {
-        for f in SceneOptions.fields {
+        for f in SceneOptions.fields(for: kind) {
             let p = kind.plistPrefix
             let key = p.isEmpty ? f.key : p + f.key.prefix(1).uppercased() + f.key.dropFirst()
             expect(plist.insert(key).inserted, "\(key) is used twice in the macOS property list")

@@ -800,7 +800,7 @@ if let key = opts.creature, Stand(key: key) == nil {
     fputs("asciireef: no animal is called \(key): \(Creatures.all.map { $0.species.key }.joined(separator: ", "))\n", stderr)
     exit(2)
 } else if opts.printOptions {
-    for kind in SceneKind.shown { print("[\(kind.rawValue)]\n" + sceneOptions(kind, opts, prefs).listing) }
+    for kind in SceneKind.shown { print("[\(kind.rawValue)]\n" + sceneOptions(kind, opts, prefs).listing(in: kind)) }
     exit(0)
 } else if opts.checkSettings {
     exit(runCheckSettings(opts))

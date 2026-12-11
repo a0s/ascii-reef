@@ -94,3 +94,6 @@ surfaceArmsSpread
 surfaceWeight
 surfaceWeightSpread
 surfaceHidden
+surfaceTilt
+surfaceSun
+surfaceWaves
