@@ -37,6 +37,82 @@ enum Scenery: String, CaseIterable {
     }
 }
 
+/// How a scene is described to the options, the settings file and the menus: what `Species` is for an animal. Each
+/// habitat says it of itself, in `place`.
+struct Place {
+    /// its `SceneKind`, as it is written: "surface"
+    let key: String
+    /// its name in a menu, "Kelp forest", and on a tab, where room is short: "Kelp"
+    let title: String
+    let tab: String
+    /// one sentence for a tooltip and the settings file
+    let about: String
+    /// what its options' keys have in front of them in the macOS property list; the reef's came first and have nothing
+    let prefix: String
+    /// whether there is a floor to walk on: without one nothing that walks is there
+    let hasFloor: Bool
+    /// what about the place itself the user can turn, while the scene runs
+    let knobs: [Knob]
+
+    init(key: String, title: String, tab: String? = nil, about: String, prefix: String? = nil, hasFloor: Bool = true,
+         knobs: [Knob] = []) {
+        self.key = key
+        self.title = title
+        self.tab = tab ?? title
+        self.about = about
+        self.prefix = prefix ?? key
+        self.hasFloor = hasFloor
+        self.knobs = knobs
+    }
+
+    /// One thing about a place the user can turn: a number of its own, `usual` until the user says otherwise. The
+    /// place is given it as it is, by `Habitat.set`, whenever it changes.
+    struct Knob {
+        /// how its value reads: 35°, +20%, or 0.35
+        enum Unit {
+            case degrees
+            /// next to the usual, 0 being the usual
+            case percent
+            case plain
+        }
+
+        /// "tilt": lower-case letters, 3...12; no option of an animal has the same
+        let key: String
+        /// "Camera angle"
+        let title: String
+        /// one sentence about what it does
+        let about: String
+        let range: ClosedRange<Float>
+        let usual: Float
+        /// how far one press of an arrow moves its slider
+        let step: Float
+        let unit: Unit
+
+        /// How its value reads next to its slider.
+        func shows(_ value: Float) -> String {
+            switch unit {
+            case .degrees: return String(format: "%.0f°", value)
+            case .percent: return String(format: "%+.0f%%", value * 100)
+            case .plain: return String(format: "%.2f", value)
+            }
+        }
+    }
+}
+
+extension SceneKind {
+    /// What the scene says of itself; the two close-ups are no scene of their own and say the least.
+    var place: Place {
+        switch self {
+        case .reef: return Reef.place
+        case .aquarium: return Aquarium.place
+        case .forest: return Forest.place
+        case .surface: return Surface.place
+        case .stage, .water:
+            return Place(key: rawValue, title: rawValue.capitalized, about: "One animal alone, close up.", hasFloor: self == .stage)
+        }
+    }
+}
+
 /// The character grid a scene is drawn into.
 struct Grid {
     let cols: Int
@@ -52,6 +128,8 @@ struct Grid {
 
 /// A place animals can be put in: its floor, what stands and grows there, its water and its light.
 protocol Habitat: AnyObject {
+    /// what the options, the settings file and the menus are told of it
+    static var place: Place { get }
     var seabed: Seabed { get }
     /// where the animals may be, and what is there for them, as the place describes it
     var room: Room { get }
@@ -76,8 +154,12 @@ protocol Habitat: AnyObject {
 
     func step(dt: Float, t: Float, rng: inout RNG)
     func look(_ t: Float)
-    /// Draws everything. `cast` draws the animals as an eye sees them, `silt` what they raised from the floor.
-    func draw(_ buf: CellBuffer, t: Float, cast: (Camera) -> Void, silt: (Camera) -> Void)
+    /// One of its `place.knobs` has been turned, or is as it was saved: its value as it is. It may come at any moment
+    /// between two frames, and the picture follows without the scene starting over.
+    func set(_ knob: String, to value: Float)
+    /// Draws everything. `cast` draws the animals as an eye sees them, into the picture or into a map of the place's
+    /// own, such as one of what its light reaches; `silt` what they raised from the floor.
+    func draw(_ buf: CellBuffer, t: Float, cast: (CellBuffer, Camera) -> Void, silt: (Camera) -> Void)
     /// The character and colour of a cell that is water, floor or something of this place, `lit` saying how much of
     /// the light reaches a point. True if it is a character of an object.
     func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float, lit: ShadowMap) -> Bool
@@ -89,6 +171,7 @@ extension Habitat {
     var scale: Float { 1 }
     var walkable: Bool { true }
     func current(_ t: Float) -> V3 { .zero }
+    func set(_ knob: String, to value: Float) {}
     var water: (top: V3, deep: V3) { (V3(0.016, 0.026, 0.050), V3(0.004, 0.006, 0.012)) }
     var light: Light { Light(sun: lightDir) }
     func finish(_ buf: CellBuffer, backdrop: inout [V3], t: Float) {}

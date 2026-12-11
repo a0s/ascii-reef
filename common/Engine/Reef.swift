@@ -5,6 +5,8 @@ import simd
 
 /// The open reef: an anemone on a rise in the sand, sea fans beside it, shafts of light in dark water.
 final class Reef: Habitat {
+    static let place = Place(key: "reef", title: "Reef", about: "The open reef: a clownfish's anemone on a rise in the sand, sea fans "
+                                 + "beside it, shafts of light in dark water.", prefix: "")
     let seabed: Seabed
     let anemone: Anemone
     var cam = Camera()
@@ -220,11 +222,11 @@ final class Reef: Habitat {
         cam.pos += flight.offset(time, perUnit: cam.focal * cam.aspect / (eye.z - middle), down: sink, up: Reef.rise)
     }
 
-    func draw(_ buf: CellBuffer, t time: Float, cast: (Camera) -> Void, silt: (Camera) -> Void) {
+    func draw(_ buf: CellBuffer, t time: Float, cast: (CellBuffer, Camera) -> Void, silt: (Camera) -> Void) {
         lanes = cam.shift(depth: Reef.far, by: firstEye)
         drawSeabed(buf)
         anemone.draw(buf, cam)
-        cast(cam)
+        cast(buf, cam)
         drawCorals(buf, time, cam)
         drawSnow(buf, time)
         silt(cam)

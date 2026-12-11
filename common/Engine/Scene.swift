@@ -188,6 +188,9 @@ final class ReefScene {
         stirred.hear { _, _, _ in }
     }
 
+    /// One of the place's own knobs, turned while the scene runs: see `Place.Knob`.
+    func set(_ knob: String, to value: Float) { place.set(knob, to: value) }
+
     /// The troupe of a species, by its key.
     func troupe(_ key: String) -> Troupe? { troupes.first { $0.species.key == key } }
 
@@ -265,8 +268,9 @@ final class ReefScene {
                                alarm: clamp01(g.alarm), mood: g.mood))
         }
         bodiesShown?(bodies)
+        // the place's light as it is now: under the surface the sun can be moved while the scene runs
         return World(time: time, clock: clock, scene: kind, room: room, current: place.current(time), bodies: bodies,
-                     light: shadows.light.toward, stirred: stirred)
+                     light: place.light.toward, stirred: stirred)
     }
 
     /// A species' turn, told afresh where everyone is now.
@@ -436,9 +440,9 @@ final class ReefScene {
         let seen = guests.isEmpty ? nil : makeWorld()
         castShadows(seen)
         buf.clear()
-        place.draw(buf, t: time, cast: { cam in
+        place.draw(buf, t: time, cast: { into, cam in
             guard let world = seen else { return }
-            for (g, tag) in zip(guests, guestTags) { g.draw(Pen(buf, cam, ids: idsOf[tag.k]), world: world) }
+            for (g, tag) in zip(guests, guestTags) { g.draw(Pen(into, cam, ids: idsOf[tag.k]), world: world) }
         }, silt: drawSilt)
         resolve()
         haze()

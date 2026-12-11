@@ -5,6 +5,8 @@ import simd
 
 /// Open water with kelp rising through it from somewhere far below: room for jellyfish.
 final class Forest: Habitat {
+    static let place = Place(key: "forest", title: "Kelp forest", tab: "Kelp",
+                             about: "Cold open water with kelp rising through it from somewhere far below.", hasFloor: false)
     let seabed: Seabed
     var cam = Camera()
     var firstEye = Camera()
@@ -107,10 +109,10 @@ final class Forest: Habitat {
         cam.pos += flight.offset(t, perUnit: cam.focal * cam.aspect / (eye.z - Forest.middle), down: 0.25, up: 0.45)
     }
 
-    func draw(_ buf: CellBuffer, t: Float, cast: (Camera) -> Void, silt: (Camera) -> Void) {
+    func draw(_ buf: CellBuffer, t: Float, cast: (CellBuffer, Camera) -> Void, silt: (Camera) -> Void) {
         lanes = cam.shift(depth: eye.z - Forest.back, by: firstEye)
         kelp.draw(buf, cam, lamp: top, time: t)
-        cast(cam)
+        cast(buf, cam)
         let pale = rgb(120, 210, 200)
         for s in specks {
             let p = cam.project(s.p)

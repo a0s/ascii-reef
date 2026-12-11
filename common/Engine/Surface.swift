@@ -6,6 +6,21 @@ import simd
 /// Open water seen from its floor: the eye lies on the sand and looks straight up. Whoever swims passes over it, and
 /// over them is the surface: the sky and the sun seen through its waves, and the sun's light coming down in rays.
 final class Surface: Habitat {
+    static let place = Place(
+        key: "surface", title: "Surface",
+        about: "Open water seen from its floor, looking up: the sun through the waves, its light coming down in rays.",
+        hasFloor: false,
+        knobs: [
+            Place.Knob(key: "tilt", title: "Camera angle",
+                       about: "How far from straight up the eye looks: at 0° it lies on its back under the surface.",
+                       range: 0...55, usual: 35, step: 1, unit: .degrees),
+            Place.Knob(key: "sun", title: "Sun from zenith",
+                       about: "How far from straight overhead the sun stands in the sky.",
+                       range: 0...70, usual: 30, step: 1, unit: .degrees),
+            Place.Knob(key: "waves", title: "Waves",
+                       about: "How rough the sea is next to the usual: at the least it is all but flat.",
+                       range: -1...2, usual: 0, step: 0.05, unit: .percent),
+        ])
     let seabed: Seabed
     var cam = Camera()
     var firstEye = Camera()
@@ -146,12 +161,12 @@ final class Surface: Habitat {
         cam.pos = eye + cam.right * (0.22 * sin(t * 0.045) + by.x) + cam.up * (0.16 * sin(t * 0.037) + by.y)
     }
 
-    func draw(_ buf: CellBuffer, t: Float, cast: (Camera) -> Void, silt: (Camera) -> Void) {
+    func draw(_ buf: CellBuffer, t: Float, cast: (CellBuffer, Camera) -> Void, silt: (Camera) -> Void) {
         away = eye.y + Surface.top - cam.pos.y
         let s = cam.project(cam.pos + light.toward * 1000)
         sun = SIMD2(s.x, s.y)
         lightUp(t)
-        cast(cam)
+        cast(buf, cam)
         let pale = rgb(150, 214, 236)
         for s in specks {
             let p = cam.project(s.p)
