@@ -27,8 +27,8 @@ struct Room {
     private let deep: Float?
     /// seen from below: the lowest height animals have there, and the water's surface
     private let below: (low: Float, surface: Float)?
-    /// whether the eye lies on the bottom and looks straight up: `depth` then runs across the picture from its bottom
-    /// edge to its top one, the picture is as wide at every depth, and what is higher is further from the eye
+    /// whether the eye lies on the bottom and looks up from under the animals: the room is then a box of water over
+    /// it, as wide at every depth, and what is higher is further from the eye
     var fromBelow: Bool { below != nil }
     private let walkHalfW: Float
     private let walkEyeZ: Float
@@ -37,7 +37,7 @@ struct Room {
     /// `deep`: open water with no floor in sight, how far below the eye the picture ends there; `walkHalfWidth` and
     /// `walkEye`: the floor a walker has, as wide as the picture at the depth of the eye there; `below`: seen from the
     /// floor looking up, the lowest height animals have and the water's surface, `top` being the highest they have and
-    /// `halfWidth` and `depth` the picture half way between the two.
+    /// `halfWidth` and `depth` the box they have between the two.
     init(hasFloor: Bool, depth: ClosedRange<Float>, floorDepth: ClosedRange<Float>, eye: V3, seabed: Seabed, top: Float,
          halfWidth: Float, glass: (side: Float, depth: ClosedRange<Float>)? = nil, deep: Float? = nil,
          below: (low: Float, surface: Float)? = nil, walkHalfWidth: Float, walkEye: V3, landmarks: [Landmark] = [],

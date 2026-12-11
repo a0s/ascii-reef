@@ -29,7 +29,7 @@ final class Surface: Habitat {
     var movers: [Mover] = []
     /// the floor is behind the eye
     let walkable = false
-    let water = (top: V3(0.012, 0.135, 0.145), deep: V3(0.004, 0.050, 0.066))
+    let water = (top: V3(0.008, 0.046, 0.098), deep: V3(0.010, 0.022, 0.074))
     /// the sun as it is under the water, its rays bent towards straight down
     private(set) var light: Light
 
@@ -240,7 +240,7 @@ final class Surface: Habitat {
         for i in 0..<shade.count { shade.depth[i] = .greatestFiniteMagnitude }
         cast(shade, sunEye)
         cast(buf, cam)
-        let pale = rgb(150, 236, 222)
+        let pale = rgb(150, 214, 236)
         for s in specks {
             let p = cam.project(s.p)
             if p.z < 0.9 { continue }
@@ -349,8 +349,30 @@ final class Surface: Habitat {
         return false
     }
 
-    private static let deepTint = V3(0.04, 0.50, 0.54), skyTint = V3(0.30, 1.0, 0.90), sunTint = V3(1.0, 0.99, 0.88)
-    private static let rayTint = V3(0.22, 0.96, 0.86)
+    /// The water's colours by how much light a cell shows, from the deep the surface mirrors to the sun: not one ink in
+    /// many strengths, but a hue of its own for each.
+    private static let shades: [(light: Float, tint: V3)] = [
+        (0.03, V3(0.10, 0.10, 0.40)),
+        (0.20, V3(0.07, 0.21, 0.56)),
+        (0.45, V3(0.08, 0.40, 0.72)),
+        (0.80, V3(0.16, 0.64, 0.88)),
+        (1.20, V3(0.42, 0.88, 0.92)),
+        (1.90, V3(0.86, 0.97, 0.92)),
+        (3.00, V3(1.00, 0.97, 0.86)),
+    ]
+    /// what the light scattered within a patch is turned towards, and a ray close by the sun and far from it
+    private static let scatterTint = V3(0.30, 0.86, 0.72)
+    private static let rayNear = V3(0.62, 0.92, 0.96), rayFar = V3(0.14, 0.34, 0.80)
+
+    /// The colour of this much light.
+    @inline(__always) private static func shade(_ l: Float) -> V3 {
+        var a = shades[0]
+        for b in shades.dropFirst() {
+            if l < b.light { return lerp(a.tint, b.tint, clamp01((l - a.light) / (b.light - a.light))) }
+            a = b
+        }
+        return a.tint
+    }
 
     /// The character of a cell of open water: the sun; the edges of the humps of the surface, each of which gathers
     /// the light under it into a patch, bright by as much light as comes through there; a scatter of that light
@@ -369,22 +391,22 @@ final class Surface: Habitat {
             let much = l * (0.85 + 0.3 * smooth(-0.5, 1, h))
             if hash01(at.c, at.r) < 0.12 + 0.76 * smooth(1.25, 3.0, much) {
                 let g: UInt8 = much > 3.1 ? ch("@") : (much > 2.5 ? ch("#") : (much > 1.9 ? ch("*") : ch("+")))
-                return (g, lerp(Surface.skyTint, Surface.sunTint, smooth(1.4, 2.6, much)) * min(0.5 + 0.2 * much, 1))
+                return (g, Surface.shade(much) * min(0.6 + 0.14 * much, 1))
             }
         }
-        let tint = lerp(Surface.deepTint, Surface.skyTint, smooth(0.1, 0.8, l))
+        let tint = Surface.shade(l)
         let lit = smooth(0.12, 0.95, l)
         if (h > 0) != (bent[right] > level) || (h > 0) != (bent[under] > level) {
             var g = strokeGlyph(bent[above] - bent[under], bent[right] - bent[left])
             // an edge that runs level lies through the middle of its cell or along the foot of it
             if g == ch("-"), (h > 0) != (bent[under] > level), h / (bent[i] - bent[under]) > 0.3 { g = ch("_") }
-            return (g, lerp(tint, Surface.sunTint, 0.8 * smooth(0.55, 1.5, l)) * (0.6 + 0.4 * lit))
+            return (g, tint * (0.7 + 0.3 * lit))
         }
         if h > 0 {
             let grain = hash01(at.c * 5 + 2, at.r * 3 + 7)
             let dense = (0.14 + 0.62 * lit) * smooth(0, 1.1, h)
             if grain < dense {
-                return (grain < 0.3 * dense ? ch(":") : ch("."), lerp(tint, Surface.sunTint, 0.5 * smooth(0.6, 1.4, l)) * (0.45 + 0.55 * lit))
+                return (grain < 0.3 * dense ? ch(":") : ch("."), lerp(tint, Surface.scatterTint, 0.4) * (0.6 + 0.4 * lit))
             }
             return (0, .zero)
         }
@@ -410,7 +432,8 @@ final class Surface: Habitat {
         let steepness = smooth(0.2, 0.45, abs(ay) / off)
         let inten = gathered * steepness * unshaded(c, r)
         guard inten > 0.03 else { return (0, .zero) }
-        return (strokeGlyph(dx, dy), Surface.rayTint * min(0.38 + 1.1 * inten, 1.15))
+        let tint = lerp(Surface.rayNear, Surface.rayFar, smooth(0, 0.55 * Float(grid.cols), off))
+        return (strokeGlyph(dx, dy), tint * min(0.38 + 1.1 * inten, 1.15))
     }
 
     /// How much of a cell's ray through the water the sun reaches: at a few places along it, whether an animal is

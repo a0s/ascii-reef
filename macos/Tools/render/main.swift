@@ -9,6 +9,7 @@
 //               [--hide anemone,fans,stones,grass,clam,kelp]   leave these out of the scene
 //               [--drift 0..10]              the OLED drift: how many characters the eye flies either way
 //               [--defaults]                 everyone as the scene has them by default, whatever the flags above say
+//               [--knob tilt=0]              one of the scene's own knobs (the surface: tilt, sun, waves), as often as needed
 //               [--scene reef|aquarium|forest|surface]   which scene; [--crab-only] the crab close up on bare sand, [--jelly-only] a jellyfish in open water
 //   reef-render --size 1920x1080 --scale 1 --video 2,30,30 | ffmpeg -f rawvideo -pix_fmt bgra ...
 
@@ -43,6 +44,7 @@ var cuesPath: String?
 var drift: Float = 0
 /// everyone as the scene has them until the user says otherwise, whatever the other flags say
 var asDefault = false
+var knobs: [(key: String, value: Float)] = []
 
 var args = Array(CommandLine.arguments.dropFirst())
 while !args.isEmpty {
@@ -83,6 +85,10 @@ while !args.isEmpty {
     case "--still": fidget = false
     case "--scatter": scattered = true
     case "--defaults": asDefault = true
+    case "--knob":
+        // one of the place's own knobs, key=value: --knob tilt=0
+        let p = value().split(separator: "=")
+        if p.count == 2, let v = Float(p[1]) { knobs.append((String(p[0]), v)) }
     case "--hide": hidden = Set(value().split(separator: ",").compactMap { Scenery(rawValue: String($0)) })
     // with --video: when a claw snapped, a foot came down or the sand was dug, in seconds from the first frame
     case "--cues": cuesPath = value()
@@ -137,6 +143,7 @@ if let t = jelly {
     }
 }
 if asDefault { kind.defaults.apply(to: scene) }
+for k in knobs { scene.set(k.key, to: k.value) }
 FileHandle.standardError.write("grid \(renderer.cols)x\(renderer.rows), cell \(renderer.cellW)x\(renderer.cellH) px\n".data(using: .utf8)!)
 
 let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: pw, height: ph, mipmapped: false)
