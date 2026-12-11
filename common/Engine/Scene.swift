@@ -18,6 +18,8 @@ final class ReefScene {
     var showHUD = true
     /// frames a second as whoever shows the scene counts them, for the status line; 0 leaves it out
     var fps: Float = 0
+    /// how many characters the eye flies over the place, either way, for OLED screens; 0 keeps it where it was
+    var drift: Float = 0 { didSet { place.flight.chars = max(drift, 0) } }
     /// The status line when it is not in the cells: on a grid that is not of the default size the
     /// renderer draws it over the picture, in characters of the default size.
     private(set) var hudLine: String?
@@ -151,6 +153,7 @@ final class ReefScene {
         }
         shadows = ShadowMap(place.light)
         stirRng = RNG(seed ^ 0x5717)
+        place.flight = Flight(seed: seed)
         placeDice = rng
         makeTroupes(scattered: scattered)
         first(self)

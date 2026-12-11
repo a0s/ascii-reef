@@ -9,6 +9,7 @@ final class Aquarium: Habitat {
     let seabed: Seabed
     var cam = Camera()
     var firstEye = Camera()
+    var flight = Flight()
     var movers: [Mover] = []
     /// a fish here is 0.52 long, where on the reef it is 1.2
     let scale: Float = 0.52 / 1.2
@@ -278,6 +279,11 @@ final class Aquarium: Habitat {
     func look(_ t: Float) {
         cam.pos.x = 0.24 * sin(t * 0.045)
         cam.pos.y = eyeY + 0.035 * sin(t * 0.037)
+        // the glass stays put, so the middle of the tank moves less than the eye; to the side the back glass seen past
+        // the front one's end stays within the shade of the floor, 0.4 past what the eye at rest sees there
+        let mid = eyeAway + (zF - zB) / 2
+        cam.pos += flight.offset(t, perUnit: cam.focal * cam.aspect * (1 / eyeAway - 1 / mid),
+                                 across: 0.4 * eyeAway / (zF - zB) - 0.24, down: eyeY - 0.035 - (y0 + 0.4), up: .infinity)
         let k = cam.focal / eyeAway
         cam.cx = Float(grid.cols) / 2 + cam.pos.x * k * cam.aspect
         cam.cy = (y0 + visH - cam.pos.y) * k

@@ -265,6 +265,19 @@ For the saver as a whole:
   on an M2 the picture keeps up down to about a quarter of the default size
   at 30 frames a second, and down to about a third at 60. In a terminal the
   font size of the terminal does this, and the option is not used.
+- **OLED drift.** Against burn-in on OLED screens: the eye flies slowly over
+  the scene, sideways and up and down, on a path that does not come round
+  again, so that nothing stays on the same pixels. The slider is how far it
+  goes either way, in characters, as the middle of the scene sees it (the
+  anemone, the middle of the tank, the middle of the kelp): **Off**, then 0.5
+  to 10 in steps of 0.1. Nearer things move more, farther ones less, as they
+  would. It is the eye that moves, never the picture, so nothing of the scene
+  comes into view that is not there: where a place has less room, its eye goes
+  less far that way (the reef's eye goes down about half as far as asked at
+  the default character size, less where a dune is close in front of it; the
+  kelp forest's about three quarters). The default
+  is Off. In the settings file it is `oledDrift`; `--drift N` on the command
+  line.
 - **Frame rate.** 30 or 60 frames a second, or **Unlimited**: as many as the
   display shows, 120 on a ProMotion screen, with the animals stepping as
   often. At 60 everything moves more smoothly, for twice the work; the

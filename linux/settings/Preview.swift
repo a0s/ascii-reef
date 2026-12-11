@@ -74,6 +74,7 @@ final class Preview {
         last = t
         options.apply(to: scene)
         scene.showHUD = prefs.hud
+        scene.drift = prefs.oledDrift
         scene.fps = shownFps
         scene.keepUp(with: prefs.fps == 0 ? refresh() : Double(prefs.fps))
         day.keep(scene, at: t)

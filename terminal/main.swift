@@ -26,6 +26,8 @@ struct Opts {
     var crabs: Int?
     var jellies: Int?
     var lowest: Float?
+    /// OLED drift, in characters
+    var drift: Float?
     var outlined = false
     var hide: Set<Scenery> = []
     var aspect: Float?
@@ -55,7 +57,7 @@ let usage = """
 asciireef - the ASCII Reef screen saver, in a terminal
 
   asciireef [--settings FILE] [--scene \(SceneChoice.allCases.map(\.rawValue).joined(separator: "|"))] [--fps 30|60|0] [--no-hud] [--seed N]
-            [--fish 0-9] [--crabs 0-9] [--jellies 0-9] [--lowest 0..1] [--outlined]
+            [--drift 0|0.5..10] [--fish 0-9] [--crabs 0-9] [--jellies 0-9] [--lowest 0..1] [--outlined]
             [--hide anemone,fans,stones,grass,clam,kelp] [--aspect H/W] [--256] [--tolerance 0-32]
             [--saver [--dpad-note FILE]]
 
@@ -119,6 +121,10 @@ func parseOpts() -> Opts {
         case "--crabs", "--crab": o.crabs = int(0, Crab.species.most)
         case "--jellies", "--jelly": o.jellies = int(0, Jellyfish.species.most)
         case "--lowest": guard let v = Float(value()) else { fail("--lowest takes 0...1") }; o.lowest = min(max(v, 0), 1)
+        case "--drift":
+            let v = value()
+            guard let d = Float(v), !d.isNaN else { fail("--drift takes 0 (off) or 0.5...10 characters, not \(v)") }
+            o.drift = Preferences.drift.snap(min(max(d, -1), 11))
         case "--outlined": o.outlined = true
         case "--hide":
             for name in value().split(separator: ",") {
@@ -545,6 +551,7 @@ func runDump(_ o: Opts) -> Int32 {
     let s = ReefScene(cols: cols, rows: rows, cellAspect: aspect, seed: o.seed ?? 7, kind: kind, density: density,
                       scattered: false, hidden: cast.hidden)
     s.showHUD = o.hud ?? prefs.hud
+    s.drift = o.drift ?? prefs.oledDrift
     var t: Float = 0
     while t < o.at {
         cast.apply(to: s)
@@ -721,6 +728,7 @@ func runLive(_ o: Opts) -> Int32 {
         let dt = last == 0 ? 1.0 / 30.0 : t - last
         last = t
         s.showHUD = hud || stand != nil
+        s.drift = stand == nil ? o.drift ?? prefs.oledDrift : 0
         s.fps = shownFps
         s.keepUp(with: 1 / frame)
         if let st = stand { s.hudText = st.help + "  [r] start over  [q] quit" }

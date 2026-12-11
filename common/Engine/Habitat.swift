@@ -57,6 +57,8 @@ protocol Habitat: AnyObject {
     /// The eye of the first frame. What is laid on the world a cell at a time (grains, specks, lanes of light) is laid
     /// out by the cells it sees and stays where it was laid as the eye sways.
     var firstEye: Camera { get set }
+    /// how the eye flies over the place, on top of its own sway
+    var flight: Flight { get set }
     /// everyone in the water now, in the order they step
     var movers: [Mover] { get set }
     /// whether there is a floor to walk on
