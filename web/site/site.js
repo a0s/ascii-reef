@@ -378,10 +378,11 @@ function options(stage, clock, settle) {
         for (const r of p.rows) {
             let input = $(`[data-option="${r.key}"]`, group);
             if (!input) {
-                input = range(r.key, r.min, r.max, r.step, r.unit);
+                input = r.items ? make('select', { 'data-option': r.key }, ...r.items.map((item, i) => make('option', { value: i }, item)))
+                    : range(r.key, r.min, r.max, r.step, r.unit);
                 group.append(row(r.title, input));
             }
-            Object.assign(input, { min: r.min, max: r.max, step: r.step });
+            if (!r.items) Object.assign(input, { min: r.min, max: r.max, step: r.step });
         }
     }
 

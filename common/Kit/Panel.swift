@@ -69,11 +69,28 @@ enum Panel {
         let put: (inout SceneOptions, Float) -> Void
     }
 
+    /// A choice of the place itself: one of its knobs that is one of a few words, by their names in a menu.
+    struct Pick {
+        let key: String
+        let title: String
+        let tip: String
+        let items: [String]
+        let get: (SceneOptions) -> Int
+        let put: (inout SceneOptions, Int) -> Void
+    }
+
+    enum PlaceRow {
+        case turn(Turn)
+        case pick(Pick)
+    }
+
     /// The knobs of a scene's own place, in a block of their own over the animals': none for most scenes.
     struct Setting {
         let kind: SceneKind
-        let turns: [Turn]
+        let rows: [PlaceRow]
         var title: String { kind.place.title }
+        var turns: [Turn] { rows.compactMap { if case .turn(let t) = $0 { return t } else { return nil } } }
+        var picks: [Pick] { rows.compactMap { if case .pick(let p) = $0 { return p } else { return nil } } }
     }
 
     /// Those scenes that have any, in the order of the tabs.
@@ -81,9 +98,16 @@ enum Panel {
         SceneKind.shown.compactMap { kind in
             let knobs = kind.place.knobs
             guard !knobs.isEmpty else { return nil }
-            return Setting(kind: kind, turns: knobs.map { k in
-                Turn(key: k.key, title: k.title, tip: k.about, range: k.range, step: k.step, shows: k.shows,
-                     get: { $0.value(of: k) }, put: { $0.set($1, for: k) })
+            return Setting(kind: kind, rows: knobs.map { k in
+                switch k.kind {
+                case .number(let range, _, let step, _):
+                    return .turn(Turn(key: k.key, title: k.title, tip: k.about, range: range, step: step, shows: k.shows,
+                                      get: { $0.value(of: k) }, put: { $0.set($1, for: k) }))
+                case .choice(let all):
+                    return .pick(Pick(key: k.key, title: k.title, tip: k.about, items: all.map(\.title),
+                                      get: { o in k.words.firstIndex(of: o.word(of: k)) ?? 0 },
+                                      put: { o, i in o.set(k.words[min(max(i, 0), k.words.count - 1)], for: k) }))
+                }
             })
         }
     }

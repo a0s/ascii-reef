@@ -203,18 +203,24 @@ let speciesList: UnsafeMutablePointer<UInt8> = {
 public func reefSpecies() -> UnsafeMutablePointer<UInt8> { speciesList }
 
 /// The knobs of each scene's own place, for the page to show while that scene is on:
-/// `[{scene, title, rows: [{key, title, min, max, step, unit}]}]`, `unit` being degrees, percent or nothing.
+/// `[{scene, title, rows: [{key, title, min, max, step, unit}]}]`, `unit` being degrees, percent or nothing; a knob
+/// that is a choice has `items`, its words' names in order, in place of the four.
 let placeList: UnsafeMutablePointer<UInt8> = {
     let places = SceneKind.shown.filter { !$0.place.knobs.isEmpty }.map { kind -> String in
         let rows = kind.place.knobs.map { k -> String in
-            let unit: String
-            switch k.unit {
-            case .degrees: unit = "degrees"
-            case .percent: unit = "percent"
-            case .plain: unit = ""
+            let head = "{\"key\":\(text(kind.rawValue + "." + k.key)),\"title\":\(text(k.title)),"
+            switch k.kind {
+            case .number(let range, _, let step, let unit):
+                let name: String
+                switch unit {
+                case .degrees: name = "degrees"
+                case .percent: name = "percent"
+                case .plain: name = ""
+                }
+                return head + "\"min\":\(range.lowerBound),\"max\":\(range.upperBound),\"step\":\(step),\"unit\":\(text(name))}"
+            case .choice(let all):
+                return head + "\"items\":[\(all.map { text($0.title) }.joined(separator: ","))]}"
             }
-            return "{\"key\":\(text(kind.rawValue + "." + k.key)),\"title\":\(text(k.title)),\"min\":\(k.range.lowerBound),"
-                + "\"max\":\(k.range.upperBound),\"step\":\(k.step),\"unit\":\(text(unit))}"
         }
         return "{\"scene\":\(text(kind.rawValue)),\"title\":\(text(kind.place.title)),\"rows\":[\(rows.joined(separator: ","))]}"
     }

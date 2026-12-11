@@ -40,16 +40,18 @@ For our own animals the README's description of the options, the site's three tr
    `Aquarium.swift`, `Forest.swift`, `Surface.swift`), its scenery in `Scenery` with `scene` and `title`. The
    habitat says what it is in a static `Place`, as a species does in `Species`: its
    title and tab, a sentence about it, its property list prefix, whether it
-   has a floor, and its knobs (`Place.Knob`: a key, a title, a sentence, a
-   range, the usual value, a step and a unit), which it is given by
-   `set(_:to:)` whenever one is turned, the scene running. `SceneKind.place`
+   has a floor, and its knobs (`Place.Knob`: a key, a title, a sentence, and
+   its kind: a number with a range, the usual value, a step and a unit, or a
+   choice of words, the first the default, each with its name in a menu),
+   which it is given by `set(_:to:)`, a number or a word, whenever one is
+   turned, the scene running. `SceneKind.place`
    names it.
 2. `common/Kit/Scenes.swift`: the scene in `SceneKind.shown`, and who is there
    by default; and a case in `SceneChoice` (`common/Kit/Options.swift`). The
    menus and tabs of both options windows, the choice of a random scene, the
    settings file and the macOS property list are built from that list and
-   from each scene's `Place`; its knobs get a block of sliders over the
-   animals' in both windows, keys in its section of the settings file and in
+   from each scene's `Place`; its knobs get a block over the animals' in
+   both windows, a slider for a number and a menu for a choice, keys in its section of the settings file and in
    the property list, `--set <scene>.<key>=` on every command line, and a
    group on the site (`reef_places`), with nothing more written for them.
 3. What is still written by hand: the `Makefile`'s scene targets and

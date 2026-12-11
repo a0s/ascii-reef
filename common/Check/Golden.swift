@@ -198,30 +198,52 @@ func checkPlaces() -> Int {
             expect(k.key.count >= 3 && k.key.count <= 12 && k.key.allSatisfy { $0 >= "a" && $0 <= "z" },
                    "\(kind): the knob \(k.key) is not 3...12 lower-case letters")
             expect(k.title.count > 2 && k.about.count > 5, "\(kind): the knob \(k.key) says nothing about itself")
-            expect(k.range.contains(k.usual) && k.step > 0 && k.range.lowerBound < k.range.upperBound,
-                   "\(kind): the knob \(k.key) has no usual value in a range of its own")
             expect(!Preferences.fields.contains { $0.key == k.key }, "\(kind): the knob \(k.key) has the key of a setting of the saver")
             var t = SceneOptions()
-            expect(t.value(of: k) == k.usual, "\(kind): \(k.key) is \(t.value(of: k)) before anyone turns it")
-            for (given, kept) in [(k.range.upperBound + 1e6, k.range.upperBound), (k.range.lowerBound - 1e6, k.range.lowerBound),
-                                  (Float.nan, k.usual), (Float.infinity, k.usual)] {
+            guard case .number(let range, let usual, let step, _) = k.kind else {
+                // a choice: kept as its word, the first until another is chosen, and no word that is not its own
+                let words = k.words
+                expect(words.count > 1 && Set(words).count == words.count && words.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0 >= "a" && $0 <= "z" } },
+                       "\(kind): the knob \(k.key) is no choice of lower-case words: \(words)")
+                expect(t.word(of: k) == words[0], "\(kind): \(k.key) is \(t.word(of: k)) before anyone chooses")
+                t.set(words[1], for: k)
+                t.set("nonsense", for: k)
+                expect(t.word(of: k) == words[1], "\(kind): \(k.key) given a word that is not its own is \(t.word(of: k))")
+                t.set(words[0], for: k)
+                expect(t == SceneOptions(), "\(kind): \(k.key) at its first word is kept as if it were not")
+                o.set(words[words.count - 1], for: k)
+                continue
+            }
+            expect(range.contains(usual) && step > 0 && range.lowerBound < range.upperBound,
+                   "\(kind): the knob \(k.key) has no usual value in a range of its own")
+            expect(t.value(of: k) == usual, "\(kind): \(k.key) is \(t.value(of: k)) before anyone turns it")
+            for (given, kept) in [(range.upperBound + 1e6, range.upperBound), (range.lowerBound - 1e6, range.lowerBound),
+                                  (Float.nan, usual), (Float.infinity, usual)] {
                 t.set(given, for: k)
                 expect(t.value(of: k) == kept, "\(kind): \(k.key) given \(given) is \(t.value(of: k)), not \(kept)")
             }
-            t.set(k.usual, for: k)
+            t.set(usual, for: k)
             expect(t == SceneOptions(), "\(kind): \(k.key) at its usual is kept as if it were not")
             // an end of its range that is not its usual, for the file to read back
-            o.set(k.usual == k.range.upperBound || (i % 2 == 0 && k.usual != k.range.lowerBound) ? k.range.lowerBound : k.range.upperBound,
-                  for: k)
+            o.set(usual == range.upperBound || (i % 2 == 0 && usual != range.lowerBound) ? range.lowerBound : range.upperBound, for: k)
         }
         changed.set(o, for: kind)
-        let turns = Panel.settings.first { $0.kind == kind }?.turns ?? []
-        expect(turns.map(\.key) == knobs.map(\.key), "\(kind): the windows have sliders for \(turns.map(\.key)), not for its knobs")
-        for (t, k) in zip(turns, knobs) {
+        let setting = Panel.settings.first { $0.kind == kind }
+        let rows = (setting?.turns.map(\.key) ?? []) + (setting?.picks.map(\.key) ?? [])
+        expect(Set(rows) == Set(knobs.map(\.key)) && rows.count == knobs.count, "\(kind): the windows have rows for \(rows), not for its knobs")
+        for t in setting?.turns ?? [] {
+            guard let k = knobs.first(where: { $0.key == t.key }), case .number(let range, let usual, _, _) = k.kind else { continue }
             var p = SceneOptions()
-            t.put(&p, k.range.upperBound)
-            expect(t.get(p) == k.range.upperBound && p.value(of: k) == k.range.upperBound && t.shows(k.usual) == k.shows(k.usual),
+            t.put(&p, range.upperBound)
+            expect(t.get(p) == range.upperBound && p.value(of: k) == range.upperBound && t.shows(usual) == k.shows(usual),
                    "\(kind): the slider of \(k.key) does not set it")
+        }
+        for m in setting?.picks ?? [] {
+            guard let k = knobs.first(where: { $0.key == m.key }) else { continue }
+            var p = SceneOptions()
+            m.put(&p, k.words.count - 1)
+            expect(m.get(p) == k.words.count - 1 && p.word(of: k) == k.words.last && m.items.count == k.words.count,
+                   "\(kind): the menu of \(k.key) does not choose it")
         }
     }
     let back = SettingsFile.parse(SettingsFile.render(changed))
@@ -251,9 +273,21 @@ func checkPlaces() -> Int {
 
     // read from a file, one out of its range is the nearest it can be and is reported; one of another scene is unknown
     for kind in SceneKind.shown {
-        guard let k = kind.place.knobs.first else { continue }
+        // a choice on a command line and in the file: its own words, and no other
+        if let c = kind.place.knobs.first(where: { !$0.words.isEmpty }) {
+            var f = SceneFlags(), rest = ["\(kind.rawValue).\(c.key)=\(c.words[1])"]
+            expect((try? f.take("--set", &rest)) == true, "--set \(kind.rawValue).\(c.key)=\(c.words[1]) is not taken")
+            var p = Preferences()
+            f.apply(to: &p)
+            expect(p.options(for: kind).word(of: c) == c.words[1], "--set \(c.key)=\(c.words[1]) leaves it at \(p.options(for: kind).word(of: c))")
+            var g = SceneFlags(), wrong = ["\(kind.rawValue).\(c.key)=nonsense"]
+            expect((try? g.take("--set", &wrong)) == nil, "--set takes a word \(c.key) has not")
+            let odd = SettingsFile.parse("[\(kind.rawValue)]\n\(c.key) = \"nonsense\"\n")
+            expect(odd.problems.count == 1 && odd.values == Preferences(), "\(kind): a word \(c.key) has not is read: \(odd.problems)")
+        }
+        guard let k = kind.place.knobs.first(where: { $0.words.isEmpty }), case .number(let span, _, _, _) = k.kind else { continue }
         let far = SettingsFile.parse("[\(kind.rawValue)]\n\(k.key) = 1e30\n")
-        expect(far.problems.count == 1 && far.values.options(for: kind).value(of: k) == k.range.upperBound,
+        expect(far.problems.count == 1 && far.values.options(for: kind).value(of: k) == span.upperBound,
                "\(kind): \(k.key) far out of its range is \(far.values.options(for: kind).value(of: k)): \(far.problems)")
         for other in SceneKind.shown where !other.place.knobs.contains(where: { $0.key == k.key }) {
             let lost = SettingsFile.parse("[\(other.rawValue)]\n\(k.key) = \(k.usual)\n")
@@ -262,7 +296,7 @@ func checkPlaces() -> Int {
             expect((try? f.take("--set", &rest)) == nil, "--set \(other.rawValue).\(k.key) is taken")
         }
         // on a command line: with its scene in front or without, and never out of its range
-        let to = k.usual == k.range.lowerBound ? k.range.upperBound : k.range.lowerBound
+        let to = k.usual == span.lowerBound ? span.upperBound : span.lowerBound
         for name in ["\(kind.rawValue).\(k.key)", k.key] {
             var f = SceneFlags(), rest = ["\(name)=\(to)"]
             expect((try? f.take("--set", &rest)) == true, "--set \(name)=\(to) is not taken")
@@ -271,7 +305,7 @@ func checkPlaces() -> Int {
             expect(p.options(for: kind).value(of: k) == to, "--set \(name)=\(to) leaves it at \(p.options(for: kind).value(of: k))")
             for other in SceneKind.shown where other != kind { expect(p.options(for: other) == Preferences().options(for: other), "--set \(name) changes \(other)") }
         }
-        var f = SceneFlags(), rest = ["\(kind.rawValue).\(k.key)=\(k.range.upperBound + 1000)"]
+        var f = SceneFlags(), rest = ["\(kind.rawValue).\(k.key)=\(span.upperBound + 1000)"]
         expect((try? f.take("--set", &rest)) == nil, "--set takes \(k.key) out of its range")
     }
     return count

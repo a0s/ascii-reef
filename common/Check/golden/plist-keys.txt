@@ -98,5 +98,6 @@ surfaceTilt
 surfaceSunside
 surfaceSunahead
 surfaceWaves
+surfaceStyle
 surfaceHue
 surfaceVivid
