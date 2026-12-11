@@ -39,6 +39,9 @@
     var words = {
         en: { ask: 'May this page count visits with Google Analytics cookies?', yes: 'Allow', no: 'No', settings: 'Cookies' },
         pl: { ask: 'Czy ta strona może liczyć wizyty za pomocą plików cookie Google Analytics?', yes: 'Zgoda', no: 'Nie', settings: 'Pliki cookie' },
+        de: { ask: 'Darf diese Seite Besuche mit Cookies von Google Analytics zählen?', yes: 'Erlauben', no: 'Nein', settings: 'Cookies' },
+        pt: { ask: 'Esta página pode contar visitas com cookies do Google Analytics?', yes: 'Permitir', no: 'Não', settings: 'Cookies' },
+        ja: { ask: 'このページで、Google Analytics の Cookie を使って訪問数を計測してもよいですか？', yes: '許可する', no: '許可しない', settings: 'Cookie 設定' },
         zh: { ask: '本页可以使用 Google Analytics Cookie 统计访问量吗？', yes: '允许', no: '不允许', settings: 'Cookie 设置' },
     }[lang] || {};
 

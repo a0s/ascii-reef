@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Reef: um protetor de tela em ASCII para macOS e Linux</title>
+<meta name="description" content="ASCII Reef é um protetor de tela gratuito e de código aberto para macOS e Linux, desenhado com caracteres de texto: um peixe-palhaço, um caranguejo e águas-vivas-da-lua, simulados ao vivo. Veja aqui.">
+<meta name="author" content="a0s">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#04101b">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://ascii-reef.github.io/pt/">
+<link rel="alternate" hreflang="en" href="https://ascii-reef.github.io/">
+<link rel="alternate" hreflang="de" href="https://ascii-reef.github.io/de/">
+<link rel="alternate" hreflang="pl" href="https://ascii-reef.github.io/pl/">
+<link rel="alternate" hreflang="pt-BR" href="https://ascii-reef.github.io/pt/">
+<link rel="alternate" hreflang="ja" href="https://ascii-reef.github.io/ja/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ascii-reef.github.io/zh/">
+<link rel="alternate" hreflang="x-default" href="https://ascii-reef.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ASCII Reef">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:title" content="ASCII Reef: um protetor de tela desenhado com caracteres de texto">
+<meta property="og:description" content="Um protetor de tela gratuito para macOS e Linux, desenhado com caracteres de texto e simulado quadro a quadro. Ele roda ao vivo nesta página.">
+<meta property="og:url" content="https://ascii-reef.github.io/pt/">
+<meta property="og:image" content="https://ascii-reef.github.io/img/card.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ASCII Reef: um peixe-palhaço, sua anêmona e um caranguejo desenhados com caracteres de texto coloridos sobre água escura">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ASCII Reef: um protetor de tela desenhado com caracteres de texto">
+<meta name="twitter:description" content="Um protetor de tela gratuito para macOS e Linux, desenhado com caracteres de texto e simulado quadro a quadro. Ele roda ao vivo nesta página.">
+<meta name="twitter:image" content="https://ascii-reef.github.io/img/card.jpg">
+<meta name="twitter:image:alt" content="ASCII Reef: um peixe-palhaço, sua anêmona e um caranguejo desenhados com caracteres de texto coloridos sobre água escura">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://ascii-reef.github.io/pt/#page",
+      "url": "https://ascii-reef.github.io/pt/",
+      "name": "ASCII Reef: um protetor de tela em ASCII para macOS e Linux",
+      "inLanguage": "pt-BR",
+      "isPartOf": { "@id": "https://ascii-reef.github.io/#site" },
+      "about": { "@id": "https://ascii-reef.github.io/pt/#app" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://ascii-reef.github.io/pt/#app",
+      "name": "ASCII Reef",
+      "description": "ASCII Reef é um protetor de tela gratuito e de código aberto para macOS e Linux, desenhado com caracteres de texto: um peixe-palhaço, um caranguejo e águas-vivas-da-lua, simulados ao vivo.",
+      "inLanguage": "pt-BR",
+      "url": "https://ascii-reef.github.io/pt/",
+      "image": "https://ascii-reef.github.io/img/card.jpg",
+      "applicationCategory": "MultimediaApplication",
+      "applicationSubCategory": "Protetor de tela",
+      "operatingSystem": "macOS 13 ou mais recente, Linux",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "license": "https://opensource.org/license/mit",
+      "downloadUrl": "https://github.com/a0s/ascii-reef/releases/latest",
+      "sameAs": ["https://github.com/a0s/ascii-reef"],
+      "author": { "@type": "Person", "name": "a0s", "url": "https://github.com/a0s" }
+    }
+  ]
+}
+</script>
+<link rel="preload" href="../reef.wasm" as="fetch" type="application/wasm" crossorigin>
+<link rel="preload" href="../fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/analytics.js" async></script>
+<link rel="stylesheet" href="../site.css">
+<script type="module" src="../site.js"></script>
+</head>
+<body>
+
+<div class="bubbles" aria-hidden="true"></div>
+
+<header class="hero" id="top">
+  <canvas class="sea" id="sea" aria-hidden="true"></canvas>
+  <img class="still" src="../img/still.webp" alt="O recife desenhado com caracteres de texto: um peixe-palhaço bem perto da tela, acima de um caranguejo de pinças erguidas" hidden>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <nav class="bar veil">
+    <a class="mark" href="#top">ASCII&nbsp;Reef</a>
+    <div class="links">
+      <a class="coffee" href="https://buymeacoffee.com/_a0s" rel="noopener" aria-label="Me pague um café">
+        <span class="say" data-short="Café">Me pague um café</span>
+      </a>
+      <a class="nav" href="#alive">O que é</a>
+      <a class="nav" href="#options">Opções</a>
+      <a class="nav" href="#install">Instalar</a>
+      <a class="nav" href="https://github.com/a0s/ascii-reef" rel="noopener">GitHub<span aria-hidden="true">&nbsp;↗</span></a>
+      <details class="lang">
+        <summary aria-label="Idioma"><svg class="globe" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="3.9" ry="9.2"/><path d="M2.8 12h18.4M4.4 7h15.2M4.4 17h15.2"/></svg><span>PT</span></summary>
+        <div class="menu">
+          <a href="../" hreflang="en" lang="en">English</a>
+          <a href="../de/" hreflang="de" lang="de">Deutsch</a>
+          <a href="../pl/" hreflang="pl" lang="pl">Polski</a>
+          <a href="./" hreflang="pt-BR" lang="pt-BR" aria-current="page">Português</a>
+          <a href="../ja/" hreflang="ja" lang="ja">日本語</a>
+          <a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a>
+        </div>
+      </details>
+    </div>
+  </nav>
+
+  <div class="copy veil">
+    <p class="eyebrow">Protetor de tela · macOS · Linux · terminal</p>
+    <h1>ASCII Reef</h1>
+    <p class="lead">Um peixe-palhaço, um caranguejo e uma água-viva-da-lua, desenhados com caracteres de texto.
+      <span class="live-only">O que se mexe atrás destas palavras não é um vídeo: é o próprio protetor de tela, rodando no seu navegador.</span></p>
+    <div class="cta">
+      <a class="button" href="#install">Instalar</a>
+      <button class="button ghost live-only" id="watch" type="button">Só assistir</button>
+    </div>
+  </div>
+
+  <div class="deck veil live-only">
+    <div class="segments" role="group" aria-label="Cena" id="scenes">
+      <button type="button" data-scene="reef" aria-pressed="true">Recife</button>
+      <button type="button" data-scene="aquarium" aria-pressed="false">Aquário</button>
+      <button type="button" data-scene="forest" aria-pressed="false">Floresta de kelp</button>
+    </div>
+    <button class="chip" type="button" id="anew" title="A mesma cena, montada de novo">Novo arranjo</button>
+    <button class="chip" type="button" id="pause" aria-pressed="false">Pausar</button>
+    <button class="chip" type="button" id="sound" aria-pressed="false" title="A música ambiente que toca com o protetor de tela">Som desligado</button>
+    <output class="status" id="status" aria-label="Linha de status">caracteres ····   ·· fps</output>
+  </div>
+  <audio id="ambient" src="../ambient.m4a" loop preload="none"></audio>
+</header>
+
+<main>
+
+<section class="band" id="alive">
+  <p class="label" data-decode>01 / simulado, não gravado</p>
+  <h2 class="statement reveal">Não há vídeo nenhum aqui dentro. O peixe, o caranguejo e a anêmona são simulados a cada quadro
+    e desenhados numa grade de caracteres, então o peixe <em>nunca nada do mesmo jeito duas vezes.</em></h2>
+
+  <div class="portrait reveal">
+    <figure class="glass">
+      <canvas data-tank="crab" aria-label="Um caranguejo desenhado com caracteres de texto, de perto, andando na areia"></canvas>
+      <figcaption>ao vivo · o caranguejo, de perto</figcaption>
+    </figure>
+    <div class="about">
+      <h3>O caranguejo</h3>
+      <p>Fica parado ciscando a areia, corre de lado até outro canto e ergue as pinças quando o peixe chega perto demais.
+        Quando há mais de um, eles se desviam uns dos outros e abrem mão do lugar que outro já ocupou.</p>
+    </div>
+  </div>
+
+  <div class="portrait flip reveal">
+    <figure class="glass">
+      <canvas data-tank="jellyfish" aria-label="Uma água-viva-da-lua desenhada com caracteres de texto, de perto, nadando em mar aberto"></canvas>
+      <figcaption>ao vivo · uma água-viva-da-lua, de perto</figcaption>
+    </figure>
+    <div class="about">
+      <h3>A água-viva-da-lua</h3>
+      <p>A umbrela se contrai e volta como uma mola, arrastando tentáculos e braços orais. Uma mais leve fica suspensa
+        na água entre uma pulsação e outra e nada com calma; uma mais pesada afunda antes e precisa pulsar com mais força.</p>
+    </div>
+  </div>
+
+  <ul class="facts">
+    <li class="reveal">
+      <h3>Três cenas</h3>
+      <p>O recife, com um peixe-palhaço morando na sua anêmona. Um aquário só do caranguejo: capim-marinho, uma ostra-gigante
+        e uma pedra para escalar. Uma floresta de kelp onde águas-vivas flutuam entre caules altos. Ou qualquer uma delas, ao acaso.</p>
+    </li>
+    <li class="reveal">
+      <h3>Colado no vidro</h3>
+      <p>De vez em quando o peixe chega bem pertinho da tela, olha para você por alguns segundos e volta.</p>
+    </li>
+    <li class="reveal">
+      <h3>Uma cena por monitor</h3>
+      <p>Com vários monitores, cada um ganha uma cena própria, com seu próprio peixe e seu próprio caranguejo.</p>
+    </li>
+    <li class="reveal">
+      <h3>A música também é calculada</h3>
+      <p>A música ambiente não é uma gravação e não usa samples. Um programa a calcula: pads lentos em ré menor sobre
+        um bordão grave, água, algumas notas cristalinas. 192 segundos, em loop sem emenda.
+        <button class="inline live-sound" type="button" id="listen" aria-pressed="false">Ouvir</button></p>
+    </li>
+    <li class="reveal">
+      <h3>Leve para a máquina</h3>
+      <p>Calcular um quadro leva cerca de 2&nbsp;ms num M2. Ele desenha 30 quadros por segundo, ou 60 se você pedir,
+        e para assim que é fechado.</p>
+    </li>
+    <li class="reveal">
+      <h3>Escrito uma vez só</h3>
+      <p>As cenas são Swift puro, o mesmo código em todas as plataformas: no Mac quem as põe na tela é o Metal, no Linux o OpenGL,
+        no terminal elas viram texto colorido, e aqui rodam em WebAssembly. Licença MIT.</p>
+    </li>
+  </ul>
+</section>
+
+<section class="band live-only" id="options">
+  <p class="label" data-decode>02 / opções</p>
+  <div class="split reveal">
+    <h2>Do seu jeito</h2>
+    <p>A janela de opções do protetor de tela mostra uma cena rodando com as opções ao lado, e cada mudança
+      aparece na hora. Esta aqui faz o mesmo, com algumas delas.</p>
+  </div>
+
+  <div class="stage reveal">
+    <figure class="glass">
+      <canvas id="stage" aria-label="Uma cena do protetor de tela, seguindo as opções ao lado"></canvas>
+    </figure>
+    <form class="panel" id="panel" autocomplete="off">
+      <div class="row">
+        <span class="name">Cena</span>
+        <div class="segments small" role="group" aria-label="Cena exibida" id="stage-scenes">
+          <button type="button" data-scene="reef" aria-pressed="true">Recife</button>
+          <button type="button" data-scene="aquarium" aria-pressed="false">Aquário</button>
+          <button type="button" data-scene="forest" aria-pressed="false">Kelp</button>
+        </div>
+      </div>
+      <label class="row">
+        <span class="name">Tamanho dos caracteres</span>
+        <input type="range" id="char-size" min="40" max="200" step="5" value="100">
+        <output for="char-size">100%</output>
+      </label>
+
+      <fieldset data-group="fish">
+        <legend><label><input type="checkbox" data-flag="fish"> Peixes</label></legend>
+        <label class="row"><span class="name">Quantidade</span>
+          <input type="range" data-option="fishCount" min="1" max="9" step="1"><output></output></label>
+        <label class="row"><span class="name">Tamanho</span>
+          <input type="range" data-option="fishSize" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset data-group="crab">
+        <legend><label><input type="checkbox" data-flag="crab"> Caranguejos</label></legend>
+        <label class="row"><span class="name">Quantidade</span>
+          <input type="range" data-option="crabCount" min="1" max="9" step="1"><output></output></label>
+        <label class="row"><span class="name">Patas</span>
+          <select data-option="outline"><option value="0">Traços</option><option value="1">Contornadas</option></select></label>
+        <p class="note" hidden>A floresta de kelp não tem fundo, então não tem caranguejo.</p>
+      </fieldset>
+
+      <fieldset data-group="jelly">
+        <legend><label><input type="checkbox" data-flag="jelly"> Águas-vivas</label></legend>
+        <label class="row"><span class="name">Quantidade</span>
+          <input type="range" data-option="jellyCount" min="1" max="9" step="1"><output></output></label>
+        <label class="row"><span class="name">Tentáculos</span>
+          <input type="range" data-option="tentacles" data-percent min="-0.9" max="3" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Braços orais</span>
+          <input type="range" data-option="arms" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Peso</span>
+          <input type="range" data-option="weight" data-percent min="-0.8" max="1" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Cenário</legend>
+        <div class="checks" id="scenery"></div>
+      </fieldset>
+
+      <div class="row end">
+        <button class="chip" type="button" id="start-over">Recomeçar</button>
+      </div>
+    </form>
+  </div>
+  <p class="aside reveal">A janela de verdade tem mais: um tamanho para cada criatura, a que altura o peixe nada, uma variação
+    sob cada ajuste para que cinco águas-vivas não sejam cinco cópias de uma só, a taxa de quadros, a música e o volume dela.
+    E o deslocamento para telas OLED: a câmera passeia devagar sobre a cena, tantos caracteres para cada lado quantos você
+    definir, para que nada fique parado sobre os mesmos pixels; 0, o padrão, desliga.</p>
+</section>
+
+<section class="band" id="install">
+  <p class="label" data-decode>03 / instalar e remover</p>
+  <div class="split reveal">
+    <h2>Onde ele roda</h2>
+    <p>Escolha onde você quer usar. Cada lugar tem seu jeito de instalar e seu jeito de remover.</p>
+  </div>
+
+  <div class="tabs reveal" role="tablist" aria-label="Plataforma">
+    <button role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true">
+      <span class="os">macOS</span><span class="what">O protetor de tela. macOS 13 ou mais recente, Apple Silicon e Intel.</span>
+    </button>
+    <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">
+      <span class="os">Desktop Linux</span><span class="what">Tela cheia em todos os monitores. No GNOME, inicia sozinho.</span>
+    </button>
+    <button role="tab" id="tab-omarchy" aria-controls="panel-omarchy" aria-selected="false" tabindex="-1">
+      <span class="os">Omarchy</span><span class="what">No lugar do protetor de tela do próprio Omarchy.</span>
+    </button>
+    <button role="tab" id="tab-terminal" aria-controls="panel-terminal" aria-selected="false" tabindex="-1">
+      <span class="os">Terminal</span><span class="what">Texto em cores de 24 bits no Linux, num Raspberry Pi ou num Mac.</span>
+    </button>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos" tabindex="0">
+    <div class="step">
+      <h3>Instalar</h3>
+      <div>
+        <p>Pelo Homebrew:</p>
+        <div class="code"><pre><code>brew install --cask a0s/ascii-reef/ascii-reef</code></pre></div>
+        <p class="fine">Para atualizar, use <code>brew upgrade --cask ascii-reef</code>.</p>
+        <details>
+          <summary>Ou pela imagem de disco</summary>
+          <p>Baixe o <a href="https://github.com/a0s/ascii-reef/releases/latest/download/AsciiReef.dmg">AsciiReef.dmg</a>
+            e abra. Clique duas vezes em <b>AsciiReef</b> na janela que aparecer: o macOS instala e abre os ajustes
+            de Protetor de Tela já com ele selecionado. Arrastá-lo para a pasta <b>Screen Savers</b> ao lado
+            instala para todos os usuários do Mac e pede a sua senha.</p>
+          <p class="fine">O protetor de tela e a imagem de disco são assinados com um Developer ID e notarizados pela Apple,
+            então o macOS os abre sem avisos.</p>
+        </details>
+        <details>
+          <summary>Ou a partir do código-fonte</summary>
+          <p>Você precisa das Xcode Command Line Tools (<code>xcode-select --install</code>); o Xcode completo não é necessário.</p>
+          <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef
+make install</code></pre></div>
+          <p class="fine"><code>make run</code> abre o protetor numa janela, se você quiser dar uma olhada antes de instalar.</p>
+        </details>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Ativar</h3>
+      <div>
+        <ol>
+          <li>Abra <b>Ajustes do Sistema → Imagem de Fundo</b> e clique em <b>Protetor de Tela…</b> abaixo da pré-visualização da imagem de fundo.</li>
+          <li>Ao lado de <b>Usar o Protetor de Tela</b>, escolha <b>Personalizado</b>.</li>
+          <li>Role a lista até o fim, em <b>Outros</b>. <b>ASCII Reef</b> costuma ser o último ali.
+            Clique nele e depois em <b>OK</b>.</li>
+        </ol>
+        <p class="fine">No macOS 13 o caminho é <b>Ajustes do Sistema → Protetor de Tela</b>, depois <b>Outros</b> no fim da
+          lista. Para ver na hora: <code>open -a ScreenSaverEngine</code>. O botão <b>Opções…</b> abre as opções dele.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Remover</h3>
+      <div>
+        <p>Instalado pelo Homebrew:</p>
+        <div class="code"><pre><code>brew uninstall --cask ascii-reef</code></pre></div>
+        <p class="fine">Acrescente <code>--zap</code> para apagar também as opções salvas.</p>
+        <details>
+          <summary>Instalado de outro jeito</summary>
+          <p>Apague <code>~/Library/Screen Savers/AsciiReef.saver</code>, ou
+            <code>/Library/Screen Savers/AsciiReef.saver</code> se você o arrastou para a pasta da imagem de disco.
+            Num clone do repositório, <code>make uninstall</code> apaga o primeiro dos dois.</p>
+          <p>As opções ficam guardadas à parte do protetor. Apague esta pasta para zerá-las:</p>
+          <div class="code"><pre><code>~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/Library/Application Support/com.a0s.AsciiReef</code></pre></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" tabindex="0" hidden>
+    <div class="step">
+      <h3>Instalar</h3>
+      <div>
+        <p>Um comando, para o usuário atual, em x86-64 com glibc 2.38 ou mais recente (Ubuntu 24.04, Debian 13, Fedora 39,
+          Arch e afins):</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh</code></pre></div>
+        <p class="fine">Ele baixa a versão mais recente, confere o checksum e coloca o protetor de tela, a janela de
+          configurações e a música em <code>~/.local</code>. As bibliotecas que faltarem (SDL2, Cairo, OpenGL ES, GTK 4,
+          libmpv) ele instala com apt, pacman ou dnf, que pedem a sua senha. Para atualizar, rode o mesmo comando de novo.</p>
+        <details>
+          <summary>Ou a partir do código-fonte, em outras máquinas</summary>
+          <p>Você precisa de uma toolchain do Swift baixada do <a href="https://www.swift.org/install/">swift.org</a> (compilado e testado com a 6.4.3)
+            e dos arquivos de desenvolvimento de SDL2, Cairo, OpenGL ES, GTK 4 e libmpv:
+            <code>libsdl2-dev libcairo2-dev libgles-dev libgtk-4-dev libmpv-dev</code> no Ubuntu e no Debian,
+            <code>sdl2 cairo libglvnd gtk4 mpv</code> no Arch.</p>
+          <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef/linux
+make
+make install-gnome    # ou make install fora do GNOME</code></pre></div>
+        </details>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Ativar</h3>
+      <div>
+        <p><b>No GNOME</b> não há nada para ativar. O instalador adiciona um serviço de usuário que inicia o recife em todos
+          os monitores depois de dois minutos sem ninguém mexer em nada; qualquer tecla, um clique ou o mouse o encerra.
+          Na janela de configurações (<b>ASCII Reef</b> no menu de aplicativos), esse tempo fica em <b>Start after</b>, e
+          <b>Show it now</b> inicia o recife na hora.</p>
+        <p class="fine">O GNOME continua apagando a tela pelo próprio timer (<b>Configurações → Energia → Apagar a tela</b>): deixe esse
+          tempo maior que o do recife, senão a tela escurece antes. A janela de configurações avisa quando isso for acontecer.</p>
+        <p><b>Em outros ambientes</b>, faça o seu daemon de inatividade iniciá-lo:</p>
+        <div class="code"><pre><code>ascii-reef --screensaver --wake-on-input</code></pre></div>
+        <p class="fine">Enter, Escape ou <code>SIGTERM</code> o encerram; com <code>--wake-on-input</code>, qualquer tecla ou
+          o mouse também.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Remover</h3>
+      <div>
+        <p>Instalado com o comando único:</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall</code></pre></div>
+        <p class="fine">Compilado a partir do código-fonte: <code>make uninstall</code> em <code>linux/</code>. Nos dois casos,
+          as configurações ficam em <code>~/.config/ascii-reef</code>; apague essa pasta para zerá-las.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-omarchy" aria-labelledby="tab-omarchy" tabindex="0" hidden>
+    <div class="step">
+      <h3>Instalar</h3>
+      <div>
+        <p>O mesmo comando único de qualquer desktop Linux:</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh</code></pre></div>
+        <p class="fine">Para ver como fica antes de mudar qualquer coisa:
+          <code>ascii-reef --fullscreen --mute --screensaver</code>. Enter ou Escape fecha.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Ativar</h3>
+      <div>
+        <p>O Omarchy inicia o protetor de tela pelo seu próprio serviço de inatividade. A integração clona esse serviço como
+          um plugin que inicia o ASCII Reef no lugar, e deixa a autenticação a cargo do serviço de bloqueio. Seus tempos de
+          inatividade e de bloqueio continuam como estão.</p>
+        <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef
+linux/omarchy/build-plugin "$HOME/.local/bin/ascii-reef" random</code></pre></div>
+        <p>O comando mostra onde o plugin foi gerado.
+          <a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md">O guia do Omarchy</a>
+          (em inglês) segue daí: como colocá-lo no lugar, ativá-lo e conferir se o bloqueio ainda pede a sua senha.</p>
+        <p class="fine">Preparado para o Omarchy 4.6.0-1; o gerador confere o serviço instalado antes de alterá-lo.
+          Desative o plugin antes de atualizar o Omarchy.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Remover</h3>
+      <div>
+        <p>Desativar o plugin devolve ao Omarchy o protetor de tela dele:</p>
+        <div class="code"><pre><code>omarchy plugin disable ascii-reef.idle</code></pre></div>
+        <p>Depois, o protetor de tela em si:</p>
+        <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall</code></pre></div>
+        <p class="fine">A pasta do plugin é <code>~/.config/omarchy/plugins/ascii-reef.idle</code>;
+          <a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md#revert">o guia</a> explica como
+          removê-la. As configurações ficam em <code>~/.config/ascii-reef</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" role="tabpanel" id="panel-terminal" aria-labelledby="tab-terminal" tabindex="0" hidden>
+    <div class="step">
+      <h3>Instalar</h3>
+      <div>
+        <p>Ele é compilado a partir do código-fonte, com uma toolchain do Swift: no Linux, a do
+          <a href="https://www.swift.org/install/">swift.org</a> (compilado e testado com a 6.4.3); no Mac, as Xcode
+          Command Line Tools.</p>
+        <div class="code"><pre><code>git clone https://github.com/a0s/ascii-reef.git
+cd ascii-reef/terminal
+make
+sudo make install</code></pre></div>
+        <p class="fine">Isso copia <code>asciireef</code> para <code>/usr/local/bin</code>. O programa leva junto o runtime
+          do Swift, então roda mesmo onde o Swift não está instalado. Já rodou em Linux x86-64 e num Raspberry Pi CM4;
+          <a href="https://github.com/a0s/ascii-reef/blob/main/terminal/README.md">terminal/README.md</a> explica a compilação
+          para Raspberry Pi.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Ativar</h3>
+      <div>
+        <div class="code"><pre><code>asciireef</code></pre></div>
+        <p>Num terminal com cores de 24 bits, como alacritty, kitty, foot, WezTerm, Konsole ou GNOME Terminal
+          (com <code>--256</code>, 256 cores bastam). O tamanho da fonte do terminal é o tamanho dos caracteres:
+          uma fonte menor dá uma grade mais fina.</p>
+        <p class="keys"><kbd>←</kbd><kbd>→</kbd> trocam de cena, <kbd>↑</kbd><kbd>↓</kbd> montam a cena de novo,
+          <kbd>q</kbd> sai.</p>
+        <p class="fine">Como protetor de tela, <code>asciireef --saver</code> mantém as setas para trocar de cena e fecha
+          com qualquer outra tecla, um clique ou um movimento do mouse, então um daemon de inatividade pode iniciá-lo.</p>
+      </div>
+    </div>
+    <div class="step">
+      <h3>Remover</h3>
+      <div>
+        <div class="code"><pre><code>sudo rm /usr/local/bin/asciireef</code></pre></div>
+        <p class="fine">As configurações ficam em <code>~/.config/ascii-reef</code>; apague essa pasta para zerá-las.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="your-animal">
+  <p class="label" data-decode>04 / o seu próprio animal</p>
+  <div class="split reveal">
+    <h2>Adicione o seu animal</h2>
+    <p>Passe esta linha para o seu agente de programação com IA, com o seu animal no final. Ele pesquisa o animal de verdade, constrói o bicho, coloca nas cenas, testa e abre um pull request.</p>
+  </div>
+  <div class="prompt reveal">
+    <p class="line" lang="en"><span>Follow https://github.com/a0s/ascii-reef/blob/main/ADD_YOUR_CREATURE.md and add</span> <input id="animal" type="text" placeholder="cavalos-marinhos" aria-label="O seu animal" autocomplete="off" spellcheck="false" maxlength="60" size="16"><span>.</span></p>
+    <button type="button" class="copy-prompt">copy</button>
+  </div>
+  <p class="fine prompt-note reveal">A linha fica em inglês; o animal você pode escrever em português. Funciona com Claude Code, Codex, Cursor e afins, e leva uma hora ou mais. Em qual modelo rodar: <a href="https://github.com/a0s/ascii-reef/blob/main/docs/CHOOSING_A_MODEL.md">o que quatro modelos fizeram com a mesma linha</a> (em inglês).</p>
+</section>
+
+<section class="band" id="questions">
+  <p class="label" data-decode>05 / perguntas</p>
+  <div class="faq reveal">
+    <details>
+      <summary>Como desligo a música?</summary>
+      <p>No Mac, abra <b>Opções…</b> e desmarque <b>Play ambient music</b>; <b>Volume</b> fica logo abaixo.
+        No Linux, a janela de configurações tem a mesma opção. A versão de terminal não tem música.</p>
+    </details>
+    <details>
+      <summary>Quanto ele pesa na máquina?</summary>
+      <p>Num M2 com três monitores mostrando o recife, ele usou cerca de 31% de um núcleo a 30 quadros por segundo e 64%
+        a 60, com o tamanho padrão dos caracteres. Caracteres menores custam mais, aproximadamente na proporção do número de células.
+        Um Raspberry Pi CM4 gasta cerca de meio núcleo com a versão de terminal.</p>
+    </details>
+    <details>
+      <summary>Tem versão para Windows?</summary>
+      <p>Não. Não existe, e por enquanto nenhuma está planejada.</p>
+    </details>
+    <details>
+      <summary>Posso criar uma cena minha?</summary>
+      <p>Pode. Uma cena é um arquivo de habitat em <code>common/Engine</code>, incluído na lista de cenas; dali ela
+        chega a todas as plataformas.
+        <a href="https://github.com/a0s/ascii-reef/blob/main/docs/DEVELOPMENT.md">docs/DEVELOPMENT.md</a> (em inglês) explica
+        como um quadro é feito e como ver uma cena enquanto você trabalha nela.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <pre class="wave" aria-hidden="true"></pre>
+  <div class="foot-row">
+    <p><a class="mark" href="#top">ASCII&nbsp;Reef</a></p>
+    <nav aria-label="Em outros lugares">
+      <a href="https://github.com/a0s/ascii-reef">GitHub</a>
+      <a href="https://github.com/a0s/ascii-reef/releases/latest">Versão mais recente</a>
+      <a href="https://github.com/a0s/ascii-reef/blob/main/CHANGELOG.md">Novidades</a>
+      <a href="https://buymeacoffee.com/_a0s" rel="noopener">Me pague um café</a>
+      <a href="https://www.reddit.com/r/ClaudeCode/comments/1yc1qs6/built_a_macos_screen_saver_in_ascii_with_claude/">Como foi feito</a>
+    </nav>
+  </div>
+  <p class="fine">Licença MIT. Feito com Claude Code. O visual se inspira nos vídeos de aquário em ASCII publicados por @ascii.lab;
+    o código e a música foram escritos do zero.</p>
+</footer>
+
+</body>
+</html>

@@ -21,6 +21,24 @@ const words = {
         live: 'na żywo · ', chars: 'znaki', paused: 'pauza',
         anemone: 'Ukwiał i jego kopiec', fans: 'Czerwone gorgonie', stones: 'Kamienie', grass: 'Trawa morska', clam: 'Przydacznia', kelp: 'Kelp',
     },
+    de: {
+        copy: 'kopieren', copied: 'kopiert', selected: 'markiert', copyLabel: 'Befehl kopieren', promptLabel: 'Zeile kopieren',
+        soundOn: 'Ton an', soundOff: 'Ton aus', listen: 'Anhören', stop: 'Stopp', play: 'Weiter', pause: 'Pause',
+        live: 'live · ', chars: 'Zeichen', paused: 'pausiert',
+        anemone: 'Anemone mit Hügel', fans: 'Rote Seefächer', stones: 'Steine', grass: 'Seegras', clam: 'Riesenmuschel', kelp: 'Kelp',
+    },
+    pt: {
+        copy: 'copiar', copied: 'copiado', selected: 'selecionado', copyLabel: 'Copiar o comando', promptLabel: 'Copiar a linha',
+        soundOn: 'Som ligado', soundOff: 'Som desligado', listen: 'Ouvir', stop: 'Parar', play: 'Continuar', pause: 'Pausar',
+        live: 'ao vivo · ', chars: 'caracteres', paused: 'pausado',
+        anemone: 'Anêmona e seu montículo', fans: 'Gorgônias vermelhas', stones: 'Pedras', grass: 'Capim-marinho', clam: 'Ostra-gigante', kelp: 'Kelp',
+    },
+    ja: {
+        copy: 'コピー', copied: 'コピー済', selected: '選択済', copyLabel: 'コマンドをコピー', promptLabel: 'この行をコピー',
+        soundOn: 'サウンド オン', soundOff: 'サウンド オフ', listen: '聴いてみる', stop: '止める', play: '再開', pause: '一時停止',
+        live: 'ライブ · ', chars: '文字', paused: '一時停止中',
+        anemone: 'イソギンチャクとその土台', fans: '赤いウミウチワ', stones: '石', grass: '海草', clam: 'シャコガイ', kelp: 'ケルプ',
+    },
     zh: {
         copy: '复制', copied: '已复制', selected: '已选中', copyLabel: '复制命令', promptLabel: '复制这一行',
         soundOn: '声音开', soundOff: '声音关', listen: '听一听', stop: '停止', play: '继续', pause: '暂停',
@@ -28,6 +46,15 @@ const words = {
         anemone: '海葵和它的礁石', fans: '红色海扇', stones: '石头', grass: '海草', clam: '砗磲', kelp: '海藻',
     },
 }[root.lang.slice(0, 2)] ?? {};
+
+// the language menu closes on a click elsewhere or on Escape
+const languages = $('details.lang');
+if (languages) {
+    document.addEventListener('click', (e) => { if (!languages.contains(e.target)) languages.open = false; });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && languages.open) { languages.open = false; $('summary', languages).focus(); }
+    });
+}
 
 // a language picked by hand is kept, and the English page sends the reader on to it next time
 for (const link of $$('.lang a[hreflang]')) {
