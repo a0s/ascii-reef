@@ -3,8 +3,8 @@ import Foundation
 import simd
 #endif
 
-/// Open water seen from its floor: the eye lies on the sand and looks straight up. Whoever swims passes over it, and
-/// over them is the surface: the sky and the sun seen through its waves, and the sun's light coming down in rays.
+/// Open water seen from its floor: the eye lies on the sand and looks up. Whoever swims passes over it, and over them
+/// is the surface: the sky and the sun seen through its waves, and the sun's light coming down in rays.
 final class Surface: Habitat {
     static let place = Place(
         key: "surface", title: "Surface",
@@ -21,6 +21,7 @@ final class Surface: Habitat {
                        about: "How rough the sea is next to the usual: at the least it is all but flat.",
                        range: -1...2, usual: 0, step: 0.05, unit: .percent),
         ])
+
     let seabed: Seabed
     var cam = Camera()
     var firstEye = Camera()
@@ -28,9 +29,9 @@ final class Surface: Habitat {
     var movers: [Mover] = []
     /// the floor is behind the eye
     let walkable = false
-    let water = (top: V3(0.008, 0.044, 0.092), deep: V3(0.005, 0.030, 0.070))
+    let water = (top: V3(0.012, 0.135, 0.145), deep: V3(0.004, 0.050, 0.066))
     /// the sun as it is under the water, its rays bent towards straight down
-    let light: Light
+    private(set) var light: Light
 
     /// One train of waves on the surface: how many radians a unit across and a unit of depth, how fast it runs, how
     /// steep it is each way, how much it humps the surface, and where in its run it began.
@@ -45,31 +46,52 @@ final class Surface: Habitat {
     private struct Speck { var p: V3; var ph: Float; var sp: Float }
 
     private let grid: Grid
-    /// the eye at rest, and how far over it the lowest and the highest of the animals swim, and the surface lies
-    private let eye: V3
-    private static let low: Float = 3.6, high: Float = 6.0, top: Float = 8.4
-    /// the height the room is measured at: what is lower may be out of the picture at its edges
+    /// how far over the floor the lowest and the highest of the animals swim, and the surface lies
+    private static let low: Float = 3.0, high: Float = 5.2, top: Float = 7.6
+    /// the height the room is measured at, and the point the eye looks at however it is tilted: the middle of the room
     private static let middle: Float = low + 0.25 * (high - low)
-    /// how far the picture goes to either side and up or down, a unit over the eye
+    private static let centre = V3(0, middle, 0)
+    /// how far the picture goes to either side and up or down, a unit before the eye
     private let tanH: Float, tanV: Float
+    /// half the room, across and in depth
+    private let wide: Float, deep: Float
     private let waves: [Wave]
-    /// the way to the sun over the water, where its rays have not been bent yet
-    private let sunAir: V3
     /// water to air
     private static let eta: Float = 1.333
+
+    /// how far from straight up the eye looks, and from straight overhead the sun stands in the sky; how rough the
+    /// sea is, 1 the usual: the place's knobs, turned while it runs
+    private var tilt: Float
+    private var zenith: Float
+    private var rough: Float = 1
+    /// the eye has been tilted since the first frame: what is laid out by its cells is laid out anew
+    private var tilted = false
+    /// which way round from straight ahead the sun stands
+    private let sunRound: Float
+    /// the way to the sun over the water, where its rays have not been bent yet
+    private var sunAir = V3(0, 1, 0)
+
     private var specks: [Speck] = []
-    /// the light that comes through the surface at each cell, worked out once a frame
+    /// for each cell, worked out once a frame: the light that comes through the surface there; how the surface is
+    /// bent there, over 0 a hump, which gathers the light under it; and how much of the light the humps gathered lies
+    /// along the cell's ray through the water
     private var shine: [Float]
-    /// and how the surface is bent there: over 0 a hump, which gathers the light under it, under 0 a hollow
     private var bent: [Float]
+    private var beam: [Float]
+    /// how far along the eye's way the surface is in each row; no surface in a row that looks below it
+    private var reach: [Float]
     /// how much of the waves' slope the picture of the sky is bent by: in full, a calm sea already pulls the sun into
     /// streaks from one side of the picture to the other
     private static let lens: Float = 0.62
-    /// where in the picture the sun stands, in cells, and how far the surface is from the eye
+    /// how much of the sun's light the water takes from a ray in a unit
+    private static let murk: Float = 0.16
+    /// where in the picture the sun stands, in cells
     private var sun = SIMD2<Float>.zero
-    private var away: Float = 1
-    /// what the rays of this place are told apart from another's by
-    private let rayed: Float
+    /// what the animals keep of the sun's light from the water under them: how far from the sun each cell of it is
+    /// reached, seen from the sun
+    private let shade: CellBuffer
+    private var sunEye = Camera()
+    private static let shadeCells = 192
 
     init(grid: Grid, seed: UInt64, rng: inout RNG) {
         self.grid = grid
@@ -79,30 +101,30 @@ final class Surface: Habitat {
         across = min(across, 1.05)
         tanH = across
         tanV = across / aspect
-        // not under the middle of the world: an animal that measures by the eye's depth is given one
-        eye = V3(0, 0, 3)
-        seabed = Seabed(x: -24...24, z: -21...27, cell: 1) { _, _ in (-0.25, 0) }
-        shine = [Float](repeating: 0, count: grid.cols * grid.rows)
+        seabed = Seabed(x: -24...24, z: -24...24, cell: 1) { _, _ in (-0.25, 0) }
+        let cells = grid.cols * grid.rows
+        shine = [Float](repeating: 0, count: cells)
         bent = shine
+        beam = shine
+        reach = [Float](repeating: 1, count: grid.rows)
+        shade = CellBuffer(depths: Surface.shadeCells, rows: Surface.shadeCells)
 
-        cam.pos = eye
-        cam.right = V3(1, 0, 0)
-        cam.up = V3(0, 0, 1)
-        cam.fwd = V3(0, 1, 0)
+        let knobs = Surface.place.knobs
+        let usual = knobs[0].usual * .pi / 180
+        tilt = usual
+        zenith = knobs[1].usual * .pi / 180
+        // the room is the picture at the usual tilt, at the height it is measured at
+        wide = 0.95 * tanH * Surface.middle / cos(usual)
+        deep = clampf(Surface.middle * (tan(usual) - tan(usual - atan(tanV))), 1.6, 4)
+
         cam.aspect = grid.cellAspect
         cam.focal = Float(grid.rows) / (2 * tanV)
         cam.cx = Float(grid.cols) / 2
         cam.cy = Float(grid.rows) / 2
         cam.hazeFrom = 4.8
 
-        // the sun stands in the upper half of the picture, to one side of its middle or the other
-        let sx = clampf(rng.range(0.12, 0.42) * tanH, 0, 0.36) * (rng.uni() < 0.5 ? -1 : 1)
-        let sz = clampf(rng.range(0.2, 0.55) * tanV, 0, 0.3)
-        let under = norm(V3(sx, 1, sz))
-        light = Light(sun: under)
-        let flat = norm(V3(sx, 0, sz), V3(1, 0, 0))
-        let sinAir = min(Surface.eta * (1 - under.y * under.y).squareRoot(), 0.98)
-        sunAir = flat * sinAir + V3(0, (1 - sinAir * sinAir).squareRoot(), 0)
+        sunRound = rng.range(0.3, 0.75) * (rng.uni() < 0.5 ? -1 : 1)
+        light = Light(sun: V3(0, 1, 0))
 
         // a swell that runs with the wind, and the chop on it, which runs every way
         let wind = rng.range(0, TAU)
@@ -119,28 +141,68 @@ final class Surface: Habitat {
                             sz: steep[k] * sin(a), hump: steep[k] * n * humps[k] / sum.squareRoot(), phase: rng.range(0, TAU)))
         }
         waves = all
-        rayed = rng.range(0, 64)
 
-        let wide = tanH * Surface.top + 1, deep = tanV * Surface.top + 1
-        for _ in 0..<Int(clampf(9 * wide * deep, 60, 420)) {
-            specks.append(Speck(p: V3(rng.range(-wide, wide), rng.range(1.1, Surface.top - 0.4), eye.z + rng.range(-deep, deep)),
+        for _ in 0..<Int(clampf(7 * (wide + 2) * 7, 60, 420)) {
+            specks.append(Speck(p: V3(rng.range(-wide - 2, wide + 2), rng.range(1.0, Surface.top - 0.4), rng.range(-9, 5)),
                                 ph: rng.range(0, TAU), sp: rng.range(0.4, 1.6)))
         }
+        aim()
         look(0)
+    }
+
+    func set(_ knob: String, to value: Float) {
+        guard value.isFinite else { return }
+        switch knob {
+        case "tilt":
+            let a = clampf(value, 0, 55) * .pi / 180
+            if a != tilt {
+                tilt = a
+                tilted = true
+            }
+        case "sun":
+            let a = clampf(value, 0, 70) * .pi / 180
+            if a != zenith {
+                zenith = a
+                aim()
+            }
+        case "waves":
+            rough = max(1 + value, 0.04)
+        default:
+            break
+        }
+    }
+
+    /// The sun where the knob has it: over the water, and bent towards straight down under it; and the eye the
+    /// animals' shadows are worked out with, which looks down along its light.
+    private func aim() {
+        let ahead = V3(sin(sunRound), 0, -cos(sunRound))
+        sunAir = ahead * sin(zenith) + V3(0, cos(zenith), 0)
+        let under = sin(zenith) / Surface.eta
+        light = Light(sun: ahead * under + V3(0, (1 - under * under).squareRoot(), 0))
+        let fwd = -light.toward
+        let right = norm(V3(1, 0, 0) - fwd * fwd.x, V3(0, 0, 1))
+        let far: Float = 60, n = Float(Surface.shadeCells)
+        // a cell of it for each sixteenth of a unit or so: everywhere an animal may be, and a little more
+        let grain = (2 * max(wide, deep) + 2 * Room.leeway + 3) / n
+        sunEye = Camera(pos: Surface.centre + light.toward * far, right: right, up: simd_cross(right, fwd), fwd: fwd,
+                        focal: far / grain, aspect: 1, cx: n / 2, cy: n / 2)
     }
 
     func current(_ t: Float) -> V3 { V3(0.01 + 0.006 * sin(t * 0.17), 0, 0.004 * sin(t * 0.11)) }
 
+    /// Where the eye lies on the floor to look at the middle of the room, tilted this far from straight up.
+    private static func eye(_ tilt: Float) -> V3 { V3(0, 0, middle * tan(tilt)) }
+
     private(set) lazy var room: Room = {
-        let wide = tanH * Surface.middle, deep = tanV * Surface.middle
-        let depth = (eye.z - deep)...(eye.z + deep)
-        return Room(hasFloor: false, depth: depth, floorDepth: depth, eye: eye, seabed: seabed, top: eye.y + Surface.high,
-                    halfWidth: wide, below: (eye.y + Surface.low, eye.y + Surface.top), walkHalfWidth: wide, walkEye: eye,
-                    landmarks: [Landmark(.start(.water), at: V3(0.3 * wide, eye.y + Surface.middle, eye.z))])
+        let depth = (-deep)...deep
+        let rest = Surface.eye(Surface.place.knobs[0].usual * .pi / 180)
+        return Room(hasFloor: false, depth: depth, floorDepth: depth, eye: rest, seabed: seabed, top: Surface.high,
+                    halfWidth: wide, below: (Surface.low, Surface.top), walkHalfWidth: wide, walkEye: rest,
+                    landmarks: [Landmark(.start(.water), at: V3(0.3 * wide, Surface.middle, 0))])
     }()
 
     func step(dt: Float, t: Float, rng: inout RNG) {
-        let wide = tanH * Surface.top + 1, deep = tanV * Surface.top + 1
+        let side = wide + 2
         let drift = current(t)
         for i in specks.indices {
             var p = specks[i].p
@@ -148,26 +210,37 @@ final class Surface: Habitat {
             p.z += drift.z * dt
             // what is in the water sinks, slowly
             p.y -= (0.012 + 0.006 * sin(t * 0.31 + specks[i].ph * 2)) * dt
-            if p.x > wide { p.x -= 2 * wide }
-            if p.y < 1.1 { p.y = Surface.top - 0.4 }
-            if p.z > eye.z + deep { p.z -= 2 * deep } else if p.z < eye.z - deep { p.z += 2 * deep }
+            if p.x > side { p.x -= 2 * side }
+            if p.y < 1.0 { p.y = Surface.top - 0.4 }
+            if p.z > 5 { p.z -= 14 } else if p.z < -9 { p.z += 14 }
             specks[i].p = p
         }
     }
 
-    /// The eye sways a little on the floor, and flies over it as far as it is asked to.
+    /// The eye lies where it sees the middle of the room at its tilt, looking up and towards lower z; it sways a
+    /// little, and flies over the floor as far as it is asked to.
     func look(_ t: Float) {
-        let by = flight.offset(t, perUnit: cam.focal * cam.aspect / Surface.middle, down: .infinity, up: .infinity)
-        cam.pos = eye + cam.right * (0.22 * sin(t * 0.045) + by.x) + cam.up * (0.16 * sin(t * 0.037) + by.y)
+        cam.right = V3(1, 0, 0)
+        cam.up = V3(0, sin(tilt), cos(tilt))
+        cam.fwd = V3(0, cos(tilt), -sin(tilt))
+        let away = Surface.middle / cos(tilt)
+        let by = flight.offset(t, perUnit: cam.focal * cam.aspect / away, down: .infinity, up: .infinity)
+        cam.pos = Surface.eye(tilt) + cam.right * (0.22 * sin(t * 0.045) + by.x) + cam.up * (0.16 * sin(t * 0.037) + by.y)
+        if tilted {
+            firstEye = cam
+            tilted = false
+        }
     }
 
     func draw(_ buf: CellBuffer, t: Float, cast: (CellBuffer, Camera) -> Void, silt: (Camera) -> Void) {
-        away = eye.y + Surface.top - cam.pos.y
-        let s = cam.project(cam.pos + light.toward * 1000)
-        sun = SIMD2(s.x, s.y)
+        let ahead = max(simd_dot(light.toward, cam.fwd), 0.05)
+        sun = SIMD2(cam.cx + simd_dot(light.toward, cam.right) / ahead * cam.focal * cam.aspect,
+                    cam.cy - simd_dot(light.toward, cam.up) / ahead * cam.focal)
         lightUp(t)
+        for i in 0..<shade.count { shade.depth[i] = .greatestFiniteMagnitude }
+        cast(shade, sunEye)
         cast(buf, cam)
-        let pale = rgb(150, 214, 236)
+        let pale = rgb(150, 236, 222)
         for s in specks {
             let p = cam.project(s.p)
             if p.z < 0.9 { continue }
@@ -179,52 +252,84 @@ final class Surface: Habitat {
 
     // MARK: the surface
 
-    /// The light that comes down through the surface to the eye, for every cell: the ray of each cell goes up to the
-    /// surface, is bent by the wave it meets there, and what it then points at is what the cell shows: the sky, the
-    /// glare round the sun, or the sun itself. Where the wave is too steep for it to leave the water, the deep.
+    /// For every cell, what its ray from the eye meets. It goes up to the surface, is bent by the wave it meets there,
+    /// and what it then points at is what the cell shows: the sky, the glare round the sun, or the sun itself; where
+    /// the wave is too steep for it to leave the water, the deep. And on its way up it crosses the sun's light, which
+    /// each hump of the surface has gathered and each hollow spread: every point of the ray is lit through the place
+    /// on the surface its own sunbeam came down through, and those places lie on one straight line, from over the eye
+    /// to where the ray ends. The light along that line, weighed by how much of it the water lets back to the eye, is
+    /// summed in one step for each train of waves, since along a straight line a wave is a sine.
     private func lightUp(_ t: Float) {
         let cols = grid.cols, rows = grid.rows, n = waves.count
         let du = 1 / (cam.focal * cam.aspect), dv = 1 / cam.focal
-        // a wave's run goes on by the same angle from each column to the next: it is turned, not worked out again
-        var stepCos = [Float](repeating: 1, count: n), stepSin = [Float](repeating: 0, count: n)
+        let st = sin(tilt), ct = cos(tilt)
+        let high = Surface.top - cam.pos.y
+        let sunward = light.toward
+        // where on the surface the sunbeam that reaches the eye came down through
+        let overX = cam.pos.x + sunward.x * high / sunward.y, overZ = cam.pos.z + sunward.z * high / sunward.y
+        var co0 = [Float](repeating: 0, count: n), si0 = co0
         for (k, w) in waves.enumerated() {
-            let a = w.kx * away * du
-            stepCos[k] = cos(a)
-            stepSin[k] = sin(a)
+            let a = w.kx * overX + w.kz * overZ - w.speed * t + w.phase
+            co0[k] = cos(a)
+            si0[k] = sin(a)
         }
-        var co = [Float](repeating: 0, count: n), si = co
-        let x0 = cam.pos.x + away * (0.5 - cam.cx) * du
+        var co = co0, si = co0, stepCos = co0, stepSin = co0
         for r in 0..<rows {
             let v = (cam.cy - Float(r) - 0.5) * dv
-            let z = cam.pos.z + away * v
+            // the ray of a cell is a unit along the eye's way, `u` across and `v` up: this high and this deep for it
+            let up = ct + v * st, back = -st + v * ct
+            let row = r * cols
+            guard up > 0.06 else {
+                reach[r] = 0
+                for c in 0..<cols {
+                    shine[row + c] = 0.035
+                    bent[row + c] = -100
+                    beam[row + c] = 0
+                }
+                continue
+            }
+            let far = high / up
+            reach[r] = far
+            let z = cam.pos.z + back * far, x0 = cam.pos.x + far * (0.5 - cam.cx) * du
+            // a wave's run goes on by the same angle from each column to the next: it is turned, not worked out again
             for (k, w) in waves.enumerated() {
                 let a = w.kx * x0 + w.kz * z - w.speed * t + w.phase
                 co[k] = cos(a)
                 si[k] = sin(a)
+                let turn = w.kx * far * du
+                stepCos[k] = cos(turn)
+                stepSin[k] = sin(turn)
             }
-            let row = r * cols
+            // how far the place its sunbeam came through moves for each unit along the ray
+            let alongZ = back - sunward.z * up / sunward.y, alongX0 = -sunward.x * up / sunward.y
             for c in 0..<cols {
-                var hx: Float = 0, hz: Float = 0, hump: Float = 0
+                let u = (Float(c) + 0.5 - cam.cx) * du
+                let long = (u * u + up * up + back * back).squareRoot()
+                let fade = Surface.murk * long, left = exp(-fade * far)
+                let alongX = u + alongX0
+                var hx: Float = 0, hz: Float = 0, hump: Float = 0, lit: Float = 0
                 for k in 0..<n {
                     let w = waves[k]
                     hx += w.sx * co[k]
                     hz += w.sz * co[k]
                     hump += w.hump * si[k]
+                    let b = w.kx * alongX + w.kz * alongZ
+                    lit += w.hump * (left * (-fade * si[k] - b * co[k]) + fade * si0[k] + b * co0[k]) / (fade * fade + b * b)
                     let turned = si[k] * stepCos[k] + co[k] * stepSin[k]
                     co[k] = co[k] * stepCos[k] - si[k] * stepSin[k]
                     si[k] = turned
                 }
-                shine[row + c] = through((Float(c) + 0.5 - cam.cx) * du, v, hx * Surface.lens, hz * Surface.lens)
+                let bend = Surface.lens * rough
+                shine[row + c] = through(V3(u, up, back) / long, hx * bend, hz * bend, far: far * long / high)
                 bent[row + c] = hump
+                beam[row + c] = lit * fade * rough
             }
         }
     }
 
-    /// The light along one ray from the eye, `u` across and `v` up the picture for each unit over it, where the surface
-    /// slopes by `hx` and `hz`.
-    @inline(__always) private func through(_ u: Float, _ v: Float, _ hx: Float, _ hz: Float) -> Float {
-        let long = (1 + u * u + v * v).squareRoot()
-        let ray = V3(u, 1, v) / long
+    /// The light along one ray from the eye, where the surface slopes by `hx` and `hz`; `far`: how many times as far
+    /// through the water as straight up.
+    @inline(__always) private func through(_ ray: V3, _ hx: Float, _ hz: Float, far: Float) -> Float {
         let face = V3(-hx, 1, -hz) / (1 + hx * hx + hz * hz).squareRoot()
         let ci = simd_dot(ray, face)
         let k = 1 - Surface.eta * Surface.eta * (1 - ci * ci)
@@ -235,26 +340,30 @@ final class Surface: Habitat {
         var l = 0.15 + 0.2 * max(out.y, 0) + 0.95 * exp(near / 0.16) + 3.4 * exp(near / 0.0048)
         // less of it comes through where it all but stays in the water, and the longer way down dims it
         l *= min(1, 2.6 * k.squareRoot())
-        return l * exp(-0.55 * (long - 1))
+        return l * exp(-0.55 * (far - 1))
     }
 
     func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float, lit: ShadowMap) -> Bool {
         let i = r * grid.cols + c
-        (buf.glyph[i], buf.color[i]) = buf.mat[i] == Mat.empty ? sky(c, r, i, t) : (0, .zero)
+        (buf.glyph[i], buf.color[i]) = buf.mat[i] == Mat.empty ? sky(c, r, i) : (0, .zero)
         return false
     }
 
-    private static let deepTint = V3(0.09, 0.32, 0.60), skyTint = V3(0.34, 0.76, 0.97), sunTint = V3(1.0, 0.98, 0.90)
+    private static let deepTint = V3(0.04, 0.50, 0.54), skyTint = V3(0.30, 1.0, 0.90), sunTint = V3(1.0, 0.99, 0.88)
+    private static let rayTint = V3(0.22, 0.96, 0.86)
 
     /// The character of a cell of open water: the sun; the edges of the humps of the surface, each of which gathers
     /// the light under it into a patch, bright by as much light as comes through there; a scatter of that light
     /// within the patch; and in the hollows between them the rays that come down from the sun.
-    private func sky(_ c: Int, _ r: Int, _ i: Int, _ t: Float) -> (UInt8, V3) {
+    private func sky(_ c: Int, _ r: Int, _ i: Int) -> (UInt8, V3) {
         let cols = grid.cols, rows = grid.rows
-        let l = shine[i], h = bent[i]
+        guard reach[r] > 0 else { return (0, .zero) }
+        // a rougher sea humps more of its surface far enough to gather the light
+        let level = 0.5 * (1 / rough - 1)
+        let l = shine[i], h = bent[i] - level
         let right = c + 1 < cols ? i + 1 : i, under = r + 1 < rows ? i + cols : i
         let left = c > 0 ? i - 1 : i, above = r > 0 ? i - cols : i
-        let at = cam.laid(c, r, depth: away, by: firstEye)
+        let at = cam.laid(c, r, depth: reach[r], by: firstEye)
         if l > 1.25 {
             // ragged at its edge, whole in its middle, and brightest under a hump
             let much = l * (0.85 + 0.3 * smooth(-0.5, 1, h))
@@ -265,11 +374,11 @@ final class Surface: Habitat {
         }
         let tint = lerp(Surface.deepTint, Surface.skyTint, smooth(0.1, 0.8, l))
         let lit = smooth(0.12, 0.95, l)
-        if (h > 0) != (bent[right] > 0) || (h > 0) != (bent[under] > 0) {
+        if (h > 0) != (bent[right] > level) || (h > 0) != (bent[under] > level) {
             var g = strokeGlyph(bent[above] - bent[under], bent[right] - bent[left])
             // an edge that runs level lies through the middle of its cell or along the foot of it
-            if g == ch("-"), (h > 0) != (bent[under] > 0), h / (h - bent[under]) > 0.3 { g = ch("_") }
-            return (g, lerp(tint, Surface.sunTint, 0.8 * smooth(0.55, 1.5, l)) * (0.52 + 0.48 * lit))
+            if g == ch("-"), (h > 0) != (bent[under] > level), h / (bent[i] - bent[under]) > 0.3 { g = ch("_") }
+            return (g, lerp(tint, Surface.sunTint, 0.8 * smooth(0.55, 1.5, l)) * (0.6 + 0.4 * lit))
         }
         if h > 0 {
             let grain = hash01(at.c * 5 + 2, at.r * 3 + 7)
@@ -279,29 +388,44 @@ final class Surface: Habitat {
             }
             return (0, .zero)
         }
-        return rays(c, r, t)
+        return ray(c, r, i)
     }
 
-    /// The sun's light in the water: it comes down in straight lanes that all point away from where the sun stands.
-    private func rays(_ c: Int, _ r: Int, _ t: Float) -> (UInt8, V3) {
+    /// The sun's light in the water, where the ray of a cell crosses more of it than the water has of itself. All of
+    /// it comes down one way, so it is seen as lanes that point away from where the sun stands; a lane is drawn one
+    /// character wide. Whoever swims between the sun and the ray keeps its light from the part of it under them.
+    private func ray(_ c: Int, _ r: Int, _ i: Int) -> (UInt8, V3) {
+        let gathered = beam[i] - 0.18
+        guard gathered > 0 else { return (0, .zero) }
         let density = grid.density
         let dx = Float(c) + 0.5 - sun.x, dy = Float(r) + 0.5 - sun.y
         // in columns either way
         let ay = dy * cam.aspect
-        let far = (dx * dx + ay * ay).squareRoot() / density
-        guard far > 5 else { return (0, .zero) }
-        let lanes: Float = 120
+        let off = (dx * dx + ay * ay).squareRoot()
+        guard off > 4 * density else { return (0, .zero) }
+        let lanes: Float = 132
         let turn = atan2(ay, dx) / TAU * lanes
-        let lane = turn.rounded()
-        // a lane is one character wide however it runs
-        let off = abs(turn - lane) * TAU / lanes * far
-        guard off < 0.5 * (abs(ay) + 2 * abs(dx)) / max(far * density, 1e-3) else { return (0, .zero) }
-        let band = vnoise(lane * 0.47 + rayed, t * 0.035 + 2.7)
-        let reach = 0.45 * Float(grid.cols) / density + 22
+        guard abs(turn - turn.rounded()) * TAU / lanes * off < 0.5 * (abs(ay) + 2 * abs(dx)) / off * density else { return (0, .zero) }
         // a lane that runs level is a row of dashes, which reads as a rule under a line of text: those are left out
-        let steepness = smooth(0.2, 0.45, abs(ay) / max(far * density, 1e-3))
-        let inten = max(0, band - 0.5) / 0.5 * exp(-far / reach) * steepness
-        guard inten > 0.03, hash01(Int(lane), floorDiv(Int(far - t * 2.2), 5)) < 0.6 else { return (0, .zero) }
-        return (strokeGlyph(dx, dy), V3(0.22, 0.54, 0.68) * min(0.32 + 1.5 * inten, 1.2))
+        let steepness = smooth(0.2, 0.45, abs(ay) / off)
+        let inten = gathered * steepness * unshaded(c, r)
+        guard inten > 0.03 else { return (0, .zero) }
+        return (strokeGlyph(dx, dy), Surface.rayTint * min(0.38 + 1.1 * inten, 1.15))
+    }
+
+    /// How much of a cell's ray through the water the sun reaches: at a few places along it, whether an animal is
+    /// between that place and the sun.
+    private func unshaded(_ c: Int, _ r: Int) -> Float {
+        let st = sin(tilt), ct = cos(tilt)
+        let u = (Float(c) + 0.5 - cam.cx) / (cam.focal * cam.aspect), v = (cam.cy - Float(r) - 0.5) / cam.focal
+        let way = V3(u, ct + v * st, -st + v * ct)
+        let n = Surface.shadeCells, places = 6
+        var reached = 0
+        for k in 0..<places {
+            let p = sunEye.project(cam.pos + way * (reach[r] * (Float(k) + 0.5) / Float(places)))
+            let col = Int(p.x), row = Int(p.y)
+            if p.x < 0 || p.y < 0 || col >= n || row >= n || shade.depth[row * n + col] > p.z - 0.05 { reached += 1 }
+        }
+        return Float(reached) / Float(places)
     }
 }

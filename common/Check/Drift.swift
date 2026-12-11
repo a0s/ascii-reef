@@ -39,9 +39,9 @@ func checkFlight() -> [(kind: SceneKind, across: Float, up: Float, down: Float)]
         case .aquarium: mid = V3(0, room.eye.y, ((room.tank?.depth.lowerBound ?? 0) + (room.tank?.depth.upperBound ?? 0)) / 2)
         case .forest: mid = V3(0, room.eye.y, -1)
         case .surface:
-            // over the eye, a quarter of the way up through the water the animals have
-            let low = room.bottom(room.eye.z) ?? room.eye.y
-            mid = V3(0, low + 0.25 * (room.ceiling(room.eye.z) - low), room.eye.z)
+            // the middle of the room, a quarter of the way up through the water the animals have: what the eye looks at
+            let low = room.bottom(0) ?? room.eye.y
+            mid = V3(0, low + 0.25 * (room.ceiling(0) - low), (room.depth.lowerBound + room.depth.upperBound) / 2)
         default: mid = V3(0, 0.2, 0)
         }
         var most = (across: Float(0), up: Float(0), down: Float(0))
