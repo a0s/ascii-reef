@@ -92,8 +92,9 @@ export function loadEngine(url) {
         }
         const x = instance.exports;
         x._initialize();
-        const bytes = new Uint8Array(x.memory.buffer);
         const text = (at) => {
+            // the memory may have grown since the last call, which detaches an older view
+            const bytes = new Uint8Array(x.memory.buffer);
             let end = at;
             while (bytes[end]) end++;
             return new TextDecoder().decode(bytes.subarray(at, end));
