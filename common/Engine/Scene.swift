@@ -148,6 +148,7 @@ final class ReefScene {
         switch kind {
         case .aquarium: place = Aquarium(grid: grid, seed: seed, rng: &rng, hidden: hidden)
         case .forest: place = Forest(grid: grid, seed: seed, rng: &rng, hidden: hidden)
+        case .surface: place = Surface(grid: grid, seed: seed, rng: &rng)
         case .reef, .stage, .water:
             place = Reef(grid: grid, seed: seed, rng: &rng, bare: kind != .reef, open: kind == .water, hidden: hidden)
         }

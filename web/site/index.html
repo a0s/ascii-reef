@@ -138,6 +138,7 @@
       <button type="button" data-scene="reef" aria-pressed="true">Reef</button>
       <button type="button" data-scene="aquarium" aria-pressed="false">Aquarium</button>
       <button type="button" data-scene="forest" aria-pressed="false">Kelp forest</button>
+      <button type="button" data-scene="surface" aria-pressed="false">Surface</button>
     </div>
     <button class="chip" type="button" id="anew" title="The same scene, laid out anew">New layout</button>
     <button class="chip" type="button" id="pause" aria-pressed="false">Pause</button>
@@ -193,9 +194,10 @@
 
   <ul class="facts">
     <li class="reveal">
-      <h3>Three scenes</h3>
+      <h3>Four scenes</h3>
       <p>The reef, with a clownfish living in its anemone. An aquarium the crab has to itself: sea grass, a giant clam,
-        a stone to climb on. A kelp forest where jellyfish drift between tall stems. Or any of them at random.</p>
+        a stone to climb on. A kelp forest where jellyfish drift between tall stems. The surface seen from the sea
+        floor: sunlight coming down through the waves and manta rays passing overhead. Or any of them at random.</p>
     </li>
     <li class="reveal">
       <h3>Right up to the glass</h3>
@@ -243,6 +245,7 @@
           <button type="button" data-scene="reef" aria-pressed="true">Reef</button>
           <button type="button" data-scene="aquarium" aria-pressed="false">Aquarium</button>
           <button type="button" data-scene="forest" aria-pressed="false">Kelp</button>
+          <button type="button" data-scene="surface" aria-pressed="false">Surface</button>
         </div>
       </div>
       <label class="row">
@@ -265,7 +268,7 @@
           <input type="range" data-option="crabCount" min="1" max="9" step="1"><output></output></label>
         <label class="row"><span class="name">Legs</span>
           <select data-option="outline"><option value="0">Strokes</option><option value="1">Outlined</option></select></label>
-        <p class="note" hidden>The kelp forest has no floor, so no crab.</p>
+        <p class="note" hidden>This scene shows no floor, so no crab.</p>
       </fieldset>
 
       <fieldset data-group="jelly">
@@ -283,7 +286,7 @@
       <fieldset data-group="manta">
         <legend><label><input type="checkbox" data-flag="manta"> Manta ray</label></legend>
         <label class="row"><span class="name">How many</span>
-          <input type="range" data-option="mantaCount" min="1" max="2" step="1"><output></output></label>
+          <input type="range" data-option="mantaCount" min="1" max="5" step="1"><output></output></label>
         <label class="row"><span class="name">Pace</span>
           <input type="range" data-option="mantaPace" data-percent min="-0.5" max="1" step="0.05"><output></output></label>
         <label class="row"><span class="name">Somersaults</span>

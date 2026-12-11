@@ -37,7 +37,7 @@ For our own animals the README's description of the options, the site's three tr
 ### A new scene
 
 1. `common/Engine`: a `SceneKind` case and its habitat (as `Reef.swift`,
-   `Aquarium.swift`, `Forest.swift`), its scenery in `Scenery` with `scene` and `title`.
+   `Aquarium.swift`, `Forest.swift`, `Surface.swift`), its scenery in `Scenery` with `scene` and `title`.
 2. `common/Kit/Scenes.swift`: the scene in `SceneKind.shown`, with its title,
    tab, property list prefix, whether it has a floor, and who is there by
    default; and a case in `SceneChoice` (`common/Kit/Options.swift`). The menus

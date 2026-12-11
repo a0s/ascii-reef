@@ -7,7 +7,7 @@
 #   macos/Tools/reefctl use [path.saver]    make ASCII Reef the screen saver (default: the installed copy)
 #   macos/Tools/reefctl idle <sec|0>        start the saver after this many seconds idle (0: never)
 #   macos/Tools/reefctl get                 the options, as the saver reads them
-#   macos/Tools/reefctl set k=v ...         any option, by the name the settings file gives it, with tank or forest
+#   macos/Tools/reefctl set k=v ...         any option, by the name the settings file gives it, with tank, forest or surface
 #                                     in front for the aquarium's or the kelp forest's own (the reef's have
 #                                     nothing in front): music=off fishcount=3 tankhidden=clam,grass; the
 #                                     animals added since come with theirs; `reefctl fields` lists them all

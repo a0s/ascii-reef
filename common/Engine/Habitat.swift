@@ -5,6 +5,8 @@ import simd
 
 enum SceneKind: String, CaseIterable {
     case reef, aquarium, forest
+    /// open water seen from its floor, looking up at the surface
+    case surface
     /// bare sand and the crab close up, to look at it
     case stage
     /// open water over bare sand and a jellyfish close up

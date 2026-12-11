@@ -132,6 +132,7 @@
       <button type="button" data-scene="reef" aria-pressed="true">Rafa</button>
       <button type="button" data-scene="aquarium" aria-pressed="false">Akwarium</button>
       <button type="button" data-scene="forest" aria-pressed="false">Las kelpowy</button>
+      <button type="button" data-scene="surface" aria-pressed="false">Tafla wody</button>
     </div>
     <button class="chip" type="button" id="anew" title="Ta sama scena, ułożona od nowa">Nowy układ</button>
     <button class="chip" type="button" id="pause" aria-pressed="false">Pauza</button>
@@ -187,9 +188,10 @@
 
   <ul class="facts">
     <li class="reveal">
-      <h3>Trzy sceny</h3>
+      <h3>Cztery sceny</h3>
       <p>Rafa z błazenkiem, który mieszka w swoim ukwiale. Akwarium, które krab ma tylko dla siebie: trawa morska,
         przydacznia olbrzymia i kamień do wspinaczki. Las kelpowy, w którym między wysokimi łodygami dryfują meduzy.
+        Tafla wody widziana z dna morza: przez fale wpada światło słońca, a nad głową przepływają manty.
         Albo dowolna z nich, losowo.</p>
     </li>
     <li class="reveal">
@@ -238,6 +240,7 @@
           <button type="button" data-scene="reef" aria-pressed="true">Rafa</button>
           <button type="button" data-scene="aquarium" aria-pressed="false">Akwarium</button>
           <button type="button" data-scene="forest" aria-pressed="false">Kelp</button>
+          <button type="button" data-scene="surface" aria-pressed="false">Tafla</button>
         </div>
       </div>
       <label class="row">
@@ -260,7 +263,7 @@
           <input type="range" data-option="crabCount" min="1" max="9" step="1"><output></output></label>
         <label class="row"><span class="name">Nogi</span>
           <select data-option="outline"><option value="0">Kreski</option><option value="1">Z obrysem</option></select></label>
-        <p class="note" hidden>Las kelpowy nie ma dna, więc nie ma w nim kraba.</p>
+        <p class="note" hidden>W tej scenie nie widać dna, więc nie ma kraba.</p>
       </fieldset>
 
       <fieldset data-group="jelly">
@@ -278,7 +281,7 @@
       <fieldset data-group="manta">
         <legend><label><input type="checkbox" data-flag="manta"> Manty</label></legend>
         <label class="row"><span class="name">Liczba</span>
-          <input type="range" data-option="mantaCount" min="1" max="2" step="1"><output></output></label>
+          <input type="range" data-option="mantaCount" min="1" max="5" step="1"><output></output></label>
         <label class="row"><span class="name">Tempo</span>
           <input type="range" data-option="mantaPace" data-percent min="-0.5" max="1" step="0.05"><output></output></label>
         <label class="row"><span class="name">Salta</span>

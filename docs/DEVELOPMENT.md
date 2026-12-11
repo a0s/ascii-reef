@@ -56,6 +56,7 @@ desktop in `linux/` and the site, with the scenes running in a browser, in
 | `common/Engine/Reef.swift` | The open reef: light shafts, the sand with its lit crests and ripple marks, drifting specks, bubbles and sea fans, whose branches are threads and whose tips are dots of their own material; a fan goes along with the water anyone drags past and bends aside where a body comes through it, and eases back. |
 | `common/Engine/Aquarium.swift` | The aquarium: a small sea-water tank seen through its front glass, with sand banked up to the back, a few stones and a lamp over the water. |
 | `common/Engine/Forest.swift` | The kelp forest: open water, and stands of kelp rising through it from below the picture. |
+| `common/Engine/Surface.swift` | The surface: open water seen from its floor, the eye looking straight up. Each cell's ray goes up to the surface, is bent by the waves there and shows what it then points at, the sky or the sun; the humps of the waves are outlined and lit, and the sun's rays come down between them. |
 | `common/Engine/Seabed.swift` | The floor: low dunes and the rise the anemone sits on, as a height map that everything stands on. A claw leaves a hollow in it that slowly fills in again. |
 | `common/Creatures/All.swift` | The list of species, which nothing can change; the checks add their test species for as long as a check runs. A new one is a file in this folder and a line here: [CREATURES.md](CREATURES.md) says how, and [ADD_YOUR_CREATURE.md](../ADD_YOUR_CREATURE.md) is the prompt to give an AI agent for it. |
 | `common/Creatures/Fish.swift` | The clownfish: where it wants to go in the room, how it turns aside from what is lighter than it, how the tail beat pushes it, the bending body, the face, and fins made of single rays, each a run of threads of a part of their own. |
@@ -107,7 +108,7 @@ Run in the root of the repository.
 | `make install` | builds it, copies it to `~/Library/Screen Savers` and restarts the processes that host it |
 | `make uninstall` | deletes `~/Library/Screen Savers/AsciiReef.saver` |
 | `make run` | opens the saver in a window, with sound |
-| `make reef`, `make aquarium`, `make forest` | the same, with that scene whatever the options say |
+| `make reef`, `make aquarium`, `make forest`, `make surface` | the same, with that scene whatever the options say |
 | `make stage` | opens what **Options…** opens: a scene with its options beside it |
 | `make creature NAME=<key>` | opens one animal alone, close up, on sand if it walks and in open water if it swims: `1` to `9` how many, `-` `=` its size, a pair of keys for each of its sliders and one for each of its choices, as its status line says; `make crab` and `make jelly` are the two of ours (the crab: `o` its legs, `p` its restless fits; the jellyfish: `[` `]` its tentacles, `,` `.` its mouth arms, `;` `'` its weight). `make -C common creature NAME=<key>` does the same, and in the terminal on Linux |
 | `make -C common shots NAME=<key>` | pictures of one animal into `shots/<key>/` (git-ignored): one for each scene of its home with a few of it there, and one of it alone close up, drawn on the processor with a public-domain font, so on Linux with no window server too; `AT=`, `HOUR=`, `SEED=` and `ALONE=1` take them otherwise ([CREATURES.md](CREATURES.md#looking-at-it)) |
@@ -222,7 +223,8 @@ build/reef-render --scene aquarium --times 20 --text
 
 | Option | What it does |
 | --- | --- |
-| `--scene reef\|aquarium\|forest` | which scene; `--crab-only` is the crab close up on bare sand, `--jelly-only` a jellyfish in open water |
+| `--scene reef\|aquarium\|forest\|surface` | which scene; `--crab-only` is the crab close up on bare sand, `--jelly-only` a jellyfish in open water |
+| `--defaults` | everyone as the scene has them by default, whatever the flags for the animals say: the manta rays under the surface |
 | `--size 1512x982`, `--scale 2` | the size of the picture in points, and pixels to a point |
 | `--times 5,12,30` | the moments to draw, in seconds; with more than one the files are numbered |
 | `--seed 7` | another seed, another run of the scene |
@@ -253,7 +255,7 @@ does, but in a window. `make run`, `make stage` and `make check` use it.
 | `--preview` | as the small preview in System Settings |
 | `--mute` | a wide, low window: the full grid, no music |
 | `--options` | what **Options…** in System Settings opens |
-| `--scene reef\|aquarium\|forest\|random` | that scene, whatever the options say |
+| `--scene reef\|aquarium\|forest\|surface\|random` | that scene, whatever the options say |
 
 ## reefctl: the macOS screen saver from the command line
 
@@ -275,8 +277,9 @@ does, but in a window. `make run`, `make stage` and `make check` use it.
 
 `reefctl set` takes every option of the options window. Those of the reef have
 plain names (`fish=`, `crabcount=`, `jellysize=`, `hidden=anemone,fans`); those
-of the aquarium have `tank` in front and those of the kelp forest `forest`
-(`tankfish=on`, `foresthidden=kelp`). `scene=reef|aquarium|forest|random`
+of the aquarium have `tank` in front, those of the kelp forest `forest` and
+those of the surface `surface` (`tankfish=on`, `foresthidden=kelp`,
+`surfacemantacount=5`). `scene=reef|aquarium|forest|surface|random`
 chooses what the screen saver shows.
 
 After a new copy is installed, the hosts and WallpaperAgent keep the old code

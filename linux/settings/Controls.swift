@@ -181,8 +181,8 @@ final class Controls {
         self.save = save
 
         tip(rateMenu, "How many times a second the picture is drawn. At 60 everything moves more smoothly, for twice the work.")
-        tip(sceneMenu, "What the screen saver shows: the reef with the anemone, the aquarium, "
-            + "the kelp forest with its jellyfish, or one of the three picked each time it starts.")
+        tip(sceneMenu, "What the screen saver shows: the reef with the anemone, the aquarium, the kelp forest with its "
+            + "jellyfish, the surface seen from the floor with manta rays passing over, or one of them picked each time it starts.")
         tip(waitMenu, "How long nothing is touched before the screen saver starts (the ascii-reef-idle service, make install-gnome). "
             + "Never: it does not start by itself.")
         tip(charSize.row, "The size of the characters. Smaller characters draw the scene on a finer grid, "

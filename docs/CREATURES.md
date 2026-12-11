@@ -19,8 +19,8 @@ scene, the place or another animal's class.
 - From `Creature.swift`: `closest(p1, q1, p2, q2)`, the nearest points of two segments.
 
 Light a body with `world.light`: on the reef and in the kelp forest it is `lightDir`, the light the fish, the crab and
-the jellyfish are shaded with; in the tank it comes from the lamp over it, as the shadows on the sand do. It does
-not change while the scene runs.
+the jellyfish are shaded with; in the tank it comes from the lamp over it, as the shadows on the sand do; under the
+surface it is the way to the sun, which stands in the picture. It does not change while the scene runs.
 
 ### `Creature`
 
@@ -65,7 +65,7 @@ water as the others do (the fish takes `lum × (0.45 + 0.55 × fog)`).
 `key` (3–16 lower-case letters and digits, the stem of its options' keys: `<key>`, `<key>Count`, `<key>Size`,
 `<key>Spread`, `<key><Knob>`, `<key><Knob>Spread`), `name`, `names`, `title` (on its box, its name with a capital
 unless given), `about` (one sentence, the tooltip and the settings file's comment), `realm` (`.water` or `.floor`),
-`home` (which of `.reef`, `.aquarium`, `.forest` it is in until the user says otherwise; it may be empty), `size`
+`home` (which of `.reef`, `.aquarium`, `.forest`, `.surface` it is in until the user says otherwise; it may be empty), `size`
 (across its body on the reef, see [How large it is](#how-large-it-is)), `sizes` (its size in a scene where it is not
 `size` × that scene's scale), `most` (1…9, 5 unless given), `parts` (1…64, 8 unless given: each part gets an outline
 of its own where it lies over another), `heft` (how hard it is to push aside, 1 unless given: a fish 1, a crab 3, a
@@ -108,9 +108,10 @@ jellyfish does; another species' key or class it never names.
 Where it may be:
 
 - what it is: `hasFloor` (a floor in the picture to stand on: not in the kelp forest, nor in the close-up in open
-  water), `enclosed` and `tank` (a tank, with glass and a surface: how far to either side the glass is, and its
-  depths), `depth` (the depths, z, a swimmer has; the eye looks towards lower z), `floorDepth` (those a walker has),
-  `eye`, `landmarks` (below);
+  water, nor under the surface), `enclosed` and `tank` (a tank, with glass and a surface: how far to either side the
+  glass is, and its depths), `fromBelow` (the eye lies on the floor and looks straight up: see below), `depth` (the
+  depths, z, a swimmer has; the eye looks towards lower z), `floorDepth` (those a walker has), `eye`, `landmarks`
+  (below);
 - heights and widths: `floor(x, z)` (the sand, or where it is out of sight the lowest height in the picture),
   `sand(x, z)` (the sand, seen or not), `bottom(z)` (the lowest height in the picture where the floor is out of sight,
   else nil), `over(x, z)` (the top of the sand or of the clam), `ceiling(z)` (the top of the picture, or the water's
@@ -133,6 +134,14 @@ the tail too. In the `.water` close-up the sand, `room.floor`, lies 0.2 to 0.3 u
 `bottom(z)` is nil: there a swimmer that settles on the floor is out of sight, so where `world.scene` is `.water` keep
 its lowest point that much higher.
 
+Under the surface `room.fromBelow` is true: the eye is under the animals and looks up at them, so the picture shows
+their undersides, and what is higher is further from the eye and smaller. The room is a box there: `depth` runs
+across the picture from its bottom edge to its top one, `halfWidth(z)` is the same at every depth, `floor` and
+`bottom(z)` are the lowest height animals have (3.6 over the eye) and `ceiling(z)` the highest (6.0); the water's
+surface is 8.4 over the eye. `fit`, `keep` and `contain` work as everywhere. An animal that works out the picture
+itself from `room.eye` is wrong there: ask the room. Nothing is "nearer the glass": no depth is nearer the eye than
+another.
+
 ### Landmarks
 
 `room.landmarks(kind)` gives what a scene has to go to, hide in or keep away from. Each has `at`, `across` (half its
@@ -143,15 +152,16 @@ width and depth), `high` (how high it stands over the floor) and `liking`, and `
 | reef | `.shelter`: the anemone, `at` the middle of its mound on the sand, `across` about 1.0 by 0.7, `high` the top of the mound (0.31); its arms grow 0.7–1.2 over it. `.post`: two or three, the foot of a sea fan, a point on the sand with no `across` or `high`; the fan stands 0.42–0.66 over it |
 | aquarium | `.nook`: two points in the water by the grass at the back, 0.55 and 0.65 high. `.haunt`: up to five spots on the sand a walker likes, `liking` how much. `.block`: the larger stones and the clam, kept `across` from |
 | kelp forest | none |
+| surface | none |
 | `.stage` (a walker close up) | `.stage`: a small patch of sand |
 | `.water` (a swimmer close up) | none of use: its `.stage` and `.start(.floor)` are on sand below the picture |
 
 Every scene has `.start(.water)` and `.start(.floor)` (where the first of a realm begins when not scattered); in the
-kelp forest only `.start(.water)`. A landmark of a scenery the user hides is not there.
+kelp forest and under the surface only `.start(.water)`. A landmark of a scenery the user hides is not there.
 
 Nothing gives a blade of grass, a branch of a sea fan or a stem of kelp: an animal cannot hold on to one. It can stay
 by a `.nook` or a `.post`, as if it held on, while the grass and the kelp bend round it (`pushOut`). An animal built
-on landmarks must also live without any: `checkAdded` puts every swimmer in all five scenes, whatever its `home`.
+on landmarks must also live without any: `checkAdded` puts every swimmer in all six scenes, whatever its `home`.
 
 ### `Pen` and `cell`
 
@@ -180,6 +190,7 @@ On the screen, at the default character size, a unit at the middle depth of each
 | reef | 26 | fish 1.2, crab 0.28, jellyfish 0.7 | the picture 2.35 high; anemone mound 0.31, its arms 0.7–1.2; sea fans 0.42–0.66 |
 | aquarium | 42 | fish 0.52, crab 0.28, jellyfish 0.36 | the picture 1.5 high, the water 1.0 deep; grass up to 1.0; clam 0.33 across |
 | kelp forest | 18 | fish 1.2, jellyfish 0.7 | the picture 3.4 high, the kelp taller than it |
+| surface | 16 | manta ray 1.6 | seen from below: the picture 3.9 high a quarter of the way up through the animals' water; 19 rows a unit at its lowest, 11 at its highest |
 | `.stage` close up | 53 | crab 0.28 | the picture 1.2 high |
 | `.water` close up | 33 | jellyfish 0.7 | the picture 1.9 high, its bottom 0.2–0.3 over the sand |
 
@@ -229,7 +240,7 @@ then how many failures name none (the first three or the engine, failing with it
 | It gets a block in the options windows, a slider or a popup for every knob | `checkPanel` |
 | `--<key> N`, `--no-<key>` and `--set <key>…=…` reach it on every command line | `checkFlags` |
 | It changes nothing that was there: the settings, the property list's keys, the site's keys | `checkGolden` |
-| In all five scenes, its home or not (a walker only where there is a floor), three of it, spread 0.5: it draws, its colours are numbers, all of it is in the room, one seed gives one run | `checkAdded` |
+| In all six scenes, its home or not (a walker only where there is a floor), three of it, spread 0.5: it draws, its colours are numbers, all of it is in the room, one seed gives one run | `checkAdded` |
 | No two animals are in one another by more than 0.02, and none is in the clam by more than 0.01 | `checkKeepingApart` |
 | Fish and crabs do nothing otherwise before it comes near them | `checkNewcomersChangeNobody` |
 | Each of three of it costs at most twice what a jellyfish does | `checkCost` |

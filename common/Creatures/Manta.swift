@@ -9,10 +9,10 @@ import simd
 final class Manta: Creature {
     static let species = Species(
         key: "manta", name: "manta ray", names: "manta rays",
-        about: "The reef manta ray: it flies over the reef on slow wingbeats, hangs almost still where it is cleaned "
-            + "and turns back-loops as it feeds.",
+        about: "The reef manta ray: it flies on slow wingbeats, hangs almost still where it is cleaned and turns "
+            + "back-loops as it feeds.",
         // a real one is thirty clownfish across: this is a manta seen small, as large as the picture has room for
-        realm: .water, home: [.reef], size: 1.6, sizes: [.aquarium: 0.62, .stage: 0.8], most: 2, parts: 8,
+        realm: .water, home: [.surface], size: 1.6, sizes: [.aquarium: 0.62, .stage: 0.8], most: 5, parts: 8,
         heft: 5,
         knobs: [
             Species.Knob(key: "pace", title: "Pace",
@@ -25,7 +25,9 @@ final class Manta: Creature {
                          about: "Black all over but for a white blaze on its belly, or the pale shoulders and white belly "
                              + "of most reef mantas.",
                          kind: .choice(["black", "chevron"])),
-        ])
+        ],
+        // three pass over the eye that looks up from the floor, not quite of one size
+        crowds: [.surface: Species.Crowd(count: 3, spread: 0.25)])
 
     static let ink = rgb(30, 44, 92)
     static let slate = rgb(70, 100, 178)
@@ -915,7 +917,9 @@ private struct Waters {
 
     var depths: ClosedRange<Float> {
         let d = room.depth
-        let lo = d.lowerBound + (tank ? 0.42 : 0.1) * size, hi = d.upperBound - (tank ? 0.42 : 0.3) * size
+        // seen from below its wings lie across the picture's height: both tips in it, or all but
+        let front: Float = room.fromBelow ? 0.35 : 0.3, back: Float = room.fromBelow ? 0.35 : 0.1
+        let lo = d.lowerBound + (tank ? 0.42 : back) * size, hi = d.upperBound - (tank ? 0.42 : front) * size
         let mid = (d.lowerBound + d.upperBound) / 2
         return lo <= hi ? lo...hi : mid...mid
     }
@@ -940,7 +944,8 @@ private struct Waters {
     /// then out of the picture.
     func across(from p: V3, _ dice: inout RNG) -> V3 {
         let zs = depths
-        let z = lerp(zs.lowerBound, zs.upperBound, pow(dice.uni(), 2))
+        let deep = dice.uni()
+        let z = lerp(zs.lowerBound, zs.upperBound, room.fromBelow ? deep : pow(deep, 2))
         let out = scene != .water && abs(p.x) < side(p.z) && dice.uni() < 0.15
         let x = (p.x > 0 ? -1 : 1) * (out ? far(z) : dice.range(0.25, 1) * side(z)), lo = low(x, z)
         return V3(x, lerp(lo, max(high(z), lo), dice.uni()), z)

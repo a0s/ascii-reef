@@ -325,7 +325,9 @@ function options(stage, clock, settle) {
         reef: ['anemone', 'fans'],
         aquarium: ['stones', 'grass', 'clam'],
         forest: ['kelp'],
+        surface: [],
     };
+    const floorless = new Set(['forest', 'surface']);
     const shown = (input) => {
         const v = Number(input.value), out = input.parentElement.querySelector('output');
         if (out) out.textContent = 'percent' in input.dataset ? `${v > 0 ? '+' : ''}${Math.round(v * 100)}%` : String(v);
@@ -343,7 +345,7 @@ function options(stage, clock, settle) {
                                        ...(input.tagName === 'INPUT' ? [make('output')] : []));
     const range = (key, min, max, step, percent) =>
         make('input', { type: 'range', 'data-option': key, min, max, step, ...(percent ? { 'data-percent': '' } : {}) });
-    const before = scenery.closest('fieldset');
+    const sceneryGroup = scenery.closest('fieldset');
     for (const s of stage.species) {
         const count = $(`[data-option="${s.count}"]`, panel);
         if (count) { count.max = s.most; continue; }
@@ -359,14 +361,14 @@ function options(stage, clock, settle) {
                 group.append(row(r.title, range(r.key, r.min, r.max, Math.max(r.step, 0.01), r.percent)));
             }
         }
-        panel.insertBefore(group, before);
+        panel.insertBefore(group, sceneryGroup);
     }
     const walks = new Set(stage.species.filter((s) => s.walks).map((s) => s.key));
 
     function sync() {
         for (const flag of $$('[data-flag]', panel)) {
             const group = flag.closest('fieldset');
-            const none = walks.has(flag.dataset.flag) && stage.kind === 'forest';
+            const none = walks.has(flag.dataset.flag) && floorless.has(stage.kind);
             flag.checked = !none && stage.get(flag.dataset.flag) !== 0;
             flag.disabled = none;
             group.disabled = !flag.checked;
@@ -377,7 +379,9 @@ function options(stage, clock, settle) {
             input.value = stage.get(input.dataset.option);
             shown(input);
         }
-        scenery.replaceChildren(...sceneryOf[stage.kind].map((name) => {
+        const names = sceneryOf[stage.kind];
+        sceneryGroup.hidden = names.length === 0;
+        scenery.replaceChildren(...names.map((name) => {
             const label = document.createElement('label'), box = document.createElement('input');
             box.type = 'checkbox';
             box.dataset.scenery = name;

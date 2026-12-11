@@ -4,7 +4,7 @@
 /// says what else does not match.
 extension SceneKind {
     /// in the order every menu has them
-    static let shown: [SceneKind] = [.reef, .aquarium, .forest]
+    static let shown: [SceneKind] = [.reef, .aquarium, .forest, .surface]
 
     /// its name in a menu
     var title: String {
@@ -12,6 +12,7 @@ extension SceneKind {
         case .reef: return "Reef"
         case .aquarium: return "Aquarium"
         case .forest: return "Kelp forest"
+        case .surface: return "Surface"
         default: return rawValue.capitalized
         }
     }
@@ -35,7 +36,7 @@ extension SceneKind {
     }
 
     /// whether there is a floor to walk on: without one nothing that walks is there
-    var hasFloor: Bool { self != .forest && self != .water }
+    var hasFloor: Bool { self != .forest && self != .water && self != .surface }
 
     /// who is there until the user says otherwise
     var defaults: SceneOptions {

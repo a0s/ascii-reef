@@ -2,8 +2,8 @@
 
 The project's site, https://ascii-reef.github.io/. What moves on it is not
 a recording: it is the screen saver's own engine and kit, compiled from
-`../common` as they are to WebAssembly, drawing the reef, the aquarium and the
-kelp forest on the page.
+`../common` as they are to WebAssembly, drawing the reef, the aquarium, the
+kelp forest and the surface on the page.
 
 ```sh
 cd web

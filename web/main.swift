@@ -40,7 +40,7 @@ var tanks: [Int32: Tank] = [:]
 var lastTank: Int32 = 0
 
 /// the order the page knows the scenes by
-let kinds: [SceneKind] = [.reef, .aquarium, .forest, .stage, .water]
+let kinds: [SceneKind] = [.reef, .aquarium, .forest, .stage, .water, .surface]
 
 /// A scene for a canvas of `width` × `height` pixels; `hidden` has a bit for each of `Scenery.allCases`.
 /// Returns its number, or 0 when the canvas is too small.

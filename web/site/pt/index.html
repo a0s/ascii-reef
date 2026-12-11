@@ -132,6 +132,7 @@
       <button type="button" data-scene="reef" aria-pressed="true">Recife</button>
       <button type="button" data-scene="aquarium" aria-pressed="false">Aquário</button>
       <button type="button" data-scene="forest" aria-pressed="false">Floresta de kelp</button>
+      <button type="button" data-scene="surface" aria-pressed="false">Superfície</button>
     </div>
     <button class="chip" type="button" id="anew" title="A mesma cena, montada de novo">Novo arranjo</button>
     <button class="chip" type="button" id="pause" aria-pressed="false">Pausar</button>
@@ -187,9 +188,10 @@
 
   <ul class="facts">
     <li class="reveal">
-      <h3>Três cenas</h3>
+      <h3>Quatro cenas</h3>
       <p>O recife, com um peixe-palhaço morando na sua anêmona. Um aquário só do caranguejo: capim-marinho, uma ostra-gigante
-        e uma pedra para escalar. Uma floresta de kelp onde águas-vivas flutuam entre caules altos. Ou qualquer uma delas, ao acaso.</p>
+        e uma pedra para escalar. Uma floresta de kelp onde águas-vivas flutuam entre caules altos. A superfície vista do fundo
+        do mar: a luz do sol atravessa as ondas e raias-manta passam por cima. Ou qualquer uma delas, ao acaso.</p>
     </li>
     <li class="reveal">
       <h3>Colado no vidro</h3>
@@ -237,6 +239,7 @@
           <button type="button" data-scene="reef" aria-pressed="true">Recife</button>
           <button type="button" data-scene="aquarium" aria-pressed="false">Aquário</button>
           <button type="button" data-scene="forest" aria-pressed="false">Kelp</button>
+          <button type="button" data-scene="surface" aria-pressed="false">Superfície</button>
         </div>
       </div>
       <label class="row">
@@ -259,7 +262,7 @@
           <input type="range" data-option="crabCount" min="1" max="9" step="1"><output></output></label>
         <label class="row"><span class="name">Patas</span>
           <select data-option="outline"><option value="0">Traços</option><option value="1">Contornadas</option></select></label>
-        <p class="note" hidden>A floresta de kelp não tem fundo, então não tem caranguejo.</p>
+        <p class="note" hidden>Esta cena não mostra o fundo, então não tem caranguejo.</p>
       </fieldset>
 
       <fieldset data-group="jelly">
@@ -277,7 +280,7 @@
       <fieldset data-group="manta">
         <legend><label><input type="checkbox" data-flag="manta"> Raias-manta</label></legend>
         <label class="row"><span class="name">Quantidade</span>
-          <input type="range" data-option="mantaCount" min="1" max="2" step="1"><output></output></label>
+          <input type="range" data-option="mantaCount" min="1" max="5" step="1"><output></output></label>
         <label class="row"><span class="name">Ritmo</span>
           <input type="range" data-option="mantaPace" data-percent min="-0.5" max="1" step="0.05"><output></output></label>
         <label class="row"><span class="name">Cambalhotas</span>

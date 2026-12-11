@@ -2,7 +2,7 @@ import Foundation
 
 /// Which scene the saver shows: one of them every time, or any of them at random.
 enum SceneChoice: String, CaseIterable {
-    case reef, aquarium, forest, random
+    case reef, aquarium, forest, surface, random
 }
 
 /// A value as it is stored: in the macOS property list or the Linux settings file.

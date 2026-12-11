@@ -62,7 +62,7 @@ func checkPanel() {
     typealias Row = (title: String, range: ClosedRange<Float>?, step: Float?, shows: String, spread: String, tip: String?)
     let jelly = "a jellyfish"
     let table: [(title: String, fits: [SceneKind], rows: [Row])] = [
-        ("Fish", [.reef, .aquarium, .forest], [
+        ("Fish", [.reef, .aquarium, .forest, .surface], [
             ("Fish's lowest", 0...1, 0.01, "0.25", "±0.10", "How far down the fish swims, as a share of its highest level: "
                 + "0.00 lets it go all the way down, 1.00 keeps it at the top."),
             ("Fish size", -0.95...2, 0.001, "+25.0%", "±10.0%", nil)]),
@@ -70,7 +70,7 @@ func checkPanel() {
             ("Crab's legs", nil, nil, "Strokes Outlined", "", "How the crab's legs are drawn: with an outline and a filling, "
                 + "like its claws (true), or as strokes that run along them (false)."),
             ("Crab size", -0.95...2, 0.001, "+25.0%", "±10.0%", nil)]),
-        ("Jellyfish", [.reef, .aquarium, .forest], [
+        ("Jellyfish", [.reef, .aquarium, .forest, .surface], [
             ("Jellyfish size", -0.95...2, 0.001, "+25.0%", "±10.0%", nil),
             ("Tentacles", -0.9...3, 0.01, "+25%", "±10.0%",
              "How long the tentacles round the edge of \(jelly)'s bell are, next to a moon jellyfish's own short ones."),

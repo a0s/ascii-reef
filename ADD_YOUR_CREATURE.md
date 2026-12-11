@@ -79,10 +79,12 @@ locomotion. Write down:
   what moves when (fins, legs, tail, bell), the rhythm of it.
 - **Behaviour:** what it does through a day: resting, feeding, hiding, reacting to
   something larger coming near, to its own kind. How often and for how long.
-- **Habitat:** which of the three scenes it would really live in. The reef is a
+- **Habitat:** which of the four scenes it would really live in. The reef is a
   tropical coral reef with a sea anemone, the aquarium is a small sea-water tank
-  with grass, a clam and stones, the kelp forest is cold open water between kelp.
-  An animal goes only where it would live, and only into these three.
+  with grass, a clam and stones, the kelp forest is cold open water between kelp,
+  the surface is open tropical water seen from the sea floor, looking straight
+  up: whoever swims there passes overhead and shows its underside.
+  An animal goes only where it would live, and only into these four.
 
 Keep the list of sources with links: it goes into the pull request.
 
@@ -106,7 +108,7 @@ Fit the plan to what the scenes give (the landmarks table in `docs/CREATURES.md`
 - Nothing gives a blade of grass, a branch of a sea fan or a stem of kelp, so an
   animal cannot really hold on to one. It can stay by a quiet place in the tank
   (`.nook`) or at the foot of a sea fan (`.post`) as if it held on.
-- Every swimmer is checked in all five scenes, its home or not (a walker in
+- Every swimmer is checked in all six scenes, its home or not (a walker in
   those with a floor), and some have no landmarks at all: the plan must also
   work with none.
 - The fish goes round anything lighter than it (`heft` under 1), and the crab
@@ -149,8 +151,8 @@ The options, in its `Species`:
 
 - `key` (3 to 16 lower-case letters and digits), `name`, `names`, `title` (only
   if its name with a capital is wrong on its box), `about` (one sentence for a
-  tooltip), `realm`, `home` (the scenes from step 3, of `.reef`, `.aquarium` and
-  `.forest` only), `size` (on the reef), `sizes` (where `size` scaled for the
+  tooltip), `realm`, `home` (the scenes from step 3, of `.reef`, `.aquarium`,
+  `.forest` and `.surface` only), `size` (on the reef), `sizes` (where `size` scaled for the
   scene comes out wrong: in the tank everyone is 0.43 of their reef size),
   `most` (at most 9), `parts` (how many parts it draws with, 8 unless given),
   `heft`, `crowds` (how many are in each scene of its home until the user says
@@ -170,7 +172,7 @@ make -C common check
 ```
 
 Every check must pass. They hold every animal, yours too, to these rules among
-others (the table in `docs/CREATURES.md` names each check): it draws in all five
+others (the table in `docs/CREATURES.md` names each check): it draws in all six
 scenes, its home or not, with colours that are numbers; it stays in its room; one
 seed gives one run; it is never inside another animal or the clam; nothing it
 hands the scene that is out of range stops anything; each of it costs at most

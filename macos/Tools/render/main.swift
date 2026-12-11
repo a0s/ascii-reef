@@ -8,7 +8,8 @@
 //               [--scatter]                  the fish and the crab begin anywhere, as they do in the saver
 //               [--hide anemone,fans,stones,grass,clam,kelp]   leave these out of the scene
 //               [--drift 0..10]              the OLED drift: how many characters the eye flies either way
-//               [--scene reef|aquarium|forest]      which scene; [--crab-only] the crab close up on bare sand, [--jelly-only] a jellyfish in open water
+//               [--defaults]                 everyone as the scene has them by default, whatever the flags above say
+//               [--scene reef|aquarium|forest|surface]   which scene; [--crab-only] the crab close up on bare sand, [--jelly-only] a jellyfish in open water
 //   reef-render --size 1920x1080 --scale 1 --video 2,30,30 | ffmpeg -f rawvideo -pix_fmt bgra ...
 
 import AppKit
@@ -40,6 +41,8 @@ var hidden: Set<Scenery> = []
 var video: (start: Double, length: Double, fps: Double)?
 var cuesPath: String?
 var drift: Float = 0
+/// everyone as the scene has them until the user says otherwise, whatever the other flags say
+var asDefault = false
 
 var args = Array(CommandLine.arguments.dropFirst())
 while !args.isEmpty {
@@ -79,6 +82,7 @@ while !args.isEmpty {
     case "--outlined": outline = true
     case "--still": fidget = false
     case "--scatter": scattered = true
+    case "--defaults": asDefault = true
     case "--hide": hidden = Set(value().split(separator: ",").compactMap { Scenery(rawValue: String($0)) })
     // with --video: when a claw snapped, a foot came down or the sand was dug, in seconds from the first frame
     case "--cues": cuesPath = value()
@@ -132,6 +136,7 @@ if let t = jelly {
         t.set(knob, spread: spread)
     }
 }
+if asDefault { kind.defaults.apply(to: scene) }
 FileHandle.standardError.write("grid \(renderer.cols)x\(renderer.rows), cell \(renderer.cellW)x\(renderer.cellH) px\n".data(using: .utf8)!)
 
 let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: pw, height: ph, mipmapped: false)

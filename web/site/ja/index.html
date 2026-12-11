@@ -131,6 +131,7 @@
       <button type="button" data-scene="reef" aria-pressed="true">サンゴ礁</button>
       <button type="button" data-scene="aquarium" aria-pressed="false">水槽</button>
       <button type="button" data-scene="forest" aria-pressed="false">ケルプの森</button>
+      <button type="button" data-scene="surface" aria-pressed="false">水面</button>
     </div>
     <button class="chip" type="button" id="anew" title="同じシーンを、新しい配置で">配置を変える</button>
     <button class="chip" type="button" id="pause" aria-pressed="false">一時停止</button>
@@ -181,8 +182,8 @@
 
   <ul class="facts">
     <li class="reveal">
-      <h3>3 つのシーン</h3>
-      <p>サンゴ礁では、カクレクマノミがイソギンチャクをすみかにしています。水槽はカニの貸し切りで、海草とシャコガイ、よじ登れる石があります。ケルプの森では、高く伸びた茎のあいだをクラゲが漂います。3 つの中からランダムに選ばせることもできます。</p>
+      <h3>4 つのシーン</h3>
+      <p>サンゴ礁では、カクレクマノミがイソギンチャクをすみかにしています。水槽はカニの貸し切りで、海草とシャコガイ、よじ登れる石があります。ケルプの森では、高く伸びた茎のあいだをクラゲが漂います。水面は海底から見上げた眺めで、波を通して日の光が差し込み、頭上をマンタが通り過ぎていきます。4 つの中からランダムに選ばせることもできます。</p>
     </li>
     <li class="reveal">
       <h3>ガラスのすぐそばまで</h3>
@@ -226,6 +227,7 @@
           <button type="button" data-scene="reef" aria-pressed="true">サンゴ礁</button>
           <button type="button" data-scene="aquarium" aria-pressed="false">水槽</button>
           <button type="button" data-scene="forest" aria-pressed="false">ケルプ</button>
+          <button type="button" data-scene="surface" aria-pressed="false">水面</button>
         </div>
       </div>
       <label class="row">
@@ -248,7 +250,7 @@
           <input type="range" data-option="crabCount" min="1" max="9" step="1"><output></output></label>
         <label class="row"><span class="name">脚</span>
           <select data-option="outline"><option value="0">線</option><option value="1">縁取り</option></select></label>
-        <p class="note" hidden>ケルプの森には海底がないので、カニはいません。</p>
+        <p class="note" hidden>このシーンには海底が映らないので、カニはいません。</p>
       </fieldset>
 
       <fieldset data-group="jelly">
@@ -266,7 +268,7 @@
       <fieldset data-group="manta">
         <legend><label><input type="checkbox" data-flag="manta"> マンタ</label></legend>
         <label class="row"><span class="name">数</span>
-          <input type="range" data-option="mantaCount" min="1" max="2" step="1"><output></output></label>
+          <input type="range" data-option="mantaCount" min="1" max="5" step="1"><output></output></label>
         <label class="row"><span class="name">ペース</span>
           <input type="range" data-option="mantaPace" data-percent min="-0.5" max="1" step="0.05"><output></output></label>
         <label class="row"><span class="name">宙返り</span>

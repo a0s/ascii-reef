@@ -324,8 +324,8 @@ final class StageControls: NSObject {
         rateMenu.toolTip = "How many times a second the picture is drawn. At 60 everything moves more smoothly, "
             + "for twice the work; Unlimited draws as often as the display does, 120 times a second on a ProMotion screen."
         sceneMenu.addItems(withTitles: SceneChoice.allCases.map(\.title))
-        sceneMenu.toolTip = "What the screen saver shows: the reef with the anemone, the aquarium, "
-            + "the kelp forest with its jellyfish, or one of the three picked each time it starts."
+        sceneMenu.toolTip = "What the screen saver shows: the reef with the anemone, the aquarium, the kelp forest with its "
+            + "jellyfish, the surface seen from the floor with manta rays passing over, or one of them picked each time it starts."
         shownTabs.toolTip = "The scene shown here, and the one the options below belong to."
         for (_, box) in scenery {
             box.toolTip = "Shown in the scene, or left out of it. The scene starts over when this changes."
