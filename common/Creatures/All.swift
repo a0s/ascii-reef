@@ -1,6 +1,6 @@
 /// Every species in the scenes. A new one is a file in this folder and a line in `listed`.
 enum Creatures {
-    private static let listed: [Creature.Type] = [Fish.self, Crab.self, Jellyfish.self]
+    private static let listed: [Creature.Type] = [Fish.self, Crab.self, Jellyfish.self, Manta.self]
     private static var trial: [Creature.Type] = []
 
     static var all: [Creature.Type] { trial.isEmpty ? listed : listed + trial }
