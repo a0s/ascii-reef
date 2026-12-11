@@ -1,7 +1,7 @@
 # The checks every platform runs on the code they share: `make -C common check`.
 # `make -C common frames` prints a hash of every scene's frames, to compare before and after a change.
 # `build/check cells DIR` and `build/check celldiff A B` say, cell by cell, what a change did to the picture.
-# `build/check metrics SEEDS MINUTES` measures what the animals do; `build/check metrics-diff A B` compares two of those.
+# `build/check metrics SEEDS MINUTES [FIRST_SEED [STEP_HZ]]` measures what the animals do (STEP_HZ 120: steps of 1/120 s); `build/check metrics-diff A B` compares two of those.
 # `make shots NAME=<key>`, `make mesh NAME=<key>` and `make creature NAME=<key>` show one animal (see below).
 ifeq ($(shell uname -s),Darwin)
 SWIFTC ?= xcrun swiftc

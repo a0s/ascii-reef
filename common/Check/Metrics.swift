@@ -311,13 +311,19 @@ private final class Run {
     private var notNumbers = 0
     private var peeringAlarms = 0
     private var bolts = 0
+    /// steps of the animals between two looks at them
+    private let substeps: Int
 
-    init(_ kind: SceneKind, _ options: SceneOptions, seed: UInt64) {
+    /// `hz`: the animals step that often, as with frames that come faster than 60; what they do is still looked at 60
+    /// times a second
+    init(_ kind: SceneKind, _ options: SceneOptions, seed: UInt64, hz: Double = 60) {
         guard let layout = Layout(width: 1512, height: 982, charSize: 1) else { fatalError("no layout for 1512x982") }
         scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: seed, kind: kind,
                           density: layout.density, scattered: true)
         scene.showHUD = false
         scene.keepsCues = true
+        scene.keepUp(with: hz)
+        substeps = max(Int((hz / 60).rounded()), 1)
         options.apply(to: scene)
         for _ in 0..<Run.warmUp { scene.advance(1 / 60) }
         for t in scene.troupes {
@@ -348,7 +354,10 @@ private final class Run {
 
     private func tick() {
         let started = ProcessInfo.processInfo.systemUptime
-        scene.advance(1 / 60)
+        for i in 0..<substeps {
+            scene.advance(1 / 60 / Float(substeps))
+            if i < substeps - 1 { watchAlarms(seen: 1) }
+        }
         sheet.tickTime.add(Float((ProcessInfo.processInfo.systemUptime - started) * 1e6))
         sheet.ticks += 1
         scene.place.look(scene.time)
@@ -363,6 +372,7 @@ private final class Run {
             }
         }
         for t in tracks { follow(t, &sheet.kinds[t.kind]) }
+        watchAlarms(seen: 2)
         overlaps()
 
         let cues = scene.cues
@@ -440,11 +450,6 @@ private final class Run {
             t.bursting = bursting
             t.pausing = pausing
             if walking && simd_length(a.vel) > 0.02 { k.forward.add(abs(simd_dot(norm(a.vel), norm(a.facing)))) }
-            if t.ticks >= 1 && t.alarm <= 0.5 && a.alarm > 0.5 {
-                k.alarms += 1
-                alarmed(a)
-            }
-            t.alarm = a.alarm
         case Run.jelly:
             onItsWay = mood == "swim"
             if let j = a as? Jellyfish {
@@ -488,6 +493,19 @@ private final class Run {
         t.ticks += 1
     }
 
+    /// Claws going up, looked for after every step however short: a fish answers them on its next step, which at
+    /// steps shorter than a look's would be over before the look. `seen`: looks a crab has had before this counts.
+    private func watchAlarms(seen: Int) {
+        for t in tracks where t.kind == Run.crab {
+            let alarm = t.animal.alarm
+            if t.ticks >= seen && t.alarm <= 0.5 && alarm > 0.5 {
+                sheet.kinds[Run.crab].alarms += 1
+                alarmed(t.animal)
+            }
+            t.alarm = alarm
+        }
+    }
+
     /// A crab's claws have just gone up: every fish looking at it, the nearest crab it has, has a second to bolt.
     private func alarmed(_ crab: Creature) {
         for f in tracks where f.kind == Run.fish && f.boltLeft == 0 && f.animal.mood == "peering" {
@@ -526,7 +544,7 @@ private final class Run {
 
 /// Every scene with every set of options and every seed, the runs spread over the processors; the report is the same
 /// whichever order they end in.
-func printMetrics(seeds: Int, minutes: Int, first: UInt64) {
+func printMetrics(seeds: Int, minutes: Int, first: UInt64, hz: Double = 60) {
     // n and n + 1 begin the place's dice alike for odd n: every other seed, so that no two do
     let list = (0..<seeds).map { first + 2 * UInt64($0) }
     var combos: [(kind: SceneKind, set: String, options: SceneOptions)] = []
@@ -540,12 +558,13 @@ func printMetrics(seeds: Int, minutes: Int, first: UInt64) {
     DispatchQueue.concurrentPerform(iterations: runs.count) { r in
         let run = runs[r]
         let c = combos[run.combo]
-        let sheet = Run(c.kind, c.options, seed: run.seed).run(minutes: minutes)
+        let sheet = Run(c.kind, c.options, seed: run.seed, hz: hz).run(minutes: minutes)
         lock.lock()
         sheets[r] = sheet
         lock.unlock()
     }
-    print("# ascii-reef metrics: seeds \(list.map(String.init).joined(separator: " ")), \(minutes) min each at 60 Hz after 1 s, "
+    let steps = hz == 60 ? "" : String(format: " (steps at %g Hz)", hz)
+    print("# ascii-reef metrics: seeds \(list.map(String.init).joined(separator: " ")), \(minutes) min each at 60 Hz\(steps) after 1 s, "
           + "scattered, 1512x982")
     print("# lines named timing.* depend on the machine and the load; metrics-diff leaves them out")
     print("# run: seeds=\(seeds) minutes=\(minutes) first=\(first)")
