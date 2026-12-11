@@ -364,7 +364,8 @@ For each scene on its own:
   and the sun are next to the usual, from -100%, all greys as by moonlight,
   to +50%; the default is +40%. In the settings file they are `hue` and `vivid`.
 - **Brightness.** How bright the water, its glints and the sun are next to
-  the usual, from -80% to +30%; the animals keep theirs. `bright` in the
+  the usual, from -80% to +30%; the animals keep theirs. The default is
+  -15%. `bright` in the
   settings file.
 - **Scenery.** What stands or grows in the scene, each of it shown or left
   out: on the reef the **anemone and its mound** and the **red sea fans**, in

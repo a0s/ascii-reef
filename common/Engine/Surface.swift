@@ -40,7 +40,7 @@ final class Surface: Habitat {
                        range: -1...0.5, usual: 0.4, step: 0.05, unit: .percent),
             Place.Knob(key: "bright", title: "Brightness",
                        about: "How bright the water, its glints and the sun are next to the usual; the animals keep theirs.",
-                       range: -0.8...0.3, usual: 0, step: 0.05, unit: .percent),
+                       range: -0.8...0.3, usual: -0.15, step: 0.05, unit: .percent),
         ])
 
     let seabed: Seabed
