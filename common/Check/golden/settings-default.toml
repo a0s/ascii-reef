@@ -406,30 +406,34 @@ weightSpread = 0
 hidden = []
 
 # How far from straight up the eye looks: at 0° it lies on its back under the surface.
-# a number from 0 to 55; default 35.
-tilt = 35
+# a number from 0 to 55; default 25.
+tilt = 25
 
 # How far from straight overhead the sun stands to the right of where the eye looks, or below 0° to the left: past 90° it has set.
-# a number from -95 to 95; default 14.
-sunside = 14
+# a number from -95 to 95; default 44.4.
+sunside = 44.4
 
 # How far from straight overhead the sun stands ahead, the way the eye looks, or below 0° behind it: past 90° it has set.
-# a number from -95 to 95; default 26.
-sunahead = 26
+# a number from -95 to 95; default 15.7.
+sunahead = 15.7
 
 # How rough the sea is next to the usual: at the least it is all but flat.
-# a number from -1 to 2; default 0.
-waves = 0
+# a number from -1 to 2; default -0.45.
+waves = -0.45
 
-# How the surface is drawn: its humps outlined, only their rims that face the sun, in half-tones with no lines, or with white caps on the tops of the waves.
-# one of "outlines", "crests", "halftones", "whitecaps"; default "outlines".
-style = "outlines"
+# How the surface is drawn: in half-tones with no lines, its humps outlined, only their rims that face the sun, or with white caps on the tops of the waves.
+# one of "halftones", "outlines", "crests", "whitecaps"; default "halftones".
+style = "halftones"
 
 # Which way the water's blues are turned: towards turquoise and green below 0°, towards violet above it. The sun keeps its own colour.
-# a number from -70 to 50; default 0.
-hue = 0
+# a number from -70 to 50; default -2.
+hue = -2
 
 # How strong the colours of the water and the sun are next to the usual: at the least it is all greys, as by moonlight.
-# a number from -1 to 0.5; default 0.
-vivid = 0
+# a number from -1 to 0.5; default 0.4.
+vivid = 0.4
+
+# How bright the water, its glints and the sun are next to the usual; the animals keep theirs.
+# a number from -0.8 to 0.3; default 0.
+bright = 0
 

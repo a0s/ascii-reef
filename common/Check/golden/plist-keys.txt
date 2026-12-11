@@ -101,3 +101,4 @@ surfaceWaves
 surfaceStyle
 surfaceHue
 surfaceVivid
+surfaceBright

@@ -15,7 +15,7 @@
   but flat to three times the usual; the way it is **drawn**, as outlines, crests, half-tones or
   white caps; and two for its colours, the **water's
   hue**, from turquoise to violet, and how strong the **colour** is, down to
-  greys as by moonlight (`tilt`, `sunside`, `sunahead`, `waves`, `style`, `hue` and `vivid` under
+  greys as by moonlight (`tilt`, `sunside`, `sunahead`, `waves`, `style`, `hue`, `vivid` and `bright`, its brightness, under
   `[surface]` in the settings file, `--set surface.tilt=20` or
   `--set surface.style=crests` on a command
   line). `make surface`, `--scene surface`.

@@ -13,31 +13,34 @@ final class Surface: Habitat {
         knobs: [
             Place.Knob(key: "tilt", title: "Camera angle",
                        about: "How far from straight up the eye looks: at 0° it lies on its back under the surface.",
-                       range: 0...55, usual: 35, step: 1, unit: .degrees),
-            Place.Knob(key: "sunside", title: "Sun left–right",
+                       range: 0...55, usual: 25, step: 1, unit: .degrees),
+            Place.Knob(key: "sunside", title: "Sun side",
                        about: "How far from straight overhead the sun stands to the right of where the eye looks, or below "
                            + "0° to the left: past 90° it has set.",
-                       range: -95...95, usual: 14, step: 0.1, unit: .degrees),
-            Place.Knob(key: "sunahead", title: "Sun back–ahead",
+                       range: -95...95, usual: 44.4, step: 0.1, unit: .degrees),
+            Place.Knob(key: "sunahead", title: "Sun ahead",
                        about: "How far from straight overhead the sun stands ahead, the way the eye looks, or below 0° "
                            + "behind it: past 90° it has set.",
-                       range: -95...95, usual: 26, step: 0.1, unit: .degrees),
+                       range: -95...95, usual: 15.7, step: 0.1, unit: .degrees),
             Place.Knob(key: "waves", title: "Waves",
                        about: "How rough the sea is next to the usual: at the least it is all but flat.",
-                       range: -1...2, usual: 0, step: 0.05, unit: .percent),
+                       range: -1...2, usual: -0.45, step: 0.05, unit: .percent),
             Place.Knob(key: "style", title: "Drawn as",
-                       about: "How the surface is drawn: its humps outlined, only their rims that face the sun, in "
-                           + "half-tones with no lines, or with white caps on the tops of the waves.",
-                       choice: [("outlines", "Outlines"), ("crests", "Crests"), ("halftones", "Half-tones"),
+                       about: "How the surface is drawn: in half-tones with no lines, its humps outlined, only their rims "
+                           + "that face the sun, or with white caps on the tops of the waves.",
+                       choice: [("halftones", "Half-tones"), ("outlines", "Outlines"), ("crests", "Crests"),
                                 ("whitecaps", "White caps")]),
             Place.Knob(key: "hue", title: "Water hue",
                        about: "Which way the water's blues are turned: towards turquoise and green below 0°, towards violet above it. "
                            + "The sun keeps its own colour.",
-                       range: -70...50, usual: 0, step: 1, unit: .degrees),
+                       range: -70...50, usual: -2, step: 1, unit: .degrees),
             Place.Knob(key: "vivid", title: "Colour",
                        about: "How strong the colours of the water and the sun are next to the usual: at the least it is all "
                            + "greys, as by moonlight.",
-                       range: -1...0.5, usual: 0, step: 0.05, unit: .percent),
+                       range: -1...0.5, usual: 0.4, step: 0.05, unit: .percent),
+            Place.Knob(key: "bright", title: "Brightness",
+                       about: "How bright the water, its glints and the sun are next to the usual; the animals keep theirs.",
+                       range: -0.8...0.3, usual: 0, step: 0.05, unit: .percent),
         ])
 
     let seabed: Seabed
@@ -94,8 +97,10 @@ final class Surface: Habitat {
     /// for each cell, how much of its light is the sun's and its glow's, not the sky's
     private var warmth: [Float]
     private var rough: Float = 1
-    /// which of its styles the surface is drawn as, in their order: outlines, crests, half-tones, white caps
-    private var style = 0
+    /// which of its styles the surface is drawn as: 0 outlines, 1 crests, 2 half-tones, 3 white caps
+    private var style = 2
+    /// how bright all the place draws is, 1 the usual
+    private var gain: Float = 1
     /// how far the water's hues are turned, and how strong every colour is, 1 the usual: two more of its knobs
     private var turn: Float = 0
     private var vivid: Float = 1
@@ -189,6 +194,10 @@ final class Surface: Habitat {
                                 ph: rng.range(0, TAU), sp: rng.range(0.4, 1.6)))
         }
         aim()
+        // as its knobs are until anyone turns them
+        for k in knobs {
+            if let word = k.words.first { set(k.key, to: word) } else { set(k.key, to: k.usual) }
+        }
         look(0)
     }
 
@@ -215,6 +224,8 @@ final class Surface: Habitat {
                 turn = a
                 mix()
             }
+        case "bright":
+            gain = clampf(1 + value, 0.2, 1.3)
         case "vivid":
             let v = clampf(1 + value, 0, 1.5)
             if v != vivid {
@@ -227,7 +238,7 @@ final class Surface: Habitat {
     }
 
     func set(_ knob: String, to word: String) {
-        if knob == "style" { style = Surface.place.knobs.first { $0.key == knob }?.words.firstIndex(of: word) ?? 0 }
+        if knob == "style" { style = ["outlines", "crests", "halftones", "whitecaps"].firstIndex(of: word) ?? 2 }
     }
 
     /// The colours as the hue and colour knobs leave them. A hue is turned round the greys and kept half way to as
@@ -461,7 +472,7 @@ final class Surface: Habitat {
             let most = max(tint.x, tint.y, tint.z)
             tint = lerp(tint * duskTint, glowTint * max(most * 1.15, 0.5 * warmth[i] * low), min(warmth[i] * (0.25 + 0.75 * low), 1) * min(vivid, 1))
         }
-        (buf.glyph[i], buf.color[i]) = (g, tint)
+        (buf.glyph[i], buf.color[i]) = (g, tint * gain)
         return false
     }
 

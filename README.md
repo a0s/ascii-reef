@@ -341,28 +341,31 @@ For each scene on its own:
 - **Crab's legs.** How the crab's legs are drawn: **Strokes**, as lines that
   run along them, or **Outlined**, with an outline and a filling like its
   claws. The default is Strokes.
-- **Camera angle**, **Sun left–right**, **Sun back–ahead** and **Waves.** The
+- **Camera angle**, **Sun side**, **Sun ahead** and **Waves.** The
   surface's own, in a block over the animals', turned while the scene runs.
   The camera angle is how far from straight up the eye looks, from 0° to 55°:
-  at 0° it lies on its back under the surface; the default is 35°. The sun
+  at 0° it lies on its back under the surface; the default is 25°. The sun
   has two angles, each from -95° to +95°: how far from straight overhead it
   stands to the right of where the eye looks (below 0° to the left), and how
-  far ahead (below 0° behind); the defaults are 14° and 26°. Past 90° it has
+  far ahead (below 0° behind); the defaults are 44.4° and 15.7°. Past 90° it has
   set: the rays go, the sky dims, and on its way down its light turns
   orange. Waves is how rough the sea is next to the usual, from -100%, all but
-  flat, to +200%. In the settings file they are `tilt`, `sunside`, `sunahead`
+  flat, to +200%; the default is -45%. In the settings file they are `tilt`, `sunside`, `sunahead`
   and `waves` under `[surface]`.
 - **Drawn as.** How the surface is drawn: **Outlines**, the humps of the
   waves outlined and dotted with the light they gather; **Crests**, only the
   rims that face the sun, so nothing is closed; **Half-tones**, no lines, the
   light in heavier and lighter characters; **White caps**, pale strokes along
-  the tops of the waves. The default is Outlines. In the settings file it is
+  the tops of the waves. The default is Half-tones. In the settings file it is
   `style`: `"outlines"`, `"crests"`, `"halftones"` or `"whitecaps"`.
 - **Water hue** and **Colour.** The surface's too. The hue turns the water's
   blues, from -70°, turquoise, to +50°, violet, and leaves the sun its own
-  colour; the default is 0°. Colour is how strong the colours of the water
+  colour; the default is -2°. Colour is how strong the colours of the water
   and the sun are next to the usual, from -100%, all greys as by moonlight,
-  to +50%. In the settings file they are `hue` and `vivid`.
+  to +50%; the default is +40%. In the settings file they are `hue` and `vivid`.
+- **Brightness.** How bright the water, its glints and the sun are next to
+  the usual, from -80% to +30%; the animals keep theirs. `bright` in the
+  settings file.
 - **Scenery.** What stands or grows in the scene, each of it shown or left
   out: on the reef the **anemone and its mound** and the **red sea fans**, in
   the aquarium the **stones**, the **sea grass** and the **clam**, in the kelp
