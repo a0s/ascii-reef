@@ -201,10 +201,20 @@ final class ReefScene {
 
     // MARK: simulation
 
+    /// How long a step of the animals is: 1/60, or a frame's when the frames come faster than that.
+    private(set) var stepLength: Float = 1 / 60
+
+    /// Steps of one frame each when the frames come `hz` a second, for more than 60; 1/60 otherwise.
+    func keepUp(with hz: Double) {
+        stepLength = hz > 60 ? Float(1 / hz) : 1 / 60
+    }
+
     func advance(_ dt: Float) {
         acc += min(max(dt, 0), 0.1)
-        let h: Float = 1 / 60
-        while acc >= h {
+        let h = stepLength
+        // a step shorter than 1/60 is taken from half of it on: a frame a little early still gets its own
+        let enough = h < 1 / 60 ? h / 2 : h
+        while acc >= enough {
             acc -= h
             tick(h)
         }

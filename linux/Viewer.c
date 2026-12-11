@@ -131,7 +131,7 @@ Viewer *viewer_open(int w, int h, bool fullscreen, int display) {
     if (!active->window || !(active->context = SDL_GL_CreateContext(active->window))) goto fail;
     if (fullscreen || dismiss_on_input) SDL_ShowCursor(SDL_DISABLE);
     opened = SDL_GetTicks64();
-    SDL_GL_SetSwapInterval(0); // the host paces display to 30 Hz
+    SDL_GL_SetSwapInterval(0); // the host paces display, at the rate chosen or the display's
     active->program = glCreateProgram();
     if (!compile(GL_VERTEX_SHADER, vertex) || !compile(GL_FRAGMENT_SHADER, fragment)) goto cleanup;
     glLinkProgram(active->program);
@@ -193,6 +193,12 @@ int viewer_events(void) {
 }
 
 void viewer_size(int *w, int *h) { SDL_GL_GetDrawableSize(active->window, w, h); }
+
+int viewer_refresh(Viewer *view) {
+    SDL_DisplayMode mode;
+    int display = SDL_GetWindowDisplayIndex(view->window);
+    return display >= 0 && SDL_GetCurrentDisplayMode(display, &mode) == 0 ? mode.refresh_rate : 0;
+}
 
 static bool atlas(int texture, int cw) {
     const int ch = 2 * cw;

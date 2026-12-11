@@ -265,8 +265,10 @@ For the saver as a whole:
   on an M2 the picture keeps up down to about a quarter of the default size
   at 30 frames a second, and down to about a third at 60. In a terminal the
   font size of the terminal does this, and the option is not used.
-- **Frame rate.** 30 or 60 frames a second. At 60 everything moves more
-  smoothly, for twice the work; the default is 30.
+- **Frame rate.** 30 or 60 frames a second, or **Unlimited**: as many as the
+  display shows, 120 on a ProMotion screen, with the animals stepping as
+  often. At 60 everything moves more smoothly, for twice the work; the
+  default is 30. In the settings file Unlimited is `fps = 0`.
 - **Screen saver.** The scene the screen saver shows: **Reef**, **Aquarium**,
   **Kelp forest** or **Random**, one of the three picked each time the screen
   saver starts and for each display on its own. The default is Random.

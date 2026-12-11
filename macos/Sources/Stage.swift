@@ -10,6 +10,7 @@ final class StageView: NSView {
     private var last: CFTimeInterval = 0
     private var day = DayKeeper()
     private var timer: Timer?
+    private var pace: DisplayPace?
     private var rate = 30
     var kind = SceneKind.reef { didSet { if kind != oldValue { scene = nil } } }
     /// Told the width in pixels of a character at the default size, once it is known and when it changes.
@@ -30,9 +31,15 @@ final class StageView: NSView {
     func restart() { scene = nil }
 
     func run() {
-        guard timer == nil else { return }
+        guard timer == nil, pace == nil else { return }
         last = 0
         rate = Settings.fps
+        if rate == 0 {
+            let p = DisplayPace(view: self) { [weak self] in self?.frame() }
+            p.start()
+            pace = p
+            return
+        }
         let t = Timer(timeInterval: 1 / Double(rate), repeats: true) { [weak self] _ in self?.frame() }
         // a slider being dragged must not stop the picture
         RunLoop.main.add(t, forMode: .common)
@@ -42,6 +49,8 @@ final class StageView: NSView {
     func stop() {
         timer?.invalidate()
         timer = nil
+        pace?.stop()
+        pace = nil
     }
 
     private func frame() {
@@ -69,6 +78,7 @@ final class StageView: NSView {
         last = now
         scene.showHUD = Settings.hud
         scene.fps = canvas.fps
+        scene.keepUp(with: rate == 0 ? pace?.hz ?? 60 : Double(rate))
         options.apply(to: scene)
         day.keep(scene, at: now)
         scene.advance(Float(dt))
@@ -287,9 +297,9 @@ final class StageControls: NSObject {
         self.stage = stage
         super.init()
 
-        rateMenu.addItems(withTitles: Settings.rates.map { "\($0) fps" })
+        rateMenu.addItems(withTitles: Settings.rates.map(Preferences.rateTitle))
         rateMenu.toolTip = "How many times a second the picture is drawn. At 60 everything moves more smoothly, "
-            + "for twice the work."
+            + "for twice the work; Unlimited draws as often as the display does, 120 times a second on a ProMotion screen."
         sceneMenu.addItems(withTitles: SceneChoice.allCases.map(\.title))
         sceneMenu.toolTip = "What the screen saver shows: the reef with the anemone, the aquarium, "
             + "the kelp forest with its jellyfish, or one of the three picked each time it starts."

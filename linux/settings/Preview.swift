@@ -36,6 +36,14 @@ final class Preview {
 
     private func now() -> Double { ProcessInfo.processInfo.systemUptime }
 
+    /// frames a second the monitor the window is on shows, 60 when it does not say
+    private func refresh() -> Double {
+        guard let surface = gtk_widget_get_native(area).flatMap(gtk_native_get_surface),
+              let monitor = gdk_display_get_monitor_at_surface(gtk_widget_get_display(area), surface) else { return 60 }
+        let millihertz = gdk_monitor_get_refresh_rate(monitor)
+        return millihertz > 0 ? Double(millihertz) / 1000 : 60
+    }
+
     private func draw(_ cr: OpaquePointer?, _ w: Int, _ h: Int) {
         let prefs = settings()
         let options = prefs.options(for: kind)
@@ -67,6 +75,7 @@ final class Preview {
         options.apply(to: scene)
         scene.showHUD = prefs.hud
         scene.fps = shownFps
+        scene.keepUp(with: prefs.fps == 0 ? refresh() : Double(prefs.fps))
         day.keep(scene, at: t)
         scene.advance(Float(dt))
         scene.render()
