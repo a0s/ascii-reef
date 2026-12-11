@@ -69,7 +69,7 @@ a channel.
 
 - No AppKit, CoreGraphics, CoreText, Metal, Dispatch tricks or `os` in `common/`.
 - Long arithmetic expressions in parts: compilers older than the one on the Mac
-  (CodeQL's runner has Swift 6.3) give up on them ("unable to type-check this
+  (Swift 6.3, for one) give up on them ("unable to type-check this
   expression in reasonable time"). Sum the parts in the same order, so the
   picture stays the same to the pixel.
 - Floating-point results may differ between Linux's C library and macOS's, so
@@ -88,4 +88,5 @@ a channel.
 - The site, where Swift's SDK for WebAssembly is installed: `make -C web`, and
   the page opened once. It is the build that says when `common/` has come to
   use something of Foundation that `web/Foundation.swift` does not have.
-- CodeQL runs on every pull request to `main` and has to pass before it merges.
+- Semgrep (the code) and zizmor (the workflows) run on every pull request to
+  `main` and have to pass before it merges.
