@@ -113,6 +113,12 @@ final class Jellyfish: Creature {
             if k.isFinite {
                 if k < 1 { vel *= k }
                 eddy *= k * k * k
+                // and what it felt at its old size it has not felt at this one
+                felt = false
+                if rising {
+                    rising = false
+                    goal = pos
+                }
             }
             rig()
         }
@@ -156,6 +162,9 @@ final class Jellyfish: Creature {
     private var want = V3(0, 1, 0)
     private var beatsLeft = 0
     private var hush = false
+    /// the sand touched since the last beat; a moon jellyfish swims up from a touch and keeps on a while (Albert 2011)
+    private var felt = false
+    private var rising = false
 
     private var wallR = [Float](repeating: 0, count: Jellyfish.sectors * (Jellyfish.rings + 1))
     private var wallY = [Float](repeating: 0, count: Jellyfish.sectors * (Jellyfish.rings + 1))
@@ -417,14 +426,20 @@ final class Jellyfish: Creature {
         beatsLeft -= 1
         // carried out of its water, it thinks again
         let astray = abs(pos.x) > side(pos.z) + 0.5 * size && abs(goal.x) > abs(pos.x)
-        if beatsLeft <= 0 || astray || simd_length(goal - pos) < 0.6 * size { pickGoal() }
+        if felt {
+            felt = false
+            rise()
+        } else if beatsLeft <= 0 || astray || simd_length(goal - pos) < 0.6 * size {
+            rising = false
+            pickGoal()
+        }
         // It leans the way it is going and no further: bell up, it holds its height by how hard and how
         // often it beats, and sinks when it eases off.
         let to = goal - pos
         let across = (to.x * to.x + to.z * to.z).squareRoot()
         let lo = low(pos.x, pos.z), hi = high(pos.z)
         let aim = clampf(goal.y, lo, max(hi - 0.2 * size, lo))
-        var eager = clampf(0.4 + 1.3 * (aim - pos.y) / size - 2.5 * vel.y / size, 0.05, 1)
+        var eager = rising ? 1 : clampf(0.4 + 1.3 * (aim - pos.y) / size - 2.5 * vel.y / size, 0.05, 1)
         if hush { eager *= 0.6 }
         // near as low as it goes, it does not wait
         eager = max(eager, min(1 - (pos.y - lo) / (0.6 * size), 1))
@@ -464,6 +479,16 @@ final class Jellyfish: Creature {
         }
         // but no longer than it takes to sink to where it should not be
         period = max(min(period, 0.85 * tempo + max(pos.y - lo, 0) / (0.2 * size * weight.squareRoot())), 0.85 * tempo)
+    }
+
+    /// Straight up from where it was touched, a few body lengths, beating hard all the way.
+    private func rise() {
+        rising = true
+        hush = false
+        rests = false
+        beatsLeft = 3 + rng.int(3)
+        let lo = low(pos.x, pos.z), top = max(high(pos.z) - 0.2 * size, lo)
+        goal = V3(pos.x, clampf(max(pos.y, lo) + size * rng.range(1.5, 3), lo, top), pos.z)
     }
 
     /// `bodies`: everyone else.
@@ -577,6 +602,7 @@ final class Jellyfish: Creature {
 
         let floor = space.sand(pos.x, pos.z) + 0.3 * size
         if pos.y < floor {
+            felt = true
             pos.y = floor
             vel.y = max(vel.y, 0)
         }
@@ -600,6 +626,8 @@ final class Jellyfish: Creature {
         }
 
         trail(dt, current, bodies)
+        // a touch sets the beat off early
+        if felt { period = max(min(period, since + 0.05 * tempo), 0.85 * tempo) }
     }
 
     // MARK: what hangs from it
@@ -697,7 +725,11 @@ final class Jellyfish: Creature {
             for k in 1..<n {
                 var p = clearOfBell(s.p[k], margin: rad)
                 for o in near { if let q = o.clear(p, margin: rad) { p = q } }
-                p.y = max(p.y, space.sand(p.x, p.z) + rad)
+                let ground = space.sand(p.x, p.z) + rad
+                if p.y < ground {
+                    p.y = ground
+                    felt = true
+                }
                 s.p[k] = p
                 var v = (p - from[k]) / dt
                 let fast = simd_length(v), most = 2.5 * size
