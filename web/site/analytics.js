@@ -93,6 +93,10 @@
         }
         var button = closest(e.target, 'button');
         if (!button) return;
+        if (closest(button, '.prompt')) {
+            var animal = closest(button, '.prompt').querySelector('input');
+            return track('prompt_copy', { animal: animal ? (animal.value.trim() || 'placeholder').slice(0, 100) : '' });
+        }
         if (closest(button, '.code')) {
             var panel = closest(button, '[role=tabpanel]');
             var pre = closest(button, '.code').querySelector('pre');
@@ -117,7 +121,9 @@
 
     // a command selected and copied by hand
     function copied(e) {
-        var block = closest(e.target.nodeType === 1 ? e.target : e.target.parentElement, '.code');
+        var node = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+        if (closest(node, '.prompt')) return track('prompt_copy', { animal: 'by hand' });
+        var block = closest(node, '.code');
         if (!block) return;
         var panel = closest(block, '[role=tabpanel]');
         track('copy_command', { platform: panel ? panel.id.replace('panel-', '') : 'none', command: 'by hand' });

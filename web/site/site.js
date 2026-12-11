@@ -10,19 +10,19 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // the words the script writes, in the language of the page
 const words = {
     en: {
-        copy: 'copy', copied: 'copied', selected: 'selected', copyLabel: 'Copy the command',
+        copy: 'copy', copied: 'copied', selected: 'selected', copyLabel: 'Copy the command', promptLabel: 'Copy the line',
         soundOn: 'Sound on', soundOff: 'Sound off', listen: 'Listen', stop: 'Stop', play: 'Play', pause: 'Pause',
         live: 'live · ', chars: 'chars', paused: 'paused',
         anemone: 'Anemone and its mound', fans: 'Red sea fans', stones: 'Stones', grass: 'Sea grass', clam: 'Clam', kelp: 'Kelp',
     },
     pl: {
-        copy: 'kopiuj', copied: 'skopiowano', selected: 'zaznaczono', copyLabel: 'Skopiuj polecenie',
+        copy: 'kopiuj', copied: 'skopiowano', selected: 'zaznaczono', copyLabel: 'Skopiuj polecenie', promptLabel: 'Skopiuj linijkę',
         soundOn: 'Dźwięk wł.', soundOff: 'Dźwięk wył.', listen: 'Posłuchaj', stop: 'Zatrzymaj', play: 'Wznów', pause: 'Pauza',
         live: 'na żywo · ', chars: 'znaki', paused: 'pauza',
         anemone: 'Ukwiał i jego kopiec', fans: 'Czerwone gorgonie', stones: 'Kamienie', grass: 'Trawa morska', clam: 'Przydacznia', kelp: 'Kelp',
     },
     zh: {
-        copy: '复制', copied: '已复制', selected: '已选中', copyLabel: '复制命令',
+        copy: '复制', copied: '已复制', selected: '已选中', copyLabel: '复制命令', promptLabel: '复制这一行',
         soundOn: '声音开', soundOff: '声音关', listen: '听一听', stop: '停止', play: '继续', pause: '暂停',
         live: '实时 · ', chars: '字符', paused: '已暂停',
         anemone: '海葵和它的礁石', fans: '红色海扇', stones: '石头', grass: '海草', clam: '砗磲', kelp: '海藻',
@@ -105,6 +105,37 @@ for (const block of $$('.code')) {
         setTimeout(() => { button.textContent = words.copy; button.classList.remove('done'); }, 1600);
     });
     block.append(button);
+}
+
+// the line that adds an animal, with the one typed into it
+
+const prompt = $('.prompt');
+if (prompt) {
+    const input = $('input', prompt);
+    const button = $('button', prompt);
+    const wide = (text) => [...text].reduce((n, c) => n + (c.codePointAt(0) >= 0x2e80 ? 2 : 1), 0);
+    const fit = () => { input.style.width = `${Math.max(wide(input.value), wide(input.placeholder)) + 1}ch`; };
+    const line = () => `${$('span', prompt).textContent} ${input.value.trim() || input.placeholder}.`;
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(line());
+            button.textContent = words.copied;
+        } catch {
+            const scratch = Object.assign(document.createElement('textarea'), { value: line() });
+            document.body.append(scratch);
+            scratch.select();
+            button.textContent = document.execCommand('copy') ? words.copied : words.selected;
+            scratch.remove();
+        }
+        button.classList.add('done');
+        setTimeout(() => { button.textContent = words.copy; button.classList.remove('done'); }, 1600);
+    };
+    button.textContent = words.copy;
+    button.setAttribute('aria-label', words.promptLabel);
+    button.addEventListener('click', copy);
+    input.addEventListener('input', fit);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') button.click(); });
+    fit();
 }
 
 // a platform at a time
