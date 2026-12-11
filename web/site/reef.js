@@ -1,7 +1,7 @@
 // The scenes on a canvas: reef.wasm makes the frames, the shader below composes them
 // the way common/Kit/Compose.swift says, as the Metal and OpenGL ES shaders do.
 
-export const KINDS = { reef: 0, aquarium: 1, forest: 2, crab: 3, jellyfish: 4 };
+export const KINDS = { reef: 0, aquarium: 1, forest: 2, crab: 3, jellyfish: 4, manta: 4 };
 export const SCENERY = ['anemone', 'fans', 'stones', 'grass', 'clam', 'kelp'];
 const GLOW = 0.34;
 const FONT = 'ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, "DejaVu Sans Mono", monospace';

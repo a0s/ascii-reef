@@ -172,6 +172,19 @@
     </div>
   </div>
 
+  <div class="portrait reveal">
+    <figure class="glass">
+      <canvas data-tank="manta" aria-label="Manta narysowana znakami tekstowymi, z bliska, lecąca przez otwartą wodę"></canvas>
+      <figcaption>na żywo · manta z bliska</figcaption>
+    </figure>
+    <div class="about">
+      <h3>Manta</h3>
+      <p>Leci przez wodę, powoli machając płetwami jak skrzydłami, i nigdy się nie zatrzymuje: manta oddycha, płynąc. Rano zawisa niemal nieruchomo nad
+        ukwiałem, gdzie jest czyszczona; z upływem dnia rozwija płaty po bokach pyska w czerpaki i żerując, wywija
+        salta w tył.</p>
+    </div>
+  </div>
+
   <ul class="facts">
     <li class="reveal">
       <h3>Trzy sceny</h3>
@@ -260,6 +273,18 @@
           <input type="range" data-option="arms" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
         <label class="row"><span class="name">Ciężar</span>
           <input type="range" data-option="weight" data-percent min="-0.8" max="1" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset data-group="manta">
+        <legend><label><input type="checkbox" data-flag="manta"> Manty</label></legend>
+        <label class="row"><span class="name">Liczba</span>
+          <input type="range" data-option="mantaCount" min="1" max="2" step="1"><output></output></label>
+        <label class="row"><span class="name">Tempo</span>
+          <input type="range" data-option="mantaPace" data-percent min="-0.5" max="1" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Salta</span>
+          <input type="range" data-option="mantaLoops" data-percent min="-1" max="2" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Ubarwienie</span>
+          <select data-option="mantaColour"><option value="0">Czarne</option><option value="1">Jasne barki</option></select></label>
       </fieldset>
 
       <fieldset>

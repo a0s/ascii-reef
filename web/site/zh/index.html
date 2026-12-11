@@ -168,6 +168,17 @@
     </div>
   </div>
 
+  <div class="portrait reveal">
+    <figure class="glass">
+      <canvas data-tank="manta" aria-label="用文本字符画出的蝠鲼特写，在开阔的水中像飞一样游动"></canvas>
+      <figcaption>实时 · 蝠鲼特写</figcaption>
+    </figure>
+    <div class="about">
+      <h3>蝠鲼</h3>
+      <p>它缓缓扇动双鳍，像飞一样前行，从不停歇：蝠鲼靠游动来呼吸。清晨，它几乎一动不动地悬在海葵上方，在那里接受清洁；随着时间推移，它把嘴两侧的头鳍展开成勺状，一边进食一边向后翻筋斗。</p>
+    </div>
+  </div>
+
   <ul class="facts">
     <li class="reveal">
       <h3>三个场景</h3>
@@ -250,6 +261,18 @@
           <input type="range" data-option="arms" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
         <label class="row"><span class="name">重量</span>
           <input type="range" data-option="weight" data-percent min="-0.8" max="1" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset data-group="manta">
+        <legend><label><input type="checkbox" data-flag="manta"> 蝠鲼</label></legend>
+        <label class="row"><span class="name">数量</span>
+          <input type="range" data-option="mantaCount" min="1" max="2" step="1"><output></output></label>
+        <label class="row"><span class="name">速度</span>
+          <input type="range" data-option="mantaPace" data-percent min="-0.5" max="1" step="0.05"><output></output></label>
+        <label class="row"><span class="name">翻筋斗</span>
+          <input type="range" data-option="mantaLoops" data-percent min="-1" max="2" step="0.05"><output></output></label>
+        <label class="row"><span class="name">体色</span>
+          <select data-option="mantaColour"><option value="0">黑色</option><option value="1">肩部浅色斑纹</option></select></label>
       </fieldset>
 
       <fieldset>

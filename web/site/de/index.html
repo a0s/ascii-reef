@@ -172,6 +172,19 @@
     </div>
   </div>
 
+  <div class="portrait reveal">
+    <figure class="glass">
+      <canvas data-tank="manta" aria-label="Ein Mantarochen aus Textzeichen, aus der Nähe, durchs freie Wasser fliegend"></canvas>
+      <figcaption>live · ein Mantarochen aus der Nähe</figcaption>
+    </figure>
+    <div class="about">
+      <h3>Der Mantarochen</h3>
+      <p>Er fliegt mit langsamen Flügelschlägen und hält nie an: Ein Manta atmet, indem er schwimmt. Morgens schwebt er
+        fast reglos über der Anemone, wo er geputzt wird; im Lauf des Tages öffnet er die Kopfflossen neben dem Maul zu Schaufeln
+        und schlägt beim Fressen Rückwärtssaltos.</p>
+    </div>
+  </div>
+
   <ul class="facts">
     <li class="reveal">
       <h3>Drei Szenen</h3>
@@ -260,6 +273,18 @@
           <input type="range" data-option="arms" data-percent min="-0.9" max="2" step="0.05"><output></output></label>
         <label class="row"><span class="name">Gewicht</span>
           <input type="range" data-option="weight" data-percent min="-0.8" max="1" step="0.05"><output></output></label>
+      </fieldset>
+
+      <fieldset data-group="manta">
+        <legend><label><input type="checkbox" data-flag="manta"> Mantarochen</label></legend>
+        <label class="row"><span class="name">Anzahl</span>
+          <input type="range" data-option="mantaCount" min="1" max="2" step="1"><output></output></label>
+        <label class="row"><span class="name">Tempo</span>
+          <input type="range" data-option="mantaPace" data-percent min="-0.5" max="1" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Saltos</span>
+          <input type="range" data-option="mantaLoops" data-percent min="-1" max="2" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Färbung</span>
+          <select data-option="mantaColour"><option value="0">Schwarz</option><option value="1">Helle Schultern</option></select></label>
       </fieldset>
 
       <fieldset>
