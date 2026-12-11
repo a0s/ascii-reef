@@ -135,12 +135,14 @@ the tail too. In the `.water` close-up the sand, `room.floor`, lies 0.2 to 0.3 u
 its lowest point that much higher.
 
 Under the surface `room.fromBelow` is true: the eye is under the animals and looks up at them, so the picture shows
-their undersides, and what is higher is further from the eye and smaller. The room is a box there: `depth` runs
-across the picture from its bottom edge to its top one, `halfWidth(z)` is the same at every depth, `floor` and
-`bottom(z)` are the lowest height animals have (3.6 over the eye) and `ceiling(z)` the highest (6.0); the water's
-surface is 8.4 over the eye. `fit`, `keep` and `contain` work as everywhere. An animal that works out the picture
-itself from `room.eye` is wrong there: ask the room. Nothing is "nearer the glass": no depth is nearer the eye than
-another.
+their undersides, and what is higher is further from the eye and smaller. The room is a box of water over the eye
+there: `halfWidth(z)` is the same at every depth, `floor` and `bottom(z)` are the lowest height animals have (3.0
+over the floor) and `ceiling(z)` the highest (5.2); the water's surface is 7.6 over the floor. The user can tilt the
+eye while the scene runs, from straight up to 55° off it: it then lies elsewhere on the floor and still looks at
+the middle of the room, which does not move, so `room.eye` is only where it lies at the usual tilt. `fit`, `keep`
+and `contain` work as everywhere. An animal that works out the picture itself from `room.eye` is wrong there: ask
+the room. Nothing is "nearer the glass": no depth is nearer the eye than another. `world.light` can change while
+the scene runs too: the user moves the sun.
 
 ### Landmarks
 
@@ -190,7 +192,7 @@ On the screen, at the default character size, a unit at the middle depth of each
 | reef | 26 | fish 1.2, crab 0.28, jellyfish 0.7 | the picture 2.35 high; anemone mound 0.31, its arms 0.7–1.2; sea fans 0.42–0.66 |
 | aquarium | 42 | fish 0.52, crab 0.28, jellyfish 0.36 | the picture 1.5 high, the water 1.0 deep; grass up to 1.0; clam 0.33 across |
 | kelp forest | 18 | fish 1.2, jellyfish 0.7 | the picture 3.4 high, the kelp taller than it |
-| surface | 16 | manta ray 1.6 | seen from below: the picture 3.9 high a quarter of the way up through the animals' water; 19 rows a unit at its lowest, 11 at its highest |
+| surface | 16 | manta ray 1.6 | seen from below, at the usual tilt of 35°: 16 rows a unit in the middle of the room; nearer the top of the picture, where the animals are overhead, up to 22, at the far end of the room about 10 |
 | `.stage` close up | 53 | crab 0.28 | the picture 1.2 high |
 | `.water` close up | 33 | jellyfish 0.7 | the picture 1.9 high, its bottom 0.2–0.3 over the sand |
 

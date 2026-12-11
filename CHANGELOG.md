@@ -6,8 +6,9 @@
   Over you is the surface of the water, the sky and the sun seen through its
   waves: every character's ray goes up to the surface, is bent by the wave it
   meets there and shows what it then points at. The humps of the waves gather
-  the light into patches with bright edges, the sun's light comes down in rays,
-  and manta rays pass overhead, seen from below. Three things about it are
+  the light into patches with bright edges, and that gathered light comes down
+  in rays, which fan out from where the sun stands; manta rays pass overhead,
+  seen from below, and shade the rays under them. Three things about it are
   its own to turn, while it runs: the **camera angle**, from straight up to
   55° off it, the **sun**'s angle from the zenith, and the **waves**, from all
   but flat to three times the usual (`tilt`, `sun` and `waves` under
@@ -19,7 +20,8 @@
 - The manta rays live under the surface now: three of them there by default,
   and none in the reef, the aquarium or the kelp forest until you turn them on
   in the Options. If you had left them as they came, they are gone from the
-  reef. Up to five of them, where there were two.
+  reef. Up to five of them, where there were two. Their gill slits and the
+  spots on their bellies no longer come and go as they turn.
 
 ## 1.8.0
 
