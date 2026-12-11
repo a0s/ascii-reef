@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ASCII Reef：用文本字符画出的 macOS 与 Linux 屏幕保护程序</title>
-<meta name="description" content="ASCII Reef 是一款免费、开源的 macOS 与 Linux 屏幕保护程序，全部用文本字符画成：小丑鱼、螃蟹和海月水母，每一帧都是实时模拟。在这里就能看到它。">
+<meta name="description" content="ASCII Reef 是一款免费、开源的 macOS 与 Linux 屏幕保护程序，全部用文本字符画成：小丑鱼、螃蟹和海月水母，均为实时模拟。在这里就能看到它。">
 <meta name="author" content="a0s">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#04101b">
@@ -59,7 +59,7 @@
       "@type": "SoftwareApplication",
       "@id": "https://ascii-reef.github.io/zh/#app",
       "name": "ASCII Reef",
-      "description": "ASCII Reef 是一款免费、开源的 macOS 与 Linux 屏幕保护程序，全部用文本字符画成：小丑鱼、螃蟹和海月水母，每一帧都是实时模拟。",
+      "description": "ASCII Reef 是一款免费、开源的 macOS 与 Linux 屏幕保护程序，全部用文本字符画成：小丑鱼、螃蟹和海月水母，均为实时模拟。在这里就能看到它。",
       "inLanguage": "zh-Hans",
       "url": "https://ascii-reef.github.io/zh/",
       "image": "https://ascii-reef.github.io/img/card.jpg",
@@ -194,7 +194,7 @@
     </li>
     <li class="reveal">
       <h3>音乐也是算出来的</h3>
-      <p>环境音乐不是录音，里面也没有采样，而是由程序计算出来的：低沉的持续音上铺着缓慢的 D 小调和声，还有水声和几个玻璃般清脆的音符。全长 192 秒，无缝循环。
+      <p>环境音乐不是录音，里面也没有采样，而是由程序计算出来的：低沉的持续音之上是缓慢的 D 小调铺底音色，还有水声和几个玻璃般清脆的音符。全长 192 秒，无缝循环。
         <button class="inline live-sound" type="button" id="listen" aria-pressed="false">听一听</button></p>
     </li>
     <li class="reveal">
@@ -339,7 +339,7 @@ make install</code></pre></div>
       <div>
         <ol>
           <li>打开<b>系统设置 → 墙纸</b>，点按墙纸预览下方的<b>屏幕保护程序…</b>。</li>
-          <li>在屏幕保护程序的菜单中选择<b>自定</b>（<i>Custom</i>）。</li>
+          <li>在<b>使用屏幕保护程序</b>旁边选择<b>自定义</b>。</li>
           <li>将列表一直滚动到底部的<b>其他</b>部分。<b>ASCII Reef</b> 通常是那里的最后一个。点按它，然后点按<b>完成</b>。</li>
         </ol>
         <p class="fine">在 macOS 13 上是<b>系统设置 → 屏幕保护程序</b>，然后是列表底部的<b>其他</b>。想马上看到它：
@@ -385,7 +385,7 @@ make install-gnome    # 非 GNOME 环境用 make install</code></pre></div>
     <div class="step">
       <h3>启用</h3>
       <div>
-        <p><b>在 GNOME 上</b>无需任何设置。安装程序会添加一个用户服务：两分钟内没人碰电脑，它就在每块显示器上启动珊瑚礁；按任意键、点击或移动鼠标即可结束。设置窗口（菜单里的 <b>ASCII Reef</b>）中的 <b>Start after</b> 可以修改这个时间，<b>Show it now</b> 会立即启动它。</p>
+        <p><b>在 GNOME 上</b>无需手动启用。安装程序会添加一个用户服务：两分钟内没人碰电脑，它就在每块显示器上启动珊瑚礁；按任意键、点击或移动鼠标即可结束。设置窗口（菜单里的 <b>ASCII Reef</b>）中的 <b>Start after</b> 可以修改这个时间，<b>Show it now</b> 会立即启动它。</p>
         <p class="fine">GNOME 仍会按自己的计时关闭屏幕（<b>设置 → 电源 → 息屏</b>）：把它设得比珊瑚礁晚，否则屏幕会先黑掉。如果会出现这种情况，设置窗口会提前提醒。</p>
         <p><b>在其他环境中</b>，让你的空闲守护进程来启动它：</p>
         <div class="code"><pre><code>ascii-reef --screensaver --wake-on-input</code></pre></div>
@@ -430,8 +430,7 @@ linux/omarchy/build-plugin "$HOME/.local/bin/ascii-reef" random</code></pre></di
         <div class="code"><pre><code>omarchy plugin disable ascii-reef.idle</code></pre></div>
         <p>然后卸载屏幕保护程序本身：</p>
         <div class="code"><pre><code>curl -fsSL https://github.com/a0s/ascii-reef/releases/latest/download/install-linux.sh | sh -s -- --uninstall</code></pre></div>
-        <p class="fine">插件所在的文件夹是 <code>~/.config/omarchy/plugins/ascii-reef.idle</code>；
-          <a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md#revert">指南</a>里写了如何移除它。设置保留在 <code>~/.config/ascii-reef</code> 中。</p>
+        <p class="fine">插件所在的文件夹是 <code>~/.config/omarchy/plugins/ascii-reef.idle</code>；<a href="https://github.com/a0s/ascii-reef/blob/main/linux/omarchy/README.md#revert">指南</a>里写了如何移除它。设置保留在 <code>~/.config/ascii-reef</code> 中。</p>
       </div>
     </div>
   </div>
