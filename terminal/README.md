@@ -69,7 +69,8 @@ height of a cell over its width when the terminal does not report its pixel
 size. `--dump` prints frames as text, or in colour with `--ansi`, without a
 terminal; `--bench SECONDS` times the scene and the drawing. Any setting can be
 given as the settings file names it, `--set fishCount=3` for every scene or
-`--set aquarium.hidden=clam` for one, and any animal by its key, `--crab 2` or
+`--set aquarium.hidden=clam` for one (the surface's own `--set surface.tilt=20`,
+`surface.sun` and `surface.waves` too), and any animal by its key, `--crab 2` or
 `--no-jelly`; `--print-options` shows what all of that makes of each scene.
 
 ## How it works

@@ -66,8 +66,8 @@ enum SettingsFile {
             }
             let accepted: Bool?
             let doc: String?
-            if section != nil {
-                let f = SceneOptions.fields.first { $0.key == key }
+            if let kind = section.flatMap(SceneKind.init(rawValue:)) {
+                let f = SceneOptions.fields(for: kind).first { $0.key == key }
                 accepted = f.map { $0.accepts(value) }
                 doc = f.map { describe($0.kind) }
             } else {
@@ -103,7 +103,7 @@ enum SettingsFile {
             out += "\n# ---- the \(kind.title.lowercased()) " + String(repeating: "-", count: 50) + "\n"
             out += "[\(kind.rawValue)]\n\n"
             let o = p.options(for: kind), d = defaults.options(for: kind)
-            for f in SceneOptions.fields { out += entry(f, f.get(o), f.get(d)) }
+            for f in SceneOptions.fields(for: kind) { out += entry(f, f.get(o), f.get(d)) }
         }
         return out
     }

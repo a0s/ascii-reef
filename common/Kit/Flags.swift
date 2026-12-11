@@ -33,7 +33,7 @@ struct SceneFlags {
                 scene = kind
                 key = String(key[key.index(after: dot)...])
             }
-            let field = SceneFlags.kind(of: key, global: scene == nil)
+            let field = SceneFlags.kind(of: key, in: scene)
             guard let kind = field else { throw fail("no setting is called \(key)") }
             guard let value = SceneFlags.value(String(pair[pair.index(after: eq)...]), as: kind) else {
                 throw fail("\(key) cannot be \(pair[pair.index(after: eq)...])")
@@ -68,7 +68,7 @@ struct SceneFlags {
     /// A scene's options with these over them.
     func apply(to o: inout SceneOptions, in kind: SceneKind) {
         for s in sets where s.scene == nil || s.scene == kind {
-            SceneOptions.fields.first { $0.key == s.key }?.put(&o, s.value)
+            SceneOptions.fields(for: kind).first { $0.key == s.key }?.put(&o, s.value)
         }
         for c in counts {
             guard let s = Creatures.all.map({ $0.species }).first(where: { $0.key == c.key }) else { continue }
@@ -79,9 +79,11 @@ struct SceneFlags {
         }
     }
 
-    private static func kind(of key: String, global: Bool) -> Field<SceneOptions>.Kind? {
-        if let f = SceneOptions.fields.first(where: { $0.key == key }) { return f.kind }
-        guard global, let f = Preferences.fields.first(where: { $0.key == key }) else { return nil }
+    /// What a setting holds: one of `scene`, or with no scene named one of any scene or of the saver as a whole.
+    private static func kind(of key: String, in scene: SceneKind?) -> Field<SceneOptions>.Kind? {
+        let scenes = scene.map { [$0] } ?? SceneKind.shown
+        for kind in scenes { if let f = SceneOptions.fields(for: kind).first(where: { $0.key == key }) { return f.kind } }
+        guard scene == nil, let f = Preferences.fields.first(where: { $0.key == key }) else { return nil }
         switch f.kind {
         case .flag: return .flag
         case .whole(let r): return .whole(r)

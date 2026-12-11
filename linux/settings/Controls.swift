@@ -137,6 +137,31 @@ private final class SpeciesControls {
     }
 }
 
+/// The sliders of one scene's own place, made from `Panel.settings`: its name, a row for each knob, then a line.
+private final class PlaceControls {
+    let setting: Panel.Setting
+    private(set) var turns: [(turn: Panel.Turn, knob: Knob)] = []
+    private(set) var views: [Widget] = []
+
+    init(_ setting: Panel.Setting) {
+        self.setting = setting
+        let title = label(setting.title)
+        gtk_widget_add_css_class(title, "heading")
+        views.append(title)
+        for t in setting.turns {
+            let knob = Knob(t.title, Double(t.range.lowerBound)...Double(t.range.upperBound), step: Double(t.step)) { t.shows($0) }
+            tip(knob.row, t.tip)
+            turns.append((t, knob))
+            views.append(knob.row)
+        }
+        views.append(separator())
+    }
+
+    func load(_ o: SceneOptions) { for t in turns { t.knob.value = t.turn.get(o) } }
+    func save(_ o: inout SceneOptions) { for t in turns { t.turn.put(&o, t.knob.value) } }
+    func update(in kind: SceneKind) { for v in views { show(v, setting.kind == kind) } }
+}
+
 /// The options in a column, as on a Mac: what holds for the saver as a whole,
 /// then what the scene on show has of its own. Every change is kept at once.
 final class Controls {
@@ -167,6 +192,8 @@ final class Controls {
     /// the window's own music: on or off, and how loud
     var music: ((Bool, Float) -> Void)?
     private let tabs: [Widget] = SceneKind.shown.map { gtk_toggle_button_new_with_label($0.tab)! }
+    /// the knobs of each scene's own place; only those of the scene on show are in view
+    private var places: [PlaceControls] = []
     /// a block for each species, as `Panel` lays them out
     private var species: [SpeciesControls] = []
     private let scenery: [(Scenery, Widget)] = Scenery.allCases.map { ($0, check($0.title)) }
@@ -207,8 +234,9 @@ final class Controls {
         gtk_toggle_button_set_active(cast(tabs[0]), 1)
         for t in tabs { gtk_widget_set_hexpand(t, 1) }
 
+        places = Panel.settings.map(PlaceControls.init)
         species = Panel.blocks.map { SpeciesControls($0, row: row, head: head) }
-        let inner = box(true, spacing: 7, species.flatMap { $0.views + [separator()] } + [
+        let inner = box(true, spacing: 7, places.flatMap(\.views) + species.flatMap { $0.views + [separator()] } + [
             box(false, spacing: 0, [button(Panel.reset) { [unowned self] in self.resetSizes() }, spacer()]), separator(),
             label("Scenery", dim: true),
         ] + scenery.map(\.1))
@@ -254,7 +282,8 @@ final class Controls {
         case .other:
             break
         }
-        column += [box(false, spacing: 0, [show, spacer()]), separator(), row("Shown here", tabRow), card, buttons]
+        // four scenes do not fit beside their label: the tabs go under it, across the column
+        column += [box(false, spacing: 0, [show, spacer()]), separator(), label("Shown here"), tabRow, card, buttons]
         view = box(true, spacing: 10, column)
         gtk_widget_set_size_request(view, 300, -1)
         for m in [(gtk_widget_set_margin_start, 16), (gtk_widget_set_margin_end, 16), (gtk_widget_set_margin_top, 14),
@@ -280,7 +309,7 @@ final class Controls {
                 self.loadScene()
             }
         }
-        for k in [volume, charSize, drift] + species.flatMap(\.knobs) {
+        for k in [volume, charSize, drift] + species.flatMap(\.knobs) + places.flatMap(\.turns).map(\.knob) {
             k.onChange = { [unowned self] in self.changed() }
         }
         load()
@@ -313,6 +342,10 @@ final class Controls {
         defer { loading = wasLoading }
         let o = prefs.options(for: kind)
         preview.kind = kind
+        for p in places {
+            p.update(in: kind)
+            p.load(o)
+        }
         for c in species { c.load(o.options(for: c.block.species)) }
         for (thing, c) in scenery {
             show(c, thing.scene == kind)
@@ -337,6 +370,7 @@ final class Controls {
         prefs.fps = Preferences.rates[min(max(selected(rateMenu), 0), Preferences.rates.count - 1)]
         prefs.idleMinutes = Controls.waits[min(max(selected(waitMenu), 0), Controls.waits.count - 1)]
         var o = prefs.options(for: kind)
+        for p in places where p.setting.kind == kind { p.save(&o) }
         for c in species {
             var so = o.options(for: c.block.species)
             c.save(&so)
