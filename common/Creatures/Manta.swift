@@ -535,7 +535,9 @@ final class Manta: Creature {
         for k in 1..<n {
             let u = Float(k) / Float(n - 1)
             var p = tail[k]
-            p += (tail[k - 1] + way * link - p) * min(1, (14 * (1 - u) * (1 - u) + 0.6) * dt)
+            let stiff: Float = 14 * (1 - u) * (1 - u) + 0.6
+            let straight: V3 = tail[k - 1] + way * link
+            p += (straight - p) * min(1, stiff * dt)
             way = norm(p - tail[k - 1], way)
             p = tail[k - 1] + way * link
             if room.enclosed {
