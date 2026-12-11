@@ -9,10 +9,10 @@ import simd
 final class Manta: Creature {
     static let species = Species(
         key: "manta", name: "manta ray", names: "manta rays",
-        about: "The reef manta ray: it flies over the reef on slow wingbeats, hangs almost still where it is cleaned "
-            + "and turns back-loops as it feeds.",
+        about: "The reef manta ray: it flies on slow wingbeats, hangs almost still where it is cleaned and turns "
+            + "back-loops as it feeds.",
         // a real one is thirty clownfish across: this is a manta seen small, as large as the picture has room for
-        realm: .water, home: [.reef], size: 1.6, sizes: [.aquarium: 0.62, .stage: 0.8], most: 2, parts: 8,
+        realm: .water, home: [.surface], size: 1.6, sizes: [.aquarium: 0.62, .stage: 0.8], most: 5, parts: 10,
         heft: 5,
         knobs: [
             Species.Knob(key: "pace", title: "Pace",
@@ -25,7 +25,9 @@ final class Manta: Creature {
                          about: "Black all over but for a white blaze on its belly, or the pale shoulders and white belly "
                              + "of most reef mantas.",
                          kind: .choice(["black", "chevron"])),
-        ])
+        ],
+        // three pass over the eye that looks up from the floor, not quite of one size
+        crowds: [.surface: Species.Crowd(count: 3, spread: 0.25)])
 
     static let ink = rgb(30, 44, 92)
     static let slate = rgb(70, 100, 178)
@@ -37,8 +39,10 @@ final class Manta: Creature {
     static let maw = rgb(46, 38, 58)
     static let rake = rgb(168, 132, 140)
     static let ramp: [UInt8] = Array("-=+*x#%8@".utf8)
-    /// its parts: the back, the belly, the inside of the mouth, the two lobes, the tail, the fin on its back, the eyes
+    /// its parts: the back, the belly, the inside of the mouth, the two lobes, the tail, the fin on its back, the eyes,
+    /// the gill slits and the spots on its belly
     static let backPart = 0, bellyPart = 1, mouthPart = 2, lobePart = 3, tailPart = 5, finPart = 6, eyePart = 7
+    static let gillPart = 8, spotPart = 9
 
     // MARK: the disc, in spans: x ahead, z out along a wing
 
@@ -660,6 +664,7 @@ final class Manta: Creature {
         lobe(pen, world, side: 1, part: Manta.lobePart + 1)
         fin(pen, world)
         whip(pen, world)
+        marks(pen)
 
         // the eyes, at the sides of the head behind the lobes
         for side in [Float(-1), 1] {
@@ -705,6 +710,44 @@ final class Manta: Creature {
                 pen.surface(ringV[k * K + q], ringV[(k + 1) * K + q], ringV[k * K + qb], part: part)
                 pen.surface(ringV[k * K + qb], ringV[(k + 1) * K + q], ringV[(k + 1) * K + qb], part: part)
             }
+        }
+    }
+
+    /// A point just under its belly, given in spans ahead and out along a wing, the wings as they are now.
+    private func underBelly(_ x: Float, _ z: Float) -> V3 {
+        let side: Float = z < 0 ? -1 : 1, a = min(abs(z), 0.5)
+        let line = wings[side > 0 ? 1 : 0]
+        var j = 1
+        while j < Manta.across.count - 1 && Manta.across[j] < a { j += 1 }
+        let t = clamp01((a - Manta.across[j - 1]) / max(Manta.across[j] - Manta.across[j - 1], 1e-5))
+        let l0 = line[j - 1], l1 = line[j]
+        let roll = lerp(l0.roll, l1.roll, t), twist = lerp(l0.twist, l1.twist, t)
+        let fx = Manta.front(a), bx = Manta.back(a), pivot = lerp(fx, bx, 0.35)
+        let sr = sin(roll), cr = cos(roll), st = sin(twist), ct = cos(twist)
+        let nrm = F * -st + U * (ct * cr) + S * (-side * ct * sr)
+        let dx = x - pivot, c = clamp01((fx - x) / max(fx - bx, 1e-4))
+        let skin = Manta.skin(c, a).y + (0.012 + 0.058 * gape) * Manta.lip(c, a)
+        // far enough under the skin to show on it however the belly is turned to the eye
+        return place(pivot + dx * ct, lerp(l0.y, l1.y, t) + dx * st * cr, side * (lerp(l0.z, l1.z, t) - dx * st * sr))
+            - nrm * ((skin + 0.03) * size)
+    }
+
+    /// What is on its belly and thinner than a character: five gill slits a side, each a thread, and its spots, each a
+    /// dot. Worked out a cell at a time they came and went as it turned.
+    private func marks(_ pen: Pen) {
+        let cam = pen.cam
+        for side in [Float(-1), 1] {
+            for k in 0..<5 {
+                let n = Float(k), inner = 0.054 - 0.006 * n, long = 0.085 - 0.006 * n, x = 0.118 - 0.0265 * n
+                let a = cam.project(underBelly(x, side * inner)), b = cam.project(underBelly(x - 0.12 * long, side * (inner + long)))
+                let dx = b.x - a.x, dy = b.y - a.y, len = max((dx * dx + dy * dy).squareRoot(), 1e-4)
+                let dim = 0.45 + 0.55 * cam.fog(a.z)
+                pen.thread(a, b, lumA: dim, lumB: dim, par: V3(dx / len, dy / len, 0), part: Manta.gillPart)
+            }
+        }
+        for s in spots {
+            let p = cam.project(underBelly(s.x, s.y))
+            pen.dot(p, lum: 0.45 + 0.55 * cam.fog(p.z), par: .zero, part: Manta.spotPart)
         }
     }
 
@@ -786,6 +829,12 @@ final class Manta: Creature {
             return (strokeGlyph(p.y, p.z), lerp(Manta.slate, Manta.ink, clamp01(p.x)) * (0.6 + 0.5 * l))
         case Manta.eyePart:
             return (ch("o"), Manta.pale * (0.5 + 0.5 * l))
+        case Manta.gillPart:
+            // two slits to a row where they run level
+            let p = patch.par
+            return (abs(p.y) < 0.42 * abs(p.x) ? ch("=") : strokeGlyph(p.x, p.y), Manta.soot * (0.6 + 0.5 * l))
+        case Manta.spotPart:
+            return (ch("o"), Manta.soot * (0.6 + 0.5 * l))
         default:
             // a lobe: dark outside, pale where it is turned to the mouth
             let tint = lerp(lerp(Manta.ink, Manta.slate, smooth(0.1, 0.75, l)), black ? Manta.ash : Manta.pale, 0.8 * clamp01(patch.par.x))
@@ -817,7 +866,7 @@ final class Manta: Creature {
         return (fill(l), tint * ((black ? 0.62 : 0.5) + 0.62 * l))
     }
 
-    /// The belly: white, a charcoal band along the trailing edge of each wing, five gill slits a side and its own spots.
+    /// The belly: white, a charcoal band along the trailing edge of each wing; its gill slits and spots are `marks`.
     private func belly(_ patch: Patch, _ l: Float) -> (UInt8, V3) {
         let x = patch.par.x, z = patch.par.y, a = abs(z), c = patch.par.z
         var tint = lerp(Manta.ash, Manta.white, smooth(0.05, 0.6, l))
@@ -827,16 +876,6 @@ final class Manta: Creature {
         }
         tint = lerp(tint, Manta.soot, 0.6 * smooth(0.78, 0.97, c) * smooth(0.1, 0.25, a))
         tint = lerp(tint, Manta.ash, 0.5 * smooth(0.4, 0.5, a))
-        let k = ((0.118 - x) / 0.0265).rounded()
-        if k >= 0 && k <= 4 {
-            let inner = 0.054 - 0.006 * k
-            if a > inner && a < inner + 0.085 - 0.006 * k && abs(x - (0.118 - 0.0265 * k) + 0.12 * (a - inner)) < 0.0065 {
-                return (ch("="), Manta.soot * (0.6 + 0.5 * l))
-            }
-        }
-        for s in spots where (x - s.x) * (x - s.x) + (z - s.y) * (z - s.y) < s.z * s.z {
-            return (ch("o"), Manta.soot * (0.6 + 0.5 * l))
-        }
         let e = patch.rim()
         if e.edge { return (rimGlyph(e.gx, e.gy, round: true), lerp(tint, Manta.pale, black ? 0.6 : 0) * (0.6 + 0.45 * l)) }
         return (fill(l), tint * ((black ? 0.62 : 0.5) + 0.6 * l))
@@ -915,7 +954,9 @@ private struct Waters {
 
     var depths: ClosedRange<Float> {
         let d = room.depth
-        let lo = d.lowerBound + (tank ? 0.42 : 0.1) * size, hi = d.upperBound - (tank ? 0.42 : 0.3) * size
+        // seen from below its wings lie across the picture's height: both tips in it, or all but
+        let front: Float = room.fromBelow ? 0.35 : 0.3, back: Float = room.fromBelow ? 0.35 : 0.1
+        let lo = d.lowerBound + (tank ? 0.42 : back) * size, hi = d.upperBound - (tank ? 0.42 : front) * size
         let mid = (d.lowerBound + d.upperBound) / 2
         return lo <= hi ? lo...hi : mid...mid
     }
@@ -940,7 +981,8 @@ private struct Waters {
     /// then out of the picture.
     func across(from p: V3, _ dice: inout RNG) -> V3 {
         let zs = depths
-        let z = lerp(zs.lowerBound, zs.upperBound, pow(dice.uni(), 2))
+        let deep = dice.uni()
+        let z = lerp(zs.lowerBound, zs.upperBound, room.fromBelow ? deep : pow(deep, 2))
         let out = scene != .water && abs(p.x) < side(p.z) && dice.uni() < 0.15
         let x = (p.x > 0 ? -1 : 1) * (out ? far(z) : dice.range(0.25, 1) * side(z)), lo = low(x, z)
         return V3(x, lerp(lo, max(high(z), lo), dice.uni()), z)

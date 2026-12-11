@@ -1,6 +1,6 @@
 # ASCII Reef in a terminal
 
-The reef, the aquarium and the kelp forest in a terminal with 24-bit colour, on
+The reef, the aquarium, the kelp forest and the surface in a terminal with 24-bit colour, on
 Linux (a Raspberry Pi too) or a Mac. It is the screen saver's own engine and kit,
 compiled from `../common` as they are: this folder only takes the place of the
 Metal view.
@@ -27,7 +27,7 @@ screen saver's slider does.
 
 | Key | |
 | --- | --- |
-| Left, Right | the scene before or after: reef, aquarium, kelp forest |
+| Left, Right | the scene before or after: reef, aquarium, kelp forest, surface |
 | Up, Down | the same scene, laid out anew |
 | Space, `n` | the next scene |
 | `r` | start over |
@@ -59,7 +59,7 @@ goes over the file.
 
 ## Options
 
-`asciireef --help` lists them: `--scene reef|aquarium|forest|random` (random is
+`asciireef --help` lists them: `--scene reef|aquarium|forest|surface|random` (random is
 the default, as in the screen saver), `--fps 30|60|0` (0: as fast as the
 terminal takes the frames, at most 120), `--no-hud`, `--drift N` (the OLED
 drift: the eye flies slowly about N characters either way, 0 off, 0.5 to 10), `--fish`, `--crabs` and
@@ -69,7 +69,9 @@ height of a cell over its width when the terminal does not report its pixel
 size. `--dump` prints frames as text, or in colour with `--ansi`, without a
 terminal; `--bench SECONDS` times the scene and the drawing. Any setting can be
 given as the settings file names it, `--set fishCount=3` for every scene or
-`--set aquarium.hidden=clam` for one, and any animal by its key, `--crab 2` or
+`--set aquarium.hidden=clam` for one (the surface's own `--set surface.tilt=20`,
+`surface.sunside`, `surface.sunahead`, `surface.waves`, `surface.style=crests`, `surface.hue` and
+`surface.vivid` too), and any animal by its key, `--crab 2` or
 `--no-jelly`; `--print-options` shows what all of that makes of each scene.
 
 ## How it works

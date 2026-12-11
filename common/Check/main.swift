@@ -222,7 +222,7 @@ Creatures.with([Probe.self]) {
 
     // a whole number far out of its range, or no number at all, does not stop the program; nor is a number that is
     // not one kept, to be handed to a scene
-    for f in SceneOptions.fields {
+    for f in SceneOptions.fields + SceneKind.shown.flatMap({ SceneOptions.fields(for: $0).dropFirst(SceneOptions.fields.count) }) {
         for v in [1e300, -1e300, Double.nan, Double.infinity, -Double.infinity] {
             var o = SceneKind.reef.defaults
             f.put(&o, .number(v))
@@ -270,6 +270,7 @@ Creatures.with([Probe.self]) {
     }
 
     run("checkFlags", checkFlags)
+    let knobs = run("checkPlaces", checkPlaces)
     let costs = run("checkCost", checkCost)
     let cost = costs.values.max() ?? 0
     run("checkPen", checkPen)
@@ -303,6 +304,7 @@ Creatures.with([Probe.self]) {
     let addedFields = Creatures.added.flatMap({ SceneOptions.fields(of: $0.species) }).count
     print("common: \(SceneKind.shown.count) scenes, \(SceneOptions.fields.count - addedFields) options each and \(Preferences.fields.count) "
           + "for all of them agree, the settings file reads back, whole numbers out of range are kept in it, every scene draws; "
+          + "\(knobs) knobs of the places' own are kept in their ranges and are in their own scene's settings, listing and flags only; "
           + "\(first) species that came with the project \(first == 1 ? "lives" : "live") on the Creature interface, "
           + "\(first == 1 ? "keeps its" : "keep their") keys, and what they stir up and what is heard of them goes through the world; each animal draws "
           + "from dice of its own: with the sea fans "

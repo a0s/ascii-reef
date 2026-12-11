@@ -37,7 +37,7 @@ else
 NOTARY_AUTH := --keychain-profile "$(NOTARY_PROFILE)"
 endif
 
-.PHONY: all saver install uninstall run reef aquarium forest check creature crab jelly stage music thumbnail frame promo zip notarize dmg clean
+.PHONY: all saver install uninstall run reef aquarium forest surface check creature crab jelly stage music thumbnail frame promo zip notarize dmg clean
 
 all: saver
 
@@ -79,7 +79,7 @@ build/reef-host: macos/Tools/host/main.swift
 run: $(SAVER) build/reef-host
 	build/reef-host $(SAVER)
 
-reef aquarium forest: $(SAVER) build/reef-host
+reef aquarium forest surface: $(SAVER) build/reef-host
 	build/reef-host $(SAVER) --scene $@
 
 # load the bundle and draw a second's worth of frames without showing anything
@@ -89,6 +89,7 @@ check: $(SAVER) build/reef-host
 	build/reef-host $(SAVER) --mute --frames 30 --scene reef
 	build/reef-host $(SAVER) --mute --frames 30 --scene aquarium
 	build/reef-host $(SAVER) --mute --frames 30 --scene forest
+	build/reef-host $(SAVER) --mute --frames 30 --scene surface
 
 # the off-screen renderer: `make frame` writes build/frame.png
 build/reef-render: $(CORE) macos/Tools/render/main.swift

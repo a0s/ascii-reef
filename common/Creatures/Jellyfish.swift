@@ -213,8 +213,10 @@ final class Jellyfish: Creature {
         let spots: [V3] = [V3(-0.55, 0.8, -0.5), V3(0.6, 0.55, -1.5), V3(0.1, 0.9, -1.0), V3(-0.8, 0.5, -1.9), V3(0.85, 0.85, 0.2)]
         let at = spots[index % spots.count]
         let zs = depth()
-        let z = space.enclosed ? lerp(zs.lowerBound, zs.upperBound, 0.5 + 0.25 * at.z) : at.z
-        let wide = space.enclosed ? space.halfWidth(z) : space.halfWidth(0) * max(space.eye.z - z, 1) / space.eye.z
+        // a tank, and water seen from below, give their own depths and widths; elsewhere the picture narrows to the eye
+        let boxed = space.enclosed || space.fromBelow
+        let z = boxed ? lerp(zs.lowerBound, zs.upperBound, 0.5 + 0.25 * at.z) : at.z
+        let wide = boxed ? space.halfWidth(z) : space.halfWidth(0) * max(space.eye.z - z, 1) / space.eye.z
         let x = at.x * wide
         return V3(x, lerp(low(x, z), high(z), at.y), z)
     }
@@ -386,6 +388,7 @@ final class Jellyfish: Creature {
 
     func side(_ z: Float) -> Float {
         if space.enclosed { return max(space.halfWidth(z) - 0.6 * size, 0.1) }
+        if space.fromBelow { return max(space.halfWidth(z) - 0.6 * size, 0.3) }
         // the width at the scene's middle, as much narrower as the picture is here
         return max(space.halfWidth(0) * max(space.eye.z - z, 1) / space.eye.z - 0.6 * size, 0.3)
     }

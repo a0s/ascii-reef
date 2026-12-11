@@ -6,7 +6,7 @@
 //   reef-host ... --mute                         a wide, low window: full grid, no music
 //   reef-host ... --options                      what "Options…" in System Settings opens
 //   reef-host ... --options --snapshot FILE      and a picture of its window, drawn by itself, into FILE (PNG)
-//   reef-host ... --scene reef|aquarium|forest|random   that scene, whatever the options say
+//   reef-host ... --scene reef|aquarium|forest|surface|random   that scene, whatever the options say
 
 import AppKit
 import ScreenSaver

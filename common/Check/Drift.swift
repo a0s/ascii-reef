@@ -38,6 +38,10 @@ func checkFlight() -> [(kind: SceneKind, across: Float, up: Float, down: Float)]
         switch kind {
         case .aquarium: mid = V3(0, room.eye.y, ((room.tank?.depth.lowerBound ?? 0) + (room.tank?.depth.upperBound ?? 0)) / 2)
         case .forest: mid = V3(0, room.eye.y, -1)
+        case .surface:
+            // the middle of the room, a quarter of the way up through the water the animals have: what the eye looks at
+            let low = room.bottom(0) ?? room.eye.y
+            mid = V3(0, low + 0.25 * (room.ceiling(0) - low), (room.depth.lowerBound + room.depth.upperBound) / 2)
         default: mid = V3(0, 0.2, 0)
         }
         var most = (across: Float(0), up: Float(0), down: Float(0))
@@ -84,7 +88,8 @@ func checkFlight() -> [(kind: SceneKind, across: Float, up: Float, down: Float)]
 
 /// Whether what `eye` sees stays within what the place built: in the tank, the floor and the back glass seen past the
 /// ends of the front glass within the shade worked out for it; in the forest, the kelp's leaves begin under the picture
-/// and its tops go on over it; on the reef, the eye stays `over` the dunes in front of it.
+/// and its tops go on over it; under the surface there is no end to it; on the reef, the eye stays `over` the dunes in
+/// front of it.
 private func keepsInside(_ kind: SceneKind, _ eye: Camera, _ room: Room, cols: Int, rows: Int, over: Float) -> Bool {
     let k = 1 / (eye.focal * eye.aspect)
     switch kind {
@@ -99,6 +104,9 @@ private func keepsInside(_ kind: SceneKind, _ eye: Camera, _ room: Room, cols: I
             let low = eye.pos.y - (Float(rows) - eye.cy) * d / eye.focal, high = eye.pos.y + eye.cy * d / eye.focal
             return low >= (room.bottom(z) ?? low) - 0.3 && high <= room.ceiling(z) + 0.5
         }
+    case .surface:
+        // the surface goes on past every edge of the picture
+        return true
     default:
         return overDunes(eye, room) > over
     }

@@ -25,15 +25,23 @@ struct Room {
     private let glass: (side: Float, depth: ClosedRange<Float>)?
     var tank: (side: Float, depth: ClosedRange<Float>)? { glass }
     private let deep: Float?
+    /// seen from below: the lowest height animals have there, and the water's surface
+    private let below: (low: Float, surface: Float)?
+    /// whether the eye lies on the bottom and looks up from under the animals: the room is then a box of water over
+    /// it, as wide at every depth, and what is higher is further from the eye
+    var fromBelow: Bool { below != nil }
     private let walkHalfW: Float
     private let walkEyeZ: Float
 
     /// `halfWidth`: across the picture at the depth of the scene's middle; `glass`: in a tank, where its glass is;
     /// `deep`: open water with no floor in sight, how far below the eye the picture ends there; `walkHalfWidth` and
-    /// `walkEye`: the floor a walker has, as wide as the picture at the depth of the eye there.
+    /// `walkEye`: the floor a walker has, as wide as the picture at the depth of the eye there; `below`: seen from the
+    /// floor looking up, the lowest height animals have and the water's surface, `top` being the highest they have and
+    /// `halfWidth` and `depth` the box they have between the two.
     init(hasFloor: Bool, depth: ClosedRange<Float>, floorDepth: ClosedRange<Float>, eye: V3, seabed: Seabed, top: Float,
-         halfWidth: Float, glass: (side: Float, depth: ClosedRange<Float>)? = nil, deep: Float? = nil, walkHalfWidth: Float,
-         walkEye: V3, landmarks: [Landmark] = [], solids: Solids = Solids()) {
+         halfWidth: Float, glass: (side: Float, depth: ClosedRange<Float>)? = nil, deep: Float? = nil,
+         below: (low: Float, surface: Float)? = nil, walkHalfWidth: Float, walkEye: V3, landmarks: [Landmark] = [],
+         solids: Solids = Solids()) {
         self.hasFloor = hasFloor
         self.depth = depth
         self.floorDepth = floorDepth
@@ -43,6 +51,7 @@ struct Room {
         halfW = halfWidth
         self.glass = glass
         self.deep = deep
+        self.below = below
         walkHalfW = walkHalfWidth
         walkEyeZ = walkEye.z
         self.landmarks = landmarks
@@ -50,11 +59,12 @@ struct Room {
     }
 
     /// how much of the width at the scene's middle the picture has at this depth
-    private func near(_ z: Float) -> Float { max(eye.z - z, 1) / eye.z }
+    private func near(_ z: Float) -> Float { below != nil ? 1 : max(eye.z - z, 1) / eye.z }
 
     /// The height of the sand here; where the floor is out of sight, the lowest height still in the picture.
     func floor(_ x: Float, _ z: Float) -> Float {
         let sand = seabed.height(x, z)
+        if let b = below { return max(sand, b.low) }
         guard let d = deep else { return sand }
         return max(sand, eye.y - d * near(z))
     }
@@ -63,14 +73,14 @@ struct Room {
     func sand(_ x: Float, _ z: Float) -> Float { seabed.height(x, z) }
 
     /// Where the floor is out of sight, the lowest height in the picture at this depth; nil where the floor is in sight.
-    func bottom(_ z: Float) -> Float? { deep.map { eye.y - $0 * max(eye.z - z, 1) / eye.z } }
+    func bottom(_ z: Float) -> Float? { below?.low ?? deep.map { eye.y - $0 * max(eye.z - z, 1) / eye.z } }
 
     /// The highest solid surface here: the sand, or the top of something that stands on it.
     func over(_ x: Float, _ z: Float) -> Float { max(sand(x, z), solids.top(x, z) ?? -.greatestFiniteMagnitude) }
 
     /// The highest a point may be at this depth: the top of the picture, or the water's surface in a tank.
     func ceiling(_ z: Float) -> Float {
-        if glass != nil { return top }
+        if glass != nil || below != nil { return top }
         return eye.y + (top - eye.y) * near(z)
     }
 
@@ -123,8 +133,9 @@ struct Room {
 
     /// The nearest point to `p` where a ball of this radius is within what nothing may pass: not in the sand or in
     /// anything solid, and in a tank not through the glass or out of the water. In open water it may go out of the
-    /// picture, only not far: `Room.leeway` past its sides and its top, and no nearer the eye than a unit. Unlike `fit`
-    /// it leaves an animal its own way of keeping in view. `solids` false leaves out what stands on the floor.
+    /// picture, only not far: `Room.leeway` past its sides and its top, and no nearer the eye than a unit; seen from
+    /// below that is past any of its four sides, and never under the lowest height or out of the water. Unlike `fit` it leaves an
+    /// animal its own way of keeping in view. `solids` false leaves out what stands on the floor.
     func contain(_ p: V3, radius: Float, solids: Bool = true) -> V3 {
         let radius = Room.measure(radius)
         guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { return fit(p, radius: radius) }
@@ -135,6 +146,12 @@ struct Room {
             let w = max(g.side - radius, 0)
             q.x = clampf(q.x, -w, w)
             q.y = min(q.y, top - radius)
+        } else if let b = below {
+            let zLo = depth.lowerBound - Room.leeway + radius, zHi = depth.upperBound + Room.leeway - radius
+            q.z = clampf(q.z, zLo, max(zHi, zLo))
+            let w = halfW + Room.leeway - radius
+            q.x = clampf(q.x, -w, w)
+            q.y = max(min(q.y, b.surface - radius), min(b.low + radius, b.surface - radius))
         } else {
             q.z = min(q.z, eye.z - 1 - radius)
             let w = halfWidth(q.z) + Room.leeway - radius

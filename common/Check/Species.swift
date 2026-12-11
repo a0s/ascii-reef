@@ -96,7 +96,7 @@ func checkSpecies() {
     // the macOS property list keeps every scene's options in one place, the scene's prefix in front (Settings.key)
     var plist = Set(Preferences.fields.map(\.key))
     for kind in SceneKind.shown {
-        for f in SceneOptions.fields {
+        for f in SceneOptions.fields(for: kind) {
             let p = kind.plistPrefix
             let key = p.isEmpty ? f.key : p + f.key.prefix(1).uppercased() + f.key.dropFirst()
             expect(plist.insert(key).inserted, "\(key) is used twice in the macOS property list")
@@ -243,7 +243,8 @@ func checkProbes() -> Int {
         }
         fewest = min(fewest, drawn)
         if arguments.contains("--verbose") { print("\(kind): the probes drew \(drawn) cells") }
-        expect(drawn >= 150, "\(kind): the probes drew only \(drawn) cells")
+        // seen from below, the water they have begins further from the eye than anywhere else
+        expect(drawn >= (kind == .surface ? 100 : 150), "\(kind): the probes drew only \(drawn) cells")
         for (i, a) in troupe.active.enumerated() {
             let off = simd_length(scene.room.fit(a.pos, radius: a.radius) - a.pos)
             expect(off < 1e-3, "\(kind): probe \(i) is \(off) out of its room")
@@ -576,7 +577,8 @@ func checkIds() {
 }
 
 /// What a troupe makes of a species, the same way for all of them: the first three of every order span the spread, the
-/// largest is not the one with the most of any knob, the kelp forest has its three jellyfish not quite of one size,
+/// largest is not the one with the most of any knob, the kelp forest has its three jellyfish not quite of one size
+/// and the surface its three manta rays,
 /// and each is as large in each scene as it always was.
 func checkTroupes() {
     for type in Creatures.all {
@@ -590,10 +592,18 @@ func checkTroupes() {
     }
     let forest = SceneKind.forest.defaults.options(for: Jellyfish.species)
     expect(forest.on && forest.count == 3 && forest.spread == 0.25, "the kelp forest has \(forest.count) jellyfish spread \(forest.spread)")
+    // the manta rays have a scene of their own, and are in no other until the user says so
+    for kind in SceneKind.shown {
+        let mantas = kind.defaults.options(for: Manta.species)
+        expect(mantas.on == (kind == .surface), "\(kind): the manta rays are \(mantas.on ? "on" : "off") by default")
+    }
+    let passing = SceneKind.surface.defaults.options(for: Manta.species)
+    expect(passing.count == 3 && passing.spread == 0.25 && Manta.species.most == 5,
+           "under the surface there are \(passing.count) manta rays spread \(passing.spread), \(Manta.species.most) at the most")
     guard let layout = Layout(width: 640, height: 400, charSize: 1) else { fatalError("no layout for 640x400") }
     let usual: [(SceneKind, [String: Float])] = [
         (.reef, ["fish": 1.2, "crab": 0.28, "jelly": 0.7]), (.aquarium, ["fish": 0.52, "crab": 0.28, "jelly": 0.36]),
-        (.forest, ["fish": 1.2, "crab": 0.28, "jelly": 0.7]),
+        (.forest, ["fish": 1.2, "crab": 0.28, "jelly": 0.7]), (.surface, ["fish": 1.2, "crab": 0.28, "jelly": 0.7, "manta": 1.6]),
     ]
     for (kind, sizes) in usual {
         let scene = ReefScene(cols: layout.cols, rows: layout.rows, cellAspect: layout.cellAspect, seed: 7, kind: kind,

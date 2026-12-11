@@ -131,6 +131,7 @@
       <button type="button" data-scene="reef" aria-pressed="true">珊瑚礁</button>
       <button type="button" data-scene="aquarium" aria-pressed="false">水族箱</button>
       <button type="button" data-scene="forest" aria-pressed="false">海藻林</button>
+      <button type="button" data-scene="surface" aria-pressed="false">海面</button>
     </div>
     <button class="chip" type="button" id="anew" title="同一个场景，重新布置">重新布置</button>
     <button class="chip" type="button" id="pause" aria-pressed="false">暂停</button>
@@ -181,8 +182,8 @@
 
   <ul class="facts">
     <li class="reveal">
-      <h3>三个场景</h3>
-      <p>珊瑚礁：小丑鱼住在自己的海葵里。水族箱归螃蟹独享：有海草、一只巨大的砗磲，还有一块可以攀爬的石头。海藻林里，水母在高高的藻茎之间漂浮。也可以随机挑一个。</p>
+      <h3>四个场景</h3>
+      <p>珊瑚礁：小丑鱼住在自己的海葵里。水族箱归螃蟹独享：有海草、一只巨大的砗磲，还有一块可以攀爬的石头。海藻林里，水母在高高的藻茎之间漂浮。从海底仰望海面：阳光穿过波浪照下来，蝠鲼从头顶游过。也可以随机挑一个。</p>
     </li>
     <li class="reveal">
       <h3>贴到玻璃上</h3>
@@ -220,12 +221,13 @@
       <canvas id="stage" aria-label="屏幕保护程序的一个场景，随旁边的选项变化"></canvas>
     </figure>
     <form class="panel" id="panel" autocomplete="off">
-      <div class="row">
+      <div class="row stack">
         <span class="name">场景</span>
         <div class="segments small" role="group" aria-label="显示的场景" id="stage-scenes">
           <button type="button" data-scene="reef" aria-pressed="true">珊瑚礁</button>
           <button type="button" data-scene="aquarium" aria-pressed="false">水族箱</button>
           <button type="button" data-scene="forest" aria-pressed="false">海藻林</button>
+          <button type="button" data-scene="surface" aria-pressed="false">海面</button>
         </div>
       </div>
       <label class="row">
@@ -233,6 +235,26 @@
         <input type="range" id="char-size" min="40" max="200" step="5" value="100">
         <output for="char-size">100%</output>
       </label>
+
+      <fieldset data-place="surface" hidden>
+        <legend>海面</legend>
+        <label class="row"><span class="name">镜头角度</span>
+          <input type="range" data-option="surface.tilt" data-degrees min="0" max="55" step="1"><output></output></label>
+        <label class="row"><span class="name">太阳 左–右</span>
+          <input type="range" data-option="surface.sunside" data-degrees min="-95" max="95" step="0.1"><output></output></label>
+        <label class="row"><span class="name">太阳 后–前</span>
+          <input type="range" data-option="surface.sunahead" data-degrees min="-95" max="95" step="0.1"><output></output></label>
+        <label class="row"><span class="name">波浪</span>
+          <input type="range" data-option="surface.waves" data-percent min="-1" max="2" step="0.05"><output></output></label>
+        <label class="row"><span class="name">水面画法</span>
+          <select data-option="surface.style"><option value="0">半色调</option><option value="1">轮廓</option><option value="2">波峰</option><option value="3">白浪</option></select></label>
+        <label class="row"><span class="name">水的色调</span>
+          <input type="range" data-option="surface.hue" data-degrees min="-70" max="50" step="1"><output></output></label>
+        <label class="row"><span class="name">色彩浓度</span>
+          <input type="range" data-option="surface.vivid" data-percent min="-1" max="0.5" step="0.05"><output></output></label>
+        <label class="row"><span class="name">亮度</span>
+          <input type="range" data-option="surface.bright" data-percent min="-0.8" max="0.3" step="0.05"><output></output></label>
+      </fieldset>
 
       <fieldset data-group="fish">
         <legend><label><input type="checkbox" data-flag="fish"> 鱼</label></legend>
@@ -248,7 +270,7 @@
           <input type="range" data-option="crabCount" min="1" max="9" step="1"><output></output></label>
         <label class="row"><span class="name">蟹腿</span>
           <select data-option="outline"><option value="0">线条</option><option value="1">描边</option></select></label>
-        <p class="note" hidden>海藻林没有海底，所以没有螃蟹。</p>
+        <p class="note" hidden>这个场景里看不到海底，所以没有螃蟹。</p>
       </fieldset>
 
       <fieldset data-group="jelly">
@@ -266,7 +288,7 @@
       <fieldset data-group="manta">
         <legend><label><input type="checkbox" data-flag="manta"> 蝠鲼</label></legend>
         <label class="row"><span class="name">数量</span>
-          <input type="range" data-option="mantaCount" min="1" max="2" step="1"><output></output></label>
+          <input type="range" data-option="mantaCount" min="1" max="5" step="1"><output></output></label>
         <label class="row"><span class="name">速度</span>
           <input type="range" data-option="mantaPace" data-percent min="-0.5" max="1" step="0.05"><output></output></label>
         <label class="row"><span class="name">翻筋斗</span>

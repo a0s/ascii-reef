@@ -221,7 +221,7 @@ func run(_ options: Options) throws {
     }
     options.extra.apply(to: &prefs)
     if options.printOptions {
-        for kind in SceneKind.shown { print("[\(kind.rawValue)]\n" + options.scene(kind, prefs).listing) }
+        for kind in SceneKind.shown { print("[\(kind.rawValue)]\n" + options.scene(kind, prefs).listing(in: kind)) }
         return
     }
     let choice = options.scene ?? prefs.scene

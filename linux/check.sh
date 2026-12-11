@@ -16,7 +16,7 @@ capture() {
     "$bin" --settings "$tmp/defaults.toml" --scene "$scene" --size 640x360 --fixed-start --seed 7 --no-hud --mute "$@"
 }
 
-for scene in reef aquarium forest; do
+for scene in reef aquarium forest surface; do
     capture --time 5 --text > "$tmp/$scene.txt"
     awk 'length != 160 {exit 1} END {if (NR != 45) exit 1}' "$tmp/$scene.txt"
     capture --time 5 --snapshot "$tmp/$scene.png"
@@ -30,8 +30,8 @@ for scene in reef aquarium forest; do
     capture --frames 30
 done
 
-for a in reef aquarium forest; do
-    for b in reef aquarium forest; do
+for a in reef aquarium forest surface; do
+    for b in reef aquarium forest surface; do
         if [ "$a" != "$b" ] && cmp -s "$tmp/$a.txt" "$tmp/$b.txt"; then
             echo "$a and $b produced identical grids" >&2
             exit 1
@@ -50,4 +50,4 @@ grep -q ' cells$' "$tmp/saver.log"
 kill -TERM "$pid"
 wait "$pid"
 pid=
-echo 'OK: three animated scenes, repeatable PNG captures, 30-frame playback and SIGTERM'
+echo 'OK: four animated scenes, repeatable PNG captures, 30-frame playback and SIGTERM'

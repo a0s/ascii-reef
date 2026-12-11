@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+- A fourth scene, **Surface**: you lie on the sea floor and look up.
+  Over you is the surface of the water, the sky and the sun seen through its
+  waves: every character's ray goes up to the surface, is bent by the wave it
+  meets there and shows what it then points at. The humps of the waves gather
+  the light into patches with bright edges, and that gathered light comes down
+  in rays, which fan out from where the sun stands; manta rays pass overhead,
+  seen from below, and shade the rays under them. Several things about it are
+  its own to turn, while it runs: the **camera angle**, from straight up to
+  55° off it, where the **sun** stands, left or right and back or ahead of
+  straight overhead, down to a sunset and past it, and the **waves**, from all
+  but flat to three times the usual; the way it is **drawn**, as outlines, crests, half-tones or
+  white caps; and two for its colours, the **water's
+  hue**, from turquoise to violet, and how strong the **colour** is, down to
+  greys as by moonlight (`tilt`, `sunside`, `sunahead`, `waves`, `style`, `hue`, `vivid` and `bright`, its brightness, under
+  `[surface]` in the settings file, `--set surface.tilt=20` or
+  `--set surface.style=crests` on a command
+  line). `make surface`, `--scene surface`.
+- A scene now says what it is in one place, as an animal does: its names,
+  whether it has a floor, and the knobs of its own, which the options windows,
+  the settings file, the flags and the site take from there.
+- The manta rays live under the surface now: three of them there by default,
+  and none in the reef, the aquarium or the kelp forest until you turn them on
+  in the Options. If you had left them as they came, they are gone from the
+  reef. Up to five of them, where there were two. Their gill slits and the
+  spots on their bellies no longer come and go as they turn.
+
 ## 1.8.0
 
 - Manta rays on the reef. Up to two reef manta rays fly over it on slow,

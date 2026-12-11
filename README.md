@@ -9,12 +9,14 @@
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue)
 ![Linux x86-64](https://img.shields.io/badge/Linux-x86--64-blue)
 
-A screen saver for macOS and Linux with three scenes, all drawn in text
+A screen saver for macOS and Linux with four scenes, all drawn in text
 characters. On the reef a clownfish lives in a sea anemone, a crab keeps to the
 sand around it and a moon jellyfish drifts overhead.
 In the aquarium the crab has a small sea-water tank to itself: sea grass, a
 giant clam, a stone to climb on, air bubbling up. In the kelp forest jellyfish
-drift in open water between tall, taut stems of kelp.
+drift in open water between tall, taut stems of kelp. Under the surface you lie
+on the sea floor and look up: the sun through the waves, its light
+coming down in rays, and manta rays passing overhead.
 
 **[See it running in your browser](https://ascii-reef.github.io/)**: the
 same scenes, live, on the project's site.
@@ -115,7 +117,8 @@ make install
 ```
 
 `make run` opens the saver in a window if you want a look before installing;
-`make reef`, `make aquarium` and `make forest` open one scene by name.
+`make reef`, `make aquarium`, `make forest` and `make surface` open one scene
+by name.
 
 The terminal version builds on a Mac as well, the same way as on Linux.
 
@@ -143,7 +146,7 @@ git clone https://github.com/a0s/ascii-reef.git
 cd ascii-reef
 ```
 
-**In a terminal.** The three scenes, in a terminal with 24-bit colour such as
+**In a terminal.** The four scenes, in a terminal with 24-bit colour such as
 alacritty, kitty, foot, WezTerm, Konsole or GNOME Terminal (`--256` makes do
 with 256 colours). It has run on x86-64 Linux and on a Raspberry Pi CM4.
 
@@ -275,7 +278,8 @@ For the saver as a whole:
   comes into view that is not there: where a place has less room, its eye goes
   less far that way (the reef's eye goes down about half as far as asked at
   the default character size, less where a dune is close in front of it; the
-  kelp forest's about three quarters). The default
+  kelp forest's about three quarters; under the surface it goes all the way).
+  The default
   is Off. In the settings file it is `oledDrift`; `--drift N` on the command
   line.
 - **Frame rate.** 30 or 60 frames a second, or **Unlimited**: as many as the
@@ -283,8 +287,8 @@ For the saver as a whole:
   often. At 60 everything moves more smoothly, for twice the work; the
   default is 30. In the settings file Unlimited is `fps = 0`.
 - **Screen saver.** The scene the screen saver shows: **Reef**, **Aquarium**,
-  **Kelp forest** or **Random**, one of the three picked each time the screen
-  saver starts and for each display on its own. The default is Random.
+  **Kelp forest**, **Surface** or **Random**, one of the four picked each time
+  the screen saver starts and for each display on its own. The default is Random.
 - **Start after.** GNOME only: how long nobody touches anything before the
   screen saver starts, from 1 to 60 minutes, or **Never** to keep it from
   starting by itself. The default is 2. On the Mac System Settings sets this.
@@ -294,11 +298,12 @@ For the saver as a whole:
 
 For each scene on its own:
 
-- **Shown here.** The scene in the window, **Reef**, **Aquarium** or **Kelp**. The
-  options under it belong to that scene: each scene keeps its own.
+- **Shown here.** The scene in the window, **Reef**, **Aquarium**, **Kelp** or
+  **Surface**. The options under it belong to that scene: each scene keeps its
+  own.
 - **Fish.** Whether the fish lives in the scene. On for the reef, off for the
-  aquarium and the kelp forest by default: turn it on in the aquarium and a
-  small clownfish shares the tank.
+  other scenes by default: turn it on in the aquarium and a small clownfish
+  shares the tank.
 - **How many.** One to nine fish. The default is one.
 - **Fish's lowest.** How far down the fish swims. At 0.00 it goes all the way
   down: on the reef in among the arms of the anemone and low over the sand, in
@@ -313,7 +318,8 @@ For each scene on its own:
   the heaviest.
 - **Jellyfish.** Whether moon jellyfish drift through the scene, and **how
   many**: one to nine, each in a colour of its own. On for the reef, off for
-  the aquarium, and three of them in the kelp forest by default.
+  the aquarium and under the surface, and three of them in the kelp forest by
+  default.
 - **Jellyfish size.** As for the fish.
 - **Tentacles.** How long the tentacles round the edge of the bell are, from
   -90% to +300%. At 0% they are a moon jellyfish's own: short.
@@ -324,11 +330,43 @@ For each scene on its own:
   heavier one sinks sooner and has to beat harder and more often.
 - **Crab.** Whether a crab lives in the scene, and **how many**: one to
   nine. They go round each other and give up a place another has taken. On by
-  default on the reef and in the aquarium; the kelp forest has no floor, so no
-  crab.
+  default on the reef and in the aquarium; the kelp forest has no floor, and
+  under the surface the floor is behind the eye, so no crab in either.
+- **Manta ray.** Whether manta rays fly through the scene, and **how many**:
+  one to five. Three of them pass overhead under the surface by default; in
+  the other scenes they are off until you turn them on. **Pace** is how fast
+  they fly, **Somersaults** how often a feeding one turns back-loops, and
+  **Colour** is black, or the pale shoulders and white belly of most reef
+  mantas.
 - **Crab's legs.** How the crab's legs are drawn: **Strokes**, as lines that
   run along them, or **Outlined**, with an outline and a filling like its
   claws. The default is Strokes.
+- **Camera angle**, **Sun side**, **Sun ahead** and **Waves.** The
+  surface's own, in a block over the animals', turned while the scene runs.
+  The camera angle is how far from straight up the eye looks, from 0° to 55°:
+  at 0° it lies on its back under the surface; the default is 25°. The sun
+  has two angles, each from -95° to +95°: how far from straight overhead it
+  stands to the right of where the eye looks (below 0° to the left), and how
+  far ahead (below 0° behind); the defaults are 44.4° and 15.7°. Past 90° it has
+  set: the rays go, the sky dims, and on its way down its light turns
+  orange. Waves is how rough the sea is next to the usual, from -100%, all but
+  flat, to +200%; the default is -45%. In the settings file they are `tilt`, `sunside`, `sunahead`
+  and `waves` under `[surface]`.
+- **Drawn as.** How the surface is drawn: **Outlines**, the humps of the
+  waves outlined and dotted with the light they gather; **Crests**, only the
+  rims that face the sun, so nothing is closed; **Half-tones**, no lines, the
+  light in heavier and lighter characters; **White caps**, pale strokes along
+  the tops of the waves. The default is Half-tones. In the settings file it is
+  `style`: `"outlines"`, `"crests"`, `"halftones"` or `"whitecaps"`.
+- **Water hue** and **Colour.** The surface's too. The hue turns the water's
+  blues, from -70°, turquoise, to +50°, violet, and leaves the sun its own
+  colour; the default is -2°. Colour is how strong the colours of the water
+  and the sun are next to the usual, from -100%, all greys as by moonlight,
+  to +50%; the default is +40%. In the settings file they are `hue` and `vivid`.
+- **Brightness.** How bright the water, its glints and the sun are next to
+  the usual, from -80% to +30%; the animals keep theirs. The default is
+  -15%. `bright` in the
+  settings file.
 - **Scenery.** What stands or grows in the scene, each of it shown or left
   out: on the reef the **anemone and its mound** and the **red sea fans**, in
   the aquarium the **stones**, the **sea grass** and the **clam**, in the kelp
@@ -379,7 +417,7 @@ terminal version has no music.
 
 **How much CPU, memory and battery does it take?**
 On the Mac, working one frame out takes about 2 ms on an M2, for any of the
-three scenes on the grid of a 14-inch MacBook, and the saver draws 30 frames a
+four scenes on the grid of a 14-inch MacBook, and the saver draws 30 frames a
 second unless you choose 60. For the saver as a whole there is one
 measurement, of 1.4.0, before the jellyfish came: an M2 with three displays
 showing the reef took about 31% of one core at 30 frames a second and 64% at
@@ -411,7 +449,7 @@ No. There is none here and none is planned for now.
 
 **Can I make a scene of my own?**
 Yes. A scene is a habitat in `common/Engine`, as `Reef.swift`,
-`Aquarium.swift` and `Forest.swift` are, entered in the list of scenes in
+`Aquarium.swift`, `Forest.swift` and `Surface.swift` are, entered in the list of scenes in
 `common/Kit/Scenes.swift`; from there it reaches every platform.
 [docs/PLATFORMS.md](docs/PLATFORMS.md) lists every place a new scene, creature
 or option has to reach. On a Mac `make stage` shows the scene running with its
@@ -440,7 +478,7 @@ shows what four models made of the same prompt. Those that came in so far:
 - **The seahorse** (`seahorse`, the reef and the aquarium): it swims upright and snaps up food. By @login.
 -->
 
-- **The manta ray** (`manta`, the reef): it flies over the reef on slow wingbeats, hangs almost still where it is cleaned and turns back-loops as it feeds. By @a0s.
+- **The manta ray** (`manta`, the surface): it flies on slow wingbeats, hangs almost still where it is cleaned and turns back-loops as it feeds. By @a0s.
 
 ## Working on the code
 

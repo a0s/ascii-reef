@@ -6,6 +6,8 @@ import simd
 /// A small sea-water tank seen through its front glass: sand banked up to the back, a few stones,
 /// a lamp over the water. The tank is far wider than the glass shows: its ends are out of sight.
 final class Aquarium: Habitat {
+    static let place = Place(key: "aquarium", title: "Aquarium", about: "A small sea-water tank seen through its front glass: sand, "
+                                 + "stones, sea grass and a giant clam under a lamp.", prefix: "tank")
     let seabed: Seabed
     var cam = Camera()
     var firstEye = Camera()
@@ -289,12 +291,12 @@ final class Aquarium: Habitat {
         cam.cy = (y0 + visH - cam.pos.y) * k
     }
 
-    func draw(_ buf: CellBuffer, t: Float, cast: (Camera) -> Void, silt: (Camera) -> Void) {
+    func draw(_ buf: CellBuffer, t: Float, cast: (CellBuffer, Camera) -> Void, silt: (Camera) -> Void) {
         marks.removeAll(keepingCapacity: true)
         drawTank(buf)
         weed.draw(buf, cam, lamp: top)
         clam?.draw(buf, cam) { self.caustic($0.x, $0.z, t) }
-        cast(cam)
+        cast(buf, cam)
         silt(cam)
         drawBubbles(buf, cam)
     }

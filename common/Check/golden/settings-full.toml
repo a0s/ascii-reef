@@ -5,8 +5,8 @@
 # settings window lists such lines, and so does `asciireef --check-settings`.
 # The settings window writes this file anew when it closes, comments and all.
 
-# Which scene: reef, aquarium, forest, random; random is any of them each time.
-# one of "reef", "aquarium", "forest", "random"; default "random".
+# Which scene: reef, aquarium, forest, surface, random; random is any of them each time.
+# one of "reef", "aquarium", "forest", "surface", "random"; default "random".
 scene = "aquarium"
 
 # Play the ambient music.
@@ -312,4 +312,128 @@ weightSpread = 0.5
 # What stands or grows there that is left out.
 # a list of any of "anemone", "fans", "stones", "grass", "clam", "kelp"; default [].
 hidden = []
+
+
+# ---- the surface --------------------------------------------------
+[surface]
+
+# The clownfish.
+# true or false; default false.
+fish = true
+
+# How many clownfish.
+# a whole number from 1 to 9; default 1.
+fishCount = 3
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+fishSize = 0.3
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+fishSpread = 0.5
+
+# How far down the fish swims, as a share of its highest level: 0.00 lets it go all the way down, 1.00 keeps it at the top.
+# a number from 0 to 1; default 0.
+lowest = 0.3
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+lowestSpread = 0.4
+
+# The crab.
+# true or false; default false.
+crab = true
+
+# How many crabs.
+# a whole number from 1 to 9; default 1.
+crabCount = 3
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+crabSize = -0.2
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+crabSpread = 0.5
+
+# How the crab's legs are drawn: with an outline and a filling, like its claws (true), or as strokes that run along them (false).
+# true or false; default false.
+outline = true
+
+# The moon jellyfish.
+# true or false; default false.
+jelly = true
+
+# How many jellyfish.
+# a whole number from 1 to 9; default 1.
+jellyCount = 3
+
+# Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice.
+# a number from -0.95 to 2; default 0.
+jellySize = 0.4
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+jellySpread = 0.5
+
+# How long the tentacles round the edge of a jellyfish's bell are, next to a moon jellyfish's own short ones.
+# a number from -0.9 to 3; default 0.
+tentacles = 1.5
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+tentaclesSpread = 0.5
+
+# How large the four frilled arms that hang from the middle of a jellyfish are.
+# a number from -0.9 to 2; default 0.
+arms = 0.8
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+armsSpread = 0.5
+
+# How much heavier than the water a jellyfish is. A lighter one hangs in the water between beats and swims gently; a heavier one sinks sooner and has to beat harder and more often.
+# a number from -0.8 to 1; default 0.
+weight = 0.5
+
+# How far they are from one another in this, either way: 0 all alike, 0.5 the most.
+# a number from 0 to 0.5; default 0.
+weightSpread = 0.5
+
+# What stands or grows there that is left out.
+# a list of any of "anemone", "fans", "stones", "grass", "clam", "kelp"; default [].
+hidden = []
+
+# How far from straight up the eye looks: at 0° it lies on its back under the surface.
+# a number from 0 to 55; default 25.
+tilt = 25
+
+# How far from straight overhead the sun stands to the right of where the eye looks, or below 0° to the left: past 90° it has set.
+# a number from -95 to 95; default 44.4.
+sunside = 44.4
+
+# How far from straight overhead the sun stands ahead, the way the eye looks, or below 0° behind it: past 90° it has set.
+# a number from -95 to 95; default 15.7.
+sunahead = 15.7
+
+# How rough the sea is next to the usual: at the least it is all but flat.
+# a number from -1 to 2; default -0.45.
+waves = -0.45
+
+# How the surface is drawn: in half-tones with no lines, its humps outlined, only their rims that face the sun, or with white caps on the tops of the waves.
+# one of "halftones", "outlines", "crests", "whitecaps"; default "halftones".
+style = "halftones"
+
+# Which way the water's blues are turned: towards turquoise and green below 0°, towards violet above it. The sun keeps its own colour.
+# a number from -70 to 50; default -2.
+hue = -2
+
+# How strong the colours of the water and the sun are next to the usual: at the least it is all greys, as by moonlight.
+# a number from -1 to 0.5; default 0.4.
+vivid = 0.4
+
+# How bright the water, its glints and the sun are next to the usual; the animals keep theirs.
+# a number from -0.8 to 0.3; default -0.15.
+bright = -0.15
 

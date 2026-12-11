@@ -4,30 +4,17 @@
 /// says what else does not match.
 extension SceneKind {
     /// in the order every menu has them
-    static let shown: [SceneKind] = [.reef, .aquarium, .forest]
+    static let shown: [SceneKind] = [.reef, .aquarium, .forest, .surface]
 
     /// its name in a menu
-    var title: String {
-        switch self {
-        case .reef: return "Reef"
-        case .aquarium: return "Aquarium"
-        case .forest: return "Kelp forest"
-        default: return rawValue.capitalized
-        }
-    }
+    var title: String { place.title }
 
     /// its name on a tab, where room is short
-    var tab: String { self == .forest ? "Kelp" : title }
+    var tab: String { place.tab }
 
     /// what its options' keys have in front of them in the macOS property list;
     /// the reef's came first and have nothing
-    var plistPrefix: String {
-        switch self {
-        case .reef: return ""
-        case .aquarium: return "tank"
-        default: return rawValue
-        }
-    }
+    var plistPrefix: String { place.prefix }
 
     /// An option of this scene as the macOS property list keeps it: the reef's name with the scene's prefix in front.
     func plistKey(_ key: String) -> String {
@@ -35,7 +22,7 @@ extension SceneKind {
     }
 
     /// whether there is a floor to walk on: without one nothing that walks is there
-    var hasFloor: Bool { self != .forest && self != .water }
+    var hasFloor: Bool { place.hasFloor }
 
     /// who is there until the user says otherwise
     var defaults: SceneOptions {

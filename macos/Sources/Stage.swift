@@ -286,6 +286,48 @@ private final class SpeciesControls {
     }
 }
 
+/// The sliders of one scene's own place, made from `Panel.settings`: its name, a row for each knob, then a line.
+private final class PlaceControls {
+    let setting: Panel.Setting
+    private(set) var turns: [(turn: Panel.Turn, knob: Knob)] = []
+    private(set) var picks: [(pick: Panel.Pick, menu: NSPopUpButton)] = []
+    private(set) var views: [NSView] = []
+
+    init(_ setting: Panel.Setting, row: (String, NSView) -> NSStackView, end: NSView) {
+        self.setting = setting
+        let title = NSTextField(labelWithString: setting.title)
+        title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
+        views.append(title)
+        for r in setting.rows {
+            switch r {
+            case .turn(let t):
+                let knob = Knob(t.title, Double(t.range.lowerBound)...Double(t.range.upperBound), step: Double(t.step)) { t.shows($0) }
+                knob.row.toolTip = t.tip
+                turns.append((t, knob))
+                views.append(knob.row)
+            case .pick(let p):
+                let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+                popup.addItems(withTitles: p.items)
+                popup.toolTip = p.tip
+                picks.append((p, popup))
+                views.append(row(p.title, popup))
+            }
+        }
+        views.append(end)
+    }
+
+    func load(_ o: SceneOptions) {
+        for t in turns { t.knob.value = t.turn.get(o) }
+        for p in picks { p.menu.selectItem(at: p.pick.get(o)) }
+    }
+
+    func save(_ o: inout SceneOptions) {
+        for t in turns { t.turn.put(&o, t.knob.value) }
+        for p in picks { p.pick.put(&o, max(p.menu.indexOfSelectedItem, 0)) }
+    }
+    func show(_ on: Bool) { for v in views { v.isHidden = !on } }
+}
+
 /// The options in a column: what holds for the saver as a whole, then what
 /// the scene on show has of its own. Every change is saved as it is made.
 final class StageControls: NSObject {
@@ -311,6 +353,8 @@ final class StageControls: NSObject {
     private let rateMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let sceneMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let shownTabs = NSSegmentedControl(labels: SceneKind.shown.map(\.tab), trackingMode: .selectOne, target: nil, action: nil)
+    /// the knobs of each scene's own place; only those of the scene on show are in view
+    private var places: [PlaceControls] = []
     /// a block for each species, as `Panel` lays them out
     private var species: [SpeciesControls] = []
     /// what stands or grows in the scene, each shown or left out; only those of the scene on show are in view
@@ -324,8 +368,8 @@ final class StageControls: NSObject {
         rateMenu.toolTip = "How many times a second the picture is drawn. At 60 everything moves more smoothly, "
             + "for twice the work; Unlimited draws as often as the display does, 120 times a second on a ProMotion screen."
         sceneMenu.addItems(withTitles: SceneChoice.allCases.map(\.title))
-        sceneMenu.toolTip = "What the screen saver shows: the reef with the anemone, the aquarium, "
-            + "the kelp forest with its jellyfish, or one of the three picked each time it starts."
+        sceneMenu.toolTip = "What the screen saver shows: the reef with the anemone, the aquarium, the kelp forest with its "
+            + "jellyfish, the surface seen from the floor with manta rays passing over, or one of them picked each time it starts."
         shownTabs.toolTip = "The scene shown here, and the one the options below belong to."
         for (_, box) in scenery {
             box.toolTip = "Shown in the scene, or left out of it. The scene starts over when this changes."
@@ -384,7 +428,10 @@ final class StageControls: NSObject {
         heading.font = .boldSystemFont(ofSize: 14)
         let rateRow = row("Frame rate", rateMenu)
         let sceneRow = row("Screen saver", sceneMenu)
-        let shownRow = row("Shown here", shownTabs)
+        // four scenes do not fit beside their label: the tabs go under it, across the panel
+        shownTabs.segmentDistribution = .fillEqually
+        let shownRow = column([NSTextField(labelWithString: "Shown here"), shownTabs], spacing: 6)
+        shownTabs.widthAnchor.constraint(equalTo: shownRow.widthAnchor).isActive = true
         // a creature and how many of it, on one line
         func head(_ box: NSButton, _ menu: NSPopUpButton) -> NSStackView {
             let r = NSStackView(views: [box, NSView(), NSTextField(labelWithString: Panel.count), menu])
@@ -393,11 +440,12 @@ final class StageControls: NSObject {
             return r
         }
         species = Panel.blocks.map { SpeciesControls($0, row: row, head: head) }
-        for c in species.flatMap(\.controls) {
+        places = Panel.settings.map { PlaceControls($0, row: row, end: line()) }
+        for c in species.flatMap(\.controls) + places.flatMap(\.picks).map(\.menu) as [NSControl] {
             c.target = self
             c.action = #selector(changed)
         }
-        for k in species.flatMap(\.knobs) { k.onChange = { [weak self] in self?.changed(nil) } }
+        for k in species.flatMap(\.knobs) + places.flatMap(\.turns).map(\.knob) { k.onChange = { [weak self] in self?.changed(nil) } }
         let done = button("Done", #selector(finish))
         done.keyEquivalent = "\r"
         let zoom = button("Zoom", #selector(zoom))
@@ -405,9 +453,10 @@ final class StageControls: NSObject {
         let buttons = NSStackView(views: [button("Start over", #selector(restart)), zoom, NSView(), done])
         buttons.orientation = .horizontal
 
-        // What the scene on show has of its own; it changes when the scene does. Every creature: whether
-        // and how many, then each thing that can be set about it with its spread under it.
-        let inner = column(species.flatMap { $0.views + [line()] }
+        // What the scene on show has of its own; it changes when the scene does. The place's own knobs, if it
+        // has any; then every creature: whether and how many, then each thing that can be set about it with its
+        // spread under it.
+        let inner = column(places.flatMap(\.views) + species.flatMap { $0.views + [line()] }
                            + [button(Panel.reset, #selector(resetSizes)), line(), NSTextField(labelWithString: "Scenery")]
                            + scenery.map(\.1),
                            spacing: 7)
@@ -466,15 +515,18 @@ final class StageControls: NSObject {
         for r in inner.arrangedSubviews where r is NSStackView || r is NSBox {
             r.widthAnchor.constraint(equalTo: inner.widthAnchor).isActive = true
         }
-        // as tall as the scene with the most of them needs
-        let crowded = SceneKind.shown.max { a, b in
-            Scenery.allCases.filter { $0.scene == a }.count < Scenery.allCases.filter { $0.scene == b }.count } ?? .reef
-        for (thing, box) in scenery { box.isHidden = thing.scene != crowded }
         let held = scroll.heightAnchor.constraint(equalToConstant: least)
         held.isActive = true
         minHeight = stack.fittingSize.height
         held.isActive = false
-        fullHeight = minHeight - least + inner.fittingSize.height
+        // as tall as the scene with the most in it needs
+        var tallest: CGFloat = 0
+        for kind in SceneKind.shown {
+            for (thing, box) in scenery { box.isHidden = thing.scene != kind }
+            for p in places { p.show(p.setting.kind == kind) }
+            tallest = max(tallest, inner.fittingSize.height)
+        }
+        fullHeight = minHeight - least + tallest
     }
 
     private var kind: SceneKind { SceneKind.shown[min(max(shownTabs.selectedSegment, 0), SceneKind.shown.count - 1)] }
@@ -499,6 +551,10 @@ final class StageControls: NSObject {
     private func loadScene() {
         let o = Settings.options(for: kind)
         stage.kind = kind
+        for p in places {
+            p.show(p.setting.kind == kind)
+            p.load(o)
+        }
         for c in species { c.load(o.options(for: c.block.species)) }
         for (thing, box) in scenery {
             box.isHidden = thing.scene != kind
@@ -525,6 +581,7 @@ final class StageControls: NSObject {
             Settings.hud = hudBox.state == .on
             Settings.fps = Settings.rates[max(rateMenu.indexOfSelectedItem, 0)]
             var o = Settings.options(for: kind)
+            for p in places where p.setting.kind == kind { p.save(&o) }
             for c in species {
                 var so = o.options(for: c.block.species)
                 c.save(&so)

@@ -132,6 +132,7 @@
       <button type="button" data-scene="reef" aria-pressed="true">Riff</button>
       <button type="button" data-scene="aquarium" aria-pressed="false">Aquarium</button>
       <button type="button" data-scene="forest" aria-pressed="false">Kelpwald</button>
+      <button type="button" data-scene="surface" aria-pressed="false">Oberfläche</button>
     </div>
     <button class="chip" type="button" id="anew" title="Dieselbe Szene, neu angeordnet">Neu anordnen</button>
     <button class="chip" type="button" id="pause" aria-pressed="false">Pause</button>
@@ -187,10 +188,11 @@
 
   <ul class="facts">
     <li class="reveal">
-      <h3>Drei Szenen</h3>
+      <h3>Vier Szenen</h3>
       <p>Das Riff mit einem Clownfisch, der in seiner Anemone wohnt. Ein Aquarium, das die Krabbe ganz für sich hat:
         Seegras, eine Riesenmuschel, ein Stein zum Klettern. Ein Kelpwald, in dem Quallen zwischen hohen Stängeln treiben.
-        Oder zufällig eine der drei.</p>
+        Die Wasseroberfläche, vom Meeresboden aus gesehen: Sonnenlicht fällt durch die Wellen, oben ziehen Mantarochen vorbei.
+        Oder zufällig eine der vier.</p>
     </li>
     <li class="reveal">
       <h3>Bis an die Scheibe</h3>
@@ -232,12 +234,13 @@
       <canvas id="stage" aria-label="Eine Szene des Bildschirmschoners, die den Optionen daneben folgt"></canvas>
     </figure>
     <form class="panel" id="panel" autocomplete="off">
-      <div class="row">
+      <div class="row stack">
         <span class="name">Szene</span>
         <div class="segments small" role="group" aria-label="Gezeigte Szene" id="stage-scenes">
           <button type="button" data-scene="reef" aria-pressed="true">Riff</button>
           <button type="button" data-scene="aquarium" aria-pressed="false">Aquarium</button>
           <button type="button" data-scene="forest" aria-pressed="false">Kelp</button>
+          <button type="button" data-scene="surface" aria-pressed="false">Oberfläche</button>
         </div>
       </div>
       <label class="row">
@@ -245,6 +248,26 @@
         <input type="range" id="char-size" min="40" max="200" step="5" value="100">
         <output for="char-size">100%</output>
       </label>
+
+      <fieldset data-place="surface" hidden>
+        <legend>Oberfläche</legend>
+        <label class="row"><span class="name">Kamerawinkel</span>
+          <input type="range" data-option="surface.tilt" data-degrees min="0" max="55" step="1"><output></output></label>
+        <label class="row"><span class="name">Sonne links–rechts</span>
+          <input type="range" data-option="surface.sunside" data-degrees min="-95" max="95" step="0.1"><output></output></label>
+        <label class="row"><span class="name">Sonne hinten–vorn</span>
+          <input type="range" data-option="surface.sunahead" data-degrees min="-95" max="95" step="0.1"><output></output></label>
+        <label class="row"><span class="name">Wellen</span>
+          <input type="range" data-option="surface.waves" data-percent min="-1" max="2" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Gezeichnet als</span>
+          <select data-option="surface.style"><option value="0">Halbtöne</option><option value="1">Umrisse</option><option value="2">Kämme</option><option value="3">Schaumkronen</option></select></label>
+        <label class="row"><span class="name">Farbton des Wassers</span>
+          <input type="range" data-option="surface.hue" data-degrees min="-70" max="50" step="1"><output></output></label>
+        <label class="row"><span class="name">Farbstärke</span>
+          <input type="range" data-option="surface.vivid" data-percent min="-1" max="0.5" step="0.05"><output></output></label>
+        <label class="row"><span class="name">Helligkeit</span>
+          <input type="range" data-option="surface.bright" data-percent min="-0.8" max="0.3" step="0.05"><output></output></label>
+      </fieldset>
 
       <fieldset data-group="fish">
         <legend><label><input type="checkbox" data-flag="fish"> Fische</label></legend>
@@ -260,7 +283,7 @@
           <input type="range" data-option="crabCount" min="1" max="9" step="1"><output></output></label>
         <label class="row"><span class="name">Beine</span>
           <select data-option="outline"><option value="0">Striche</option><option value="1">Mit Kontur</option></select></label>
-        <p class="note" hidden>Der Kelpwald hat keinen Boden, also auch keine Krabbe.</p>
+        <p class="note" hidden>Diese Szene zeigt keinen Boden, also auch keine Krabbe.</p>
       </fieldset>
 
       <fieldset data-group="jelly">
@@ -278,7 +301,7 @@
       <fieldset data-group="manta">
         <legend><label><input type="checkbox" data-flag="manta"> Mantarochen</label></legend>
         <label class="row"><span class="name">Anzahl</span>
-          <input type="range" data-option="mantaCount" min="1" max="2" step="1"><output></output></label>
+          <input type="range" data-option="mantaCount" min="1" max="5" step="1"><output></output></label>
         <label class="row"><span class="name">Tempo</span>
           <input type="range" data-option="mantaPace" data-percent min="-0.5" max="1" step="0.05"><output></output></label>
         <label class="row"><span class="name">Saltos</span>

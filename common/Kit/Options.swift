@@ -2,7 +2,7 @@ import Foundation
 
 /// Which scene the saver shows: one of them every time, or any of them at random.
 enum SceneChoice: String, CaseIterable {
-    case reef, aquarium, forest, random
+    case reef, aquarium, forest, surface, random
 }
 
 /// A value as it is stored: in the macOS property list or the Linux settings file.
@@ -117,6 +117,10 @@ struct SceneOptions: Equatable {
     var hidden: Set<Scenery> = []
     /// the species in common/Creatures, by key: only those not as `SpeciesOptions()` has them
     private(set) var cast: [String: SpeciesOptions] = [:]
+    /// the place's own knobs, by key: only those not at their usual
+    private(set) var turned: [String: Float] = [:]
+    /// and those that are a choice, by key: the word chosen, where it is not the first
+    private(set) var chosen: [String: String] = [:]
 
     private static let spread = "How far they are from one another in this, either way: 0 all alike, 0.5 the most."
     private static let size = "Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice."
@@ -138,8 +142,44 @@ struct SceneOptions: Equatable {
         set(o, for: species)
     }
 
+    /// What one of a place's knobs that is a number is set to.
+    func value(of knob: Place.Knob) -> Float { turned[knob.key] ?? knob.usual }
+
+    /// Kept within the knob's range, and not at all when it is the usual; what is not a number is the usual.
+    mutating func set(_ value: Float, for knob: Place.Knob) {
+        guard case .number(let range, let usual, _, _) = knob.kind else { return }
+        let v = value.isFinite ? min(max(value, range.lowerBound), range.upperBound) : usual
+        turned[knob.key] = v == usual ? nil : v
+    }
+
+    /// The word one of a place's knobs that is a choice is set to.
+    func word(of knob: Place.Knob) -> String { chosen[knob.key] ?? knob.words.first ?? "" }
+
+    /// Kept if it is one of the knob's words, and not at all when it is the first of them; any other changes nothing.
+    mutating func set(_ word: String, for knob: Place.Knob) {
+        guard knob.words.contains(word) else { return }
+        chosen[knob.key] = word == knob.words.first ? nil : word
+    }
+
     /// The options every scene has, then those of each added species.
     static var fields: [Field<SceneOptions>] { builtIn + Creatures.added.flatMap { fields(of: $0.species) } }
+
+    /// The options of one scene: what every scene has, then the knobs of the place itself.
+    static func fields(for kind: SceneKind) -> [Field<SceneOptions>] { fields + kind.place.knobs.map(field(of:)) }
+
+    private static func field(of k: Place.Knob) -> Field<SceneOptions> {
+        switch k.kind {
+        case .number(let range, _, _, _):
+            return Field(key: k.key, doc: k.about, kind: .number(Double(range.lowerBound)...Double(range.upperBound)),
+                         get: { .number(Double($0.value(of: k))) }) { o, v in
+                if let d = v.double { o.set(Float(d), for: k) }
+            }
+        case .choice:
+            return Field(key: k.key, doc: k.about, kind: .word(k.words), get: { .word($0.word(of: k)) }) { o, v in
+                if case .word(let w) = v { o.set(w, for: k) }
+            }
+        }
+    }
 
     /// What every scene has whatever has been added: the options of the animals that came with the project, and
     /// what stands or grows there.
@@ -155,21 +195,27 @@ struct SceneOptions: Equatable {
         },
     ]
 
-    /// Whatever `source` has a value for replaces what is here.
-    mutating func take(_ source: (String) -> Any?) {
-        for f in SceneOptions.fields { if let v = Stored(source(f.key)) { f.put(&self, v) } }
+    /// Whatever `source` has a value for replaces what is here: the options of the scene `kind`.
+    mutating func take(in kind: SceneKind, _ source: (String) -> Any?) {
+        for f in SceneOptions.fields(for: kind) { if let v = Stored(source(f.key)) { f.put(&self, v) } }
     }
 
-    /// Every option as `key = value`, a line each, as a front end's `--print-options` shows what its flags made.
-    var listing: String { SceneOptions.fields.map { "\($0.key) = \($0.get(self).any)" }.joined(separator: "\n") }
+    /// Every option of the scene `kind` as `key = value`, a line each, as a front end's `--print-options` shows what
+    /// its flags made.
+    func listing(in kind: SceneKind) -> String {
+        SceneOptions.fields(for: kind).map { "\($0.key) = \($0.get(self).any)" }.joined(separator: "\n")
+    }
 
-    var saved: [String: Any] {
+    func saved(in kind: SceneKind) -> [String: Any] {
         var all: [String: Any] = [:]
-        for f in SceneOptions.fields { all[f.key] = f.get(self).any }
+        for f in SceneOptions.fields(for: kind) { all[f.key] = f.get(self).any }
         return all
     }
 
     func apply(to scene: ReefScene) {
+        for k in scene.kind.place.knobs {
+            if case .choice = k.kind { scene.set(k.key, to: word(of: k)) } else { scene.set(k.key, to: value(of: k)) }
+        }
         for type in Creatures.all {
             let s = type.species
             guard let t = scene.troupe(s.key) else { continue }
@@ -384,7 +430,7 @@ struct Preferences: Equatable {
         for f in Preferences.fields { if let v = Stored(source(nil, f.key)) { f.put(&self, v) } }
         for kind in SceneKind.shown {
             var o = options(for: kind)
-            o.take { source(kind, $0) }
+            o.take(in: kind) { source(kind, $0) }
             set(o, for: kind)
         }
     }
