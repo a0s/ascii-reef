@@ -8,7 +8,7 @@
 # settings window in the menu, and on GNOME a user service that starts the saver
 # when the session is idle. The libraries it needs come from the system's packages
 # (apt, pacman or dnf, through sudo) when they are missing. x86_64, glibc 2.38 or
-# later: Ubuntu 24.04, Debian 13, Fedora 39, Arch and the like. ASCII_REEF_VERSION=v1.8.0
+# later: Ubuntu 24.04, Debian 13, Fedora 39, Arch and the like. ASCII_REEF_VERSION=v1.9.0
 # picks a release; ASCII_REEF_TARBALL=FILE installs from a file already downloaded.
 set -eu
 
