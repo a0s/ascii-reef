@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.0
 
 - A fourth scene, **Surface**: you lie on the sea floor and look up.
   Over you is the surface of the water, the sky and the sun seen through its
