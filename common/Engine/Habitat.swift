@@ -65,17 +65,24 @@ struct Place {
         self.knobs = knobs
     }
 
-    /// One thing about a place the user can turn: a number of its own, `usual` until the user says otherwise. The
-    /// place is given it as it is, by `Habitat.set`, whenever it changes.
+    /// One thing about a place the user can turn: a number of its own or one of a few words, the usual until the user
+    /// says otherwise. The place is given it as it is, by `Habitat.set`, whenever it changes.
     struct Knob {
-        /// how its value reads: 35°, +20%, or 0.35
+        /// how a number reads: 35°, +20%, or 0.35
         enum Unit {
             case degrees
             /// next to the usual, 0 being the usual
             case percent
             case plain
-            /// one of these, by its place among them from 0: a slider that stops at each and shows its name
-            case one([String])
+        }
+
+        /// What kind of setting it is.
+        enum Kind {
+            /// a number within a range, `usual` until the user says otherwise; `step` is how far one press of an
+            /// arrow moves its slider
+            case number(ClosedRange<Float>, usual: Float, step: Float, unit: Unit)
+            /// one of these words, the first until the user says otherwise, each with its name in a menu
+            case choice([(word: String, title: String)])
         }
 
         /// "tilt": lower-case letters, 3...12; no option of an animal has the same
@@ -84,16 +91,38 @@ struct Place {
         let title: String
         /// one sentence about what it does
         let about: String
-        let range: ClosedRange<Float>
-        let usual: Float
-        /// how far one press of an arrow moves its slider
-        let step: Float
-        let unit: Unit
+        let kind: Kind
 
-        /// How its value reads next to its slider.
+        init(key: String, title: String, about: String, range: ClosedRange<Float>, usual: Float, step: Float, unit: Unit) {
+            self.key = key
+            self.title = title
+            self.about = about
+            kind = .number(range, usual: usual, step: step, unit: unit)
+        }
+
+        init(key: String, title: String, about: String, choice: [(word: String, title: String)]) {
+            self.key = key
+            self.title = title
+            self.about = about
+            kind = .choice(choice)
+        }
+
+        /// the words of a choice, the default first; none for a number
+        var words: [String] {
+            if case .choice(let all) = kind { return all.map(\.word) }
+            return []
+        }
+
+        /// the usual of a number; 0 for a choice
+        var usual: Float {
+            if case .number(_, let usual, _, _) = kind { return usual }
+            return 0
+        }
+
+        /// How a number reads next to its slider.
         func shows(_ value: Float) -> String {
+            guard case .number(_, _, _, let unit) = kind else { return "" }
             switch unit {
-            case .one(let names): return names.isEmpty ? "" : names[min(max(Int(value.rounded()), 0), names.count - 1)]
             case .degrees: return String(format: "%.0f°", value)
             case .percent: return String(format: "%+.0f%%", value * 100)
             case .plain: return String(format: "%.2f", value)
@@ -157,9 +186,11 @@ protocol Habitat: AnyObject {
 
     func step(dt: Float, t: Float, rng: inout RNG)
     func look(_ t: Float)
-    /// One of its `place.knobs` has been turned, or is as it was saved: its value as it is. It may come at any moment
+    /// One of its `place.knobs` that is a number has been turned, or is as it was saved: its value as it is. It may come at any moment
     /// between two frames, and the picture follows without the scene starting over.
     func set(_ knob: String, to value: Float)
+    /// The same for a knob that is a choice: the word chosen.
+    func set(_ knob: String, to word: String)
     /// Draws everything. `cast` draws the animals as an eye sees them, into the picture or into a map of the place's
     /// own, such as one of what its light reaches; `silt` what they raised from the floor.
     func draw(_ buf: CellBuffer, t: Float, cast: (CellBuffer, Camera) -> Void, silt: (Camera) -> Void)
@@ -175,6 +206,7 @@ extension Habitat {
     var walkable: Bool { true }
     func current(_ t: Float) -> V3 { .zero }
     func set(_ knob: String, to value: Float) {}
+    func set(_ knob: String, to word: String) {}
     var water: (top: V3, deep: V3) { (V3(0.016, 0.026, 0.050), V3(0.004, 0.006, 0.012)) }
     var light: Light { Light(sun: lightDir) }
     func finish(_ buf: CellBuffer, backdrop: inout [V3], t: Float) {}

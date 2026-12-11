@@ -421,6 +421,10 @@ sunahead = 26
 # a number from -1 to 2; default 0.
 waves = 0
 
+# How the surface is drawn: its humps outlined, only their rims that face the sun, in half-tones with no lines, or with white caps on the tops of the waves.
+# one of "outlines", "crests", "halftones", "whitecaps"; default "outlines".
+style = "outlines"
+
 # Which way the water's blues are turned: towards turquoise and green below 0°, towards violet above it. The sun keeps its own colour.
 # a number from -70 to 50; default 0.
 hue = 0

@@ -290,24 +290,41 @@ private final class SpeciesControls {
 private final class PlaceControls {
     let setting: Panel.Setting
     private(set) var turns: [(turn: Panel.Turn, knob: Knob)] = []
+    private(set) var picks: [(pick: Panel.Pick, menu: NSPopUpButton)] = []
     private(set) var views: [NSView] = []
 
-    init(_ setting: Panel.Setting, end: NSView) {
+    init(_ setting: Panel.Setting, row: (String, NSView) -> NSStackView, end: NSView) {
         self.setting = setting
         let title = NSTextField(labelWithString: setting.title)
         title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         views.append(title)
-        for t in setting.turns {
-            let knob = Knob(t.title, Double(t.range.lowerBound)...Double(t.range.upperBound), step: Double(t.step)) { t.shows($0) }
-            knob.row.toolTip = t.tip
-            turns.append((t, knob))
-            views.append(knob.row)
+        for r in setting.rows {
+            switch r {
+            case .turn(let t):
+                let knob = Knob(t.title, Double(t.range.lowerBound)...Double(t.range.upperBound), step: Double(t.step)) { t.shows($0) }
+                knob.row.toolTip = t.tip
+                turns.append((t, knob))
+                views.append(knob.row)
+            case .pick(let p):
+                let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+                popup.addItems(withTitles: p.items)
+                popup.toolTip = p.tip
+                picks.append((p, popup))
+                views.append(row(p.title, popup))
+            }
         }
         views.append(end)
     }
 
-    func load(_ o: SceneOptions) { for t in turns { t.knob.value = t.turn.get(o) } }
-    func save(_ o: inout SceneOptions) { for t in turns { t.turn.put(&o, t.knob.value) } }
+    func load(_ o: SceneOptions) {
+        for t in turns { t.knob.value = t.turn.get(o) }
+        for p in picks { p.menu.selectItem(at: p.pick.get(o)) }
+    }
+
+    func save(_ o: inout SceneOptions) {
+        for t in turns { t.turn.put(&o, t.knob.value) }
+        for p in picks { p.pick.put(&o, max(p.menu.indexOfSelectedItem, 0)) }
+    }
     func show(_ on: Bool) { for v in views { v.isHidden = !on } }
 }
 
@@ -423,11 +440,11 @@ final class StageControls: NSObject {
             return r
         }
         species = Panel.blocks.map { SpeciesControls($0, row: row, head: head) }
-        for c in species.flatMap(\.controls) {
+        places = Panel.settings.map { PlaceControls($0, row: row, end: line()) }
+        for c in species.flatMap(\.controls) + places.flatMap(\.picks).map(\.menu) as [NSControl] {
             c.target = self
             c.action = #selector(changed)
         }
-        places = Panel.settings.map { PlaceControls($0, end: line()) }
         for k in species.flatMap(\.knobs) + places.flatMap(\.turns).map(\.knob) { k.onChange = { [weak self] in self?.changed(nil) } }
         let done = button("Done", #selector(finish))
         done.keyEquivalent = "\r"

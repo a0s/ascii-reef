@@ -26,9 +26,10 @@ final class Surface: Habitat {
                        about: "How rough the sea is next to the usual: at the least it is all but flat.",
                        range: -1...2, usual: 0, step: 0.05, unit: .percent),
             Place.Knob(key: "style", title: "Drawn as",
-                       about: "How the surface is drawn: 0 its humps outlined, 1 only their rims that face the sun, 2 in "
-                           + "half-tones with no lines, 3 with white caps on the tops of the waves.",
-                       range: 0...3, usual: 0, step: 1, unit: .one(Surface.styles)),
+                       about: "How the surface is drawn: its humps outlined, only their rims that face the sun, in "
+                           + "half-tones with no lines, or with white caps on the tops of the waves.",
+                       choice: [("outlines", "Outlines"), ("crests", "Crests"), ("halftones", "Half-tones"),
+                                ("whitecaps", "White caps")]),
             Place.Knob(key: "hue", title: "Water hue",
                        about: "Which way the water's blues are turned: towards turquoise and green below 0°, towards violet above it. "
                            + "The sun keeps its own colour.",
@@ -86,8 +87,7 @@ final class Surface: Habitat {
     private var day: Float = 1
     private var low: Float = 0
     private var rough: Float = 1
-    static let styles = ["Outlines", "Crests", "Half-tones", "White caps"]
-    /// which of them the surface is drawn as
+    /// which of its styles the surface is drawn as, in their order: outlines, crests, half-tones, white caps
     private var style = 0
     /// how far the water's hues are turned, and how strong every colour is, 1 the usual: two more of its knobs
     private var turn: Float = 0
@@ -201,8 +201,6 @@ final class Surface: Habitat {
             }
         case "waves":
             rough = max(1 + value, 0.04)
-        case "style":
-            style = min(max(Int(value.rounded()), 0), Surface.styles.count - 1)
         case "hue":
             let a = clampf(value, -70, 50) * .pi / 180
             if a != turn {
@@ -218,6 +216,10 @@ final class Surface: Habitat {
         default:
             break
         }
+    }
+
+    func set(_ knob: String, to word: String) {
+        if knob == "style" { style = Surface.place.knobs.first { $0.key == knob }?.words.firstIndex(of: word) ?? 0 }
     }
 
     /// The colours as the hue and colour knobs leave them. A hue is turned round the greys and kept half way to as

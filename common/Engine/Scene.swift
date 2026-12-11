@@ -190,6 +190,7 @@ final class ReefScene {
 
     /// One of the place's own knobs, turned while the scene runs: see `Place.Knob`.
     func set(_ knob: String, to value: Float) { place.set(knob, to: value) }
+    func set(_ knob: String, to word: String) { place.set(knob, to: word) }
 
     /// The troupe of a species, by its key.
     func troupe(_ key: String) -> Troupe? { troupes.first { $0.species.key == key } }

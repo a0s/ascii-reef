@@ -16,7 +16,8 @@
   white caps; and two for its colours, the **water's
   hue**, from turquoise to violet, and how strong the **colour** is, down to
   greys as by moonlight (`tilt`, `sunside`, `sunahead`, `waves`, `style`, `hue` and `vivid` under
-  `[surface]` in the settings file, `--set surface.tilt=20` on a command
+  `[surface]` in the settings file, `--set surface.tilt=20` or
+  `--set surface.style=crests` on a command
   line). `make surface`, `--scene surface`.
 - A scene now says what it is in one place, as an animal does: its names,
   whether it has a floor, and the knobs of its own, which the options windows,

@@ -356,8 +356,8 @@ For each scene on its own:
   waves outlined and dotted with the light they gather; **Crests**, only the
   rims that face the sun, so nothing is closed; **Half-tones**, no lines, the
   light in heavier and lighter characters; **White caps**, pale strokes along
-  the tops of the waves. The default is Outlines; `style`, 0 to 3, in the
-  settings file.
+  the tops of the waves. The default is Outlines. In the settings file it is
+  `style`: `"outlines"`, `"crests"`, `"halftones"` or `"whitecaps"`.
 - **Water hue** and **Colour.** The surface's too. The hue turns the water's
   blues, from -70°, turquoise, to +50°, violet, and leaves the sun its own
   colour; the default is 0°. Colour is how strong the colours of the water

@@ -119,6 +119,8 @@ struct SceneOptions: Equatable {
     private(set) var cast: [String: SpeciesOptions] = [:]
     /// the place's own knobs, by key: only those not at their usual
     private(set) var turned: [String: Float] = [:]
+    /// and those that are a choice, by key: the word chosen, where it is not the first
+    private(set) var chosen: [String: String] = [:]
 
     private static let spread = "How far they are from one another in this, either way: 0 all alike, 0.5 the most."
     private static let size = "Next to the size the scene gives: 0 the usual, -0.5 half, 1 twice."
@@ -140,13 +142,23 @@ struct SceneOptions: Equatable {
         set(o, for: species)
     }
 
-    /// What one of a place's knobs is set to.
+    /// What one of a place's knobs that is a number is set to.
     func value(of knob: Place.Knob) -> Float { turned[knob.key] ?? knob.usual }
 
     /// Kept within the knob's range, and not at all when it is the usual; what is not a number is the usual.
     mutating func set(_ value: Float, for knob: Place.Knob) {
-        let v = value.isFinite ? min(max(value, knob.range.lowerBound), knob.range.upperBound) : knob.usual
-        turned[knob.key] = v == knob.usual ? nil : v
+        guard case .number(let range, let usual, _, _) = knob.kind else { return }
+        let v = value.isFinite ? min(max(value, range.lowerBound), range.upperBound) : usual
+        turned[knob.key] = v == usual ? nil : v
+    }
+
+    /// The word one of a place's knobs that is a choice is set to.
+    func word(of knob: Place.Knob) -> String { chosen[knob.key] ?? knob.words.first ?? "" }
+
+    /// Kept if it is one of the knob's words, and not at all when it is the first of them; any other changes nothing.
+    mutating func set(_ word: String, for knob: Place.Knob) {
+        guard knob.words.contains(word) else { return }
+        chosen[knob.key] = word == knob.words.first ? nil : word
     }
 
     /// The options every scene has, then those of each added species.
@@ -156,9 +168,16 @@ struct SceneOptions: Equatable {
     static func fields(for kind: SceneKind) -> [Field<SceneOptions>] { fields + kind.place.knobs.map(field(of:)) }
 
     private static func field(of k: Place.Knob) -> Field<SceneOptions> {
-        Field(key: k.key, doc: k.about, kind: .number(Double(k.range.lowerBound)...Double(k.range.upperBound)),
-              get: { .number(Double($0.value(of: k))) }) { o, v in
-            if let d = v.double { o.set(Float(d), for: k) }
+        switch k.kind {
+        case .number(let range, _, _, _):
+            return Field(key: k.key, doc: k.about, kind: .number(Double(range.lowerBound)...Double(range.upperBound)),
+                         get: { .number(Double($0.value(of: k))) }) { o, v in
+                if let d = v.double { o.set(Float(d), for: k) }
+            }
+        case .choice:
+            return Field(key: k.key, doc: k.about, kind: .word(k.words), get: { .word($0.word(of: k)) }) { o, v in
+                if case .word(let w) = v { o.set(w, for: k) }
+            }
         }
     }
 
@@ -194,7 +213,9 @@ struct SceneOptions: Equatable {
     }
 
     func apply(to scene: ReefScene) {
-        for k in scene.kind.place.knobs { scene.set(k.key, to: value(of: k)) }
+        for k in scene.kind.place.knobs {
+            if case .choice = k.kind { scene.set(k.key, to: word(of: k)) } else { scene.set(k.key, to: value(of: k)) }
+        }
         for type in Creatures.all {
             let s = type.species
             guard let t = scene.troupe(s.key) else { continue }
