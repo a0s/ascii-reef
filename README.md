@@ -66,6 +66,11 @@ It was built with Claude Code. How that went:
        alt="A moon jellyfish close up: its bell pulls in and springs back, it glides towards the eye and tips over, its tentacles and mouth arms trailing">
 </p>
 
+<p align="center">
+  <img src="docs/manta.gif" width="820"
+       alt="Under the surface: manta rays glide overhead, seen from below, while the waves gather the sunlight into bright patches around the sun">
+</p>
+
 On this page: [Where it runs](#where-it-runs) · [Install](#install) ·
 [Turn it on](#turn-it-on) · [Options](#options) · [Remove it](#remove-it) ·
 [Questions](#questions) · [Working on the code](#working-on-the-code)
