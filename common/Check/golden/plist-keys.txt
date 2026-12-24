@@ -1,6 +1,7 @@
 scene
 music
 volume
+holiday
 hud
 charSize
 fps

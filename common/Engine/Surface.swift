@@ -48,6 +48,8 @@ final class Surface: Habitat {
     var firstEye = Camera()
     var flight = Flight()
     var movers: [Mover] = []
+    var festive = false
+    private var lights = FestiveLights()
     /// the floor is behind the eye
     let walkable = false
     private static let backdrop = (top: V3(0.006, 0.046, 0.104), deep: V3(0.014, 0.018, 0.080))
@@ -353,13 +355,28 @@ final class Surface: Habitat {
         for i in 0..<shade.count { shade.depth[i] = .greatestFiniteMagnitude }
         cast(shade, sunEye)
         cast(buf, cam)
-        let pale = speckInk
+        if festive { drawLights(buf, t) }
+        let pale = festive ? FestiveLights.flake : speckInk
         for s in specks {
             let p = cam.project(s.p)
             if p.z < 0.9 { continue }
             let w = 0.5 + 0.5 * sin(t * s.sp + s.ph)
             let b = (0.25 + 0.75 * w * w) * (0.35 + 0.65 * cam.fog(p.z))
-            buf.plot(p, b < 0.6 ? ch(".") : (b < 0.86 ? ch(":") : ch("+")), pale * (0.6 * b))
+            buf.plot(p, b < 0.6 ? ch(".") : (b < 0.86 ? ch(":") : ch(festive ? "*" : "+")), pale * ((festive ? 0.85 : 0.6) * b))
+        }
+    }
+
+    /// Floating Christmas Eve starlight and festive lights shimmering beneath the waves, behind the manta rays.
+    private func drawLights(_ buf: CellBuffer, _ t: Float) {
+        lights.begin()
+        for (k, s) in specks.enumerated() where k % 6 == 0 {
+            let q = V3(s.p.x, lerp(5.9, Surface.top - 0.35, hash01(k, 41)), s.p.z)
+            let p = cam.project(q)
+            if p.z < 1.2 || p.x < 0 || p.y < 0 || p.x >= Float(grid.cols) || p.y >= Float(grid.rows) { continue }
+            let isStar = k % 18 == 0
+            let hue = isStar ? 9 : (k / 6) % FestiveLights.bulbs.count
+            lights.place(buf, grid: grid, at: p, hue: hue,
+                         lum: FestiveLights.twinkle(600 + k, t) * (0.55 + 0.45 * cam.fog(p.z)), wide: !isStar)
         }
     }
 
@@ -462,6 +479,9 @@ final class Surface: Habitat {
 
     func resolve(_ buf: CellBuffer, _ c: Int, _ r: Int, t: Float, lit: ShadowMap) -> Bool {
         let i = r * grid.cols + c
+        if buf.mat[i] == Mat.bulb {
+            return lights.resolve(buf, i, c, r)
+        }
         guard buf.mat[i] == Mat.empty else {
             (buf.glyph[i], buf.color[i]) = (0, .zero)
             return false
@@ -474,6 +494,11 @@ final class Surface: Habitat {
         }
         (buf.glyph[i], buf.color[i]) = (g, tint * gain)
         return false
+    }
+
+    func finish(_ buf: CellBuffer, backdrop: inout [V3], t: Float) {
+        guard festive else { return }
+        lights.halo(grid: grid, backdrop: &backdrop, cap: 0.34)
     }
 
     /// The water's colours by how much light a cell shows, from the deep the surface mirrors, through indigo, blue and

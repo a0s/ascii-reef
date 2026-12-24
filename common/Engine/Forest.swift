@@ -14,6 +14,8 @@ final class Forest: Habitat {
     /// how far the lanes of light have moved on screen since the first frame
     private var lanes = SIMD2<Float>.zero
     var movers: [Mover] = []
+    var festive = false
+    private var lights = FestiveLights()
     /// where the fish begins, and the eye as it was set up, before it began to drift
     private let fishStart: V3, eye: V3
     /// the floor is too far down to be seen, or walked on
@@ -95,7 +97,7 @@ final class Forest: Habitat {
         for i in specks.indices {
             var p = specks[i].p
             p.x += (0.025 + 0.012 * sin(t * 0.2 + specks[i].ph)) * dt
-            p.y += (-0.01 + 0.01 * sin(t * 0.31 + specks[i].ph * 2)) * dt
+            p.y += ((festive ? -0.055 : -0.01) + 0.01 * sin(t * 0.31 + specks[i].ph * 2)) * dt
             if p.x > visW { p.x -= 2 * visW }
             if p.y < eyeY - visH / 2 - 0.5 { p.y = top + 0.5 }
             specks[i].p = p
@@ -113,13 +115,34 @@ final class Forest: Habitat {
         lanes = cam.shift(depth: eye.z - Forest.back, by: firstEye)
         kelp.draw(buf, cam, lamp: top, time: t)
         cast(buf, cam)
-        let pale = rgb(120, 210, 200)
+        if festive { drawLights(buf, t) }
+        let pale = festive ? FestiveLights.flake : rgb(120, 210, 200)
         for s in specks {
             let p = cam.project(s.p)
             if p.z < 0.6 { continue }
             let w = 0.5 + 0.5 * sin(t * s.sp + s.ph)
             let b = 0.3 + 0.7 * w * w
             buf.plot(p, b < 0.5 ? ch(".") : (b < 0.8 ? ch("+") : ch("*")), pale * (b * (0.4 + 0.5 * cam.fog(p.z))))
+        }
+    }
+
+    /// String twinkling multicolored Christmas fairy lights along the tall kelp stems' floats.
+    private func drawLights(_ buf: CellBuffer, _ t: Float) {
+        lights.begin()
+        for (a, s) in kelp.stems.enumerated() {
+            let n = s.pos.count
+            for (j, at) in s.floats.enumerated() where (a + j) % 2 == 0 {
+                let k = min(max(Int(at), 0), n - 2)
+                let f = at - Float(k)
+                let q = s.pos[k] + (s.pos[k + 1] - s.pos[k]) * f
+                let p = q + norm(cam.pos - q) * (s.radius * 2.2)
+                let sp = cam.project(p)
+                if sp.z < 0.6 || sp.y < -2 || sp.y > Float(grid.rows) + 2 { continue }
+                let idx = a * 23 + j
+                let hue = (a * 2 + j) % FestiveLights.bulbs.count
+                lights.place(buf, grid: grid, at: sp, hue: hue,
+                             lum: FestiveLights.twinkle(idx, t) * (0.55 + 0.45 * cam.fog(sp.z)))
+            }
         }
     }
 
@@ -141,7 +164,15 @@ final class Forest: Habitat {
             (buf.glyph[i], buf.color[i]) = Kelp.cell(buf, c, r, laid: cam.laid(c, r, depth: buf.depth[i], by: firstEye))
             return true
         }
+        if buf.mat[i] == Mat.bulb {
+            return lights.resolve(buf, i, c, r)
+        }
         (buf.glyph[i], buf.color[i]) = shafts(c, r, t)
         return false
+    }
+
+    func finish(_ buf: CellBuffer, backdrop: inout [V3], t: Float) {
+        guard festive else { return }
+        lights.halo(grid: grid, backdrop: &backdrop)
     }
 }

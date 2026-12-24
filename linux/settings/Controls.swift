@@ -191,6 +191,7 @@ final class Controls {
 
     private let musicBox = check("Play ambient music")
     private let volume = Knob("Volume", 0...1, step: 0.01) { String(format: "%.0f%%", $0 * 100) }
+    private let holidayMenu = dropDown(["Automatic", "On", "Off"])
     private let hudBox = check("Show the status line")
     private let charSize = Knob("Character size", Double(Preferences.charSizes.lowerBound)...Double(Preferences.charSizes.upperBound),
                                 step: 0.05) { String(format: "%.0f%%", $0 * 100) }
@@ -223,6 +224,7 @@ final class Controls {
         self.prefs = prefs
         self.save = save
 
+        tip(holidayMenu, "Christmas hat, twinkling coral lights, and holiday mode: Automatic turns them on from December 1 to January 6.")
         tip(rateMenu, "How many times a second the picture is drawn. At 60 everything moves more smoothly, for twice the work.")
         tip(sceneMenu, "What the screen saver shows: the reef with the anemone, the aquarium, the kelp forest with its "
             + "jellyfish, the surface seen from the floor with manta rays passing over, or one of them picked each time it starts.")
@@ -282,7 +284,7 @@ final class Controls {
         }
         let show = button("Show it now") { [unowned self] in self.showSaver() }
         tip(show, "Starts the screen saver on every display; any key or the mouse ends it.")
-        column += [musicBox, volume.row, hudBox, charSize.row, drift.row, row("Frame rate", rateMenu), row("Screen saver", sceneMenu)]
+        column += [musicBox, volume.row, row("Christmas", holidayMenu), hudBox, charSize.row, drift.row, row("Frame rate", rateMenu), row("Screen saver", sceneMenu)]
         switch idleHost {
         case .gnome:
             column.append(row("Start after", waitMenu))
@@ -310,7 +312,7 @@ final class Controls {
         for c in [musicBox, hudBox] + species.map(\.box) + scenery.map(\.1) {
             on(c, "toggled") { [unowned self] in self.changed() }
         }
-        for d in [rateMenu, waitMenu] + species.flatMap(\.menus) + places.flatMap(\.picks).map(\.menu) {
+        for d in [holidayMenu, rateMenu, waitMenu] + species.flatMap(\.menus) + places.flatMap(\.picks).map(\.menu) {
             on(d, "notify::selected", notify: true) { [unowned self] in self.changed() }
         }
         on(sceneMenu, "notify::selected", notify: true) { [unowned self] in
@@ -338,6 +340,7 @@ final class Controls {
         defer { loading = false }
         setChecked(musicBox, prefs.music)
         volume.value = prefs.volume
+        select(holidayMenu, Holiday.allCases.firstIndex(of: prefs.holiday) ?? 0)
         setChecked(hudBox, prefs.hud)
         charSize.value = prefs.charSize
         drift.value = prefs.oledDrift
@@ -380,6 +383,7 @@ final class Controls {
         guard !loading else { return }
         prefs.music = checked(musicBox)
         prefs.volume = volume.value
+        prefs.holiday = Holiday.allCases[min(max(selected(holidayMenu), 0), Holiday.allCases.count - 1)]
         prefs.hud = checked(hudBox)
         prefs.charSize = charSize.value
         prefs.oledDrift = drift.value

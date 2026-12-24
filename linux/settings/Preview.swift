@@ -77,7 +77,7 @@ final class Preview {
         scene.drift = prefs.oledDrift
         scene.fps = shownFps
         scene.keepUp(with: prefs.fps == 0 ? refresh() : Double(prefs.fps))
-        day.keep(scene, at: t)
+        day.keep(scene, at: t, holiday: prefs.holiday)
         scene.advance(Float(dt))
         scene.render()
         raster.draw(scene)

@@ -13,6 +13,8 @@ final class Aquarium: Habitat {
     var firstEye = Camera()
     var flight = Flight()
     var movers: [Mover] = []
+    var festive = false
+    private var lights = FestiveLights()
     /// a fish here is 0.52 long, where on the reef it is 1.2
     let scale: Float = 0.52 / 1.2
     /// what the room is made of: the eye, the floor a walker has, and the landmarks
@@ -265,8 +267,9 @@ final class Aquarium: Habitat {
         for i in specks.indices {
             var p = specks[i].p
             p.x += (0.012 + 0.01 * sin(t * 0.21 + specks[i].ph)) * dt
-            p.y += 0.008 * sin(t * 0.33 + specks[i].ph * 2) * dt
+            p.y += ((festive ? -0.036 : 0) + 0.008 * sin(t * 0.33 + specks[i].ph * 2)) * dt
             if p.x > 1.7 * wide { p.x -= 3.4 * wide }
+            if festive && p.y < y0 + 0.08 { p.y = top - 0.02 }
             specks[i].p = p
         }
     }
@@ -297,16 +300,41 @@ final class Aquarium: Habitat {
         weed.draw(buf, cam, lamp: top)
         clam?.draw(buf, cam) { self.caustic($0.x, $0.z, t) }
         cast(buf, cam)
+        if festive { drawLights(buf, t) }
         silt(cam)
         drawBubbles(buf, cam)
     }
 
+    /// Fairy lights strung along the sea grass blades and a warm golden holiday glow in the clam.
+    private func drawLights(_ buf: CellBuffer, _ t: Float) {
+        lights.begin()
+        let n = weed.nodes
+        for (b, blade) in weed.blades.enumerated() where b % 2 == 0 {
+            let picks = b % 4 == 0 ? [n - 1, max(n / 2, 1)] : [n - 1]
+            for (j, k) in picks.enumerated() {
+                let q = blade.pos[k]
+                let p = q + norm(cam.pos - q) * 0.045
+                let sp = cam.project(p)
+                let idx = b * 2 + j
+                lights.place(buf, grid: grid, at: sp, hue: (b + j * 2) % FestiveLights.bulbs.count,
+                             lum: FestiveLights.twinkle(idx, t) * (0.65 + 0.35 * cam.fog(sp.z)))
+            }
+        }
+        if let c = clam {
+            let p = c.mouth + norm(cam.pos - c.mouth) * 0.06 + V3(0, 0.02, 0)
+            let sp = cam.project(p)
+            lights.place(buf, grid: grid, at: sp, hue: 9, lum: 0.78 + 0.22 * FestiveLights.twinkle(901, t), wide: false)
+        }
+    }
+
     /// Bubbles and specks: things the light goes through, so they are put on top of what is lit behind them.
     private func drawBubbles(_ buf: CellBuffer, _ eye: Camera) {
-        let haze = rgb(120, 170, 240)
+        let haze = festive ? FestiveLights.flake : rgb(120, 170, 240)
         for s in specks {
             let p = eye.project(s.p)
-            marks.append((Int(p.x), Int(p.y), p.z, ch("."), haze * (0.25 + 0.3 * (0.5 + 0.5 * sin(s.ph * 3 + s.p.x * 9)))))
+            let w = 0.5 + 0.5 * sin(s.ph * 3 + s.p.x * 9)
+            let g: UInt8 = festive && w > 0.78 ? ch("*") : (festive && w > 0.45 ? ch("+") : ch("."))
+            marks.append((Int(p.x), Int(p.y), p.z, g, haze * ((festive ? 0.4 : 0.25) + 0.35 * w)))
         }
         let pale = rgb(196, 236, 255)
         for b in bubbles {
@@ -459,6 +487,9 @@ final class Aquarium: Habitat {
             (buf.glyph[i], buf.color[i]) = Clam.cell(buf, c, r, laid: laid(c, r, buf.depth[i]), t: t)
             return true
 
+        case Mat.bulb:
+            return lights.resolve(buf, i, c, r)
+
         default:
             buf.glyph[i] = 0
             buf.color[i] = .zero
@@ -502,7 +533,7 @@ final class Aquarium: Habitat {
                 let i = r * cols + c
                 // what stands in the tank: lit by the lamp where it stands, and paler and bluer the further back it is
                 let m = buf.mat[i]
-                if m != Mat.wall && m != Mat.sand && m != Mat.empty && buf.glyph[i] != 0 {
+                if m != Mat.wall && m != Mat.sand && m != Mat.empty && m != Mat.bulb && buf.glyph[i] != 0 {
                     let d = buf.depth[i]
                     let wx = cam.pos.x + (Float(c) + 0.5 - cam.cx) * d / (cam.focal * cam.aspect), wz = cam.pos.z - d
                     let cast = m == Mat.direct || m == Mat.creature
@@ -520,5 +551,6 @@ final class Aquarium: Habitat {
             buf.glyph[i] = m.g
             buf.color[i] = m.color
         }
+        if festive { lights.halo(grid: grid, backdrop: &backdrop) }
     }
 }

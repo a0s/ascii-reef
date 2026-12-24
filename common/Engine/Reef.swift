@@ -15,6 +15,9 @@ final class Reef: Habitat {
     /// how far the lanes of light have moved on screen since the first frame
     private var lanes = SIMD2<Float>.zero
     var movers: [Mover] = []
+    var festive = false
+    private var lights = FestiveLights()
+    static let pine = rgb(58, 138, 84)
     /// what the room is made of: half the width of the picture and its top at the anemone's depth, the eye there, the
     /// nearest the floor a walker has comes, and where each realm begins
     private let halfW: Float, top: Float, eye: V3, zFront: Float
@@ -175,7 +178,7 @@ final class Reef: Habitat {
         for i in 0..<snow.count {
             var s = snow[i]
             s.p.x += (0.03 * s.drift + 0.015 * sin(time * 0.2 + s.ph)) * h
-            s.p.y += (-0.012 + 0.01 * sin(time * 0.31 + s.ph * 2)) * h
+            s.p.y += ((festive ? -0.055 : -0.012) + 0.01 * sin(time * 0.31 + s.ph * 2)) * h
             if s.p.x > visW { s.p.x -= 2 * visW }
             if s.p.y < 0.03 { s.p.y = topY + 0.3 }
             snow[i] = s
@@ -228,6 +231,7 @@ final class Reef: Habitat {
         anemone.draw(buf, cam)
         cast(buf, cam)
         drawCorals(buf, time, cam)
+        if festive { drawLights(buf, time) }
         drawSnow(buf, time)
         silt(cam)
         drawBubbles(buf)
@@ -295,13 +299,45 @@ final class Reef: Habitat {
         }
     }
 
+    private func drawLights(_ buf: CellBuffer, _ time: Float) {
+        lights.begin()
+        for (a, arm) in anemone.arms.enumerated() {
+            for (j, k) in [11, 8, 5].enumerated() where j == 0 || (a + j) % 2 == 0 {
+                let q = arm.pos[k], n = a * 3 + j
+                let p = q + norm(cam.pos - q) * (arm.rad * 1.25)
+                lights.place(buf, grid: grid, at: cam.project(p), hue: (a * 2 + j) % FestiveLights.bulbs.count,
+                             lum: FestiveLights.twinkle(n, time) * armFog(cam.project(q).z))
+            }
+        }
+        for (f, c) in corals.enumerated() {
+            let ends = 2 * c.segs.count
+            let top = c.tips.indices.max { c.tips[$0].y < c.tips[$1].y } ?? 0
+            for (i, t) in c.tips.enumerated() {
+                let q = swayed(t, c, time) + c.bend[ends + i] + V3(0, 0.02, 0.02)
+                let p = cam.project(q), n = 400 + 40 * f + i
+                if i == top {
+                    lights.place(buf, grid: grid, at: cam.project(q + V3(0, 0.05, 0)), hue: 9,
+                                 lum: 0.8 + 0.2 * FestiveLights.twinkle(n, time), wide: false)
+                } else {
+                    lights.place(buf, grid: grid, at: p, hue: (i + f) % FestiveLights.bulbs.count,
+                                 lum: FestiveLights.twinkle(n, time) * cam.fog(p.z))
+                }
+            }
+        }
+    }
+
+    func finish(_ buf: CellBuffer, backdrop: inout [V3], t: Float) {
+        guard festive else { return }
+        lights.halo(grid: grid, backdrop: &backdrop)
+    }
+
     /// A cell of a sea fan: the stroke along its branch, or the knob at a tip, in the fan's own colour.
     @inline(__always) private func fan(_ buf: CellBuffer, _ i: Int) -> Bool {
         let k = Int(buf.oid[i]) - Reef.fanOid
         guard k >= 0 && k < corals.count else { return false }
         let p = buf.par[i]
         buf.glyph[i] = p.z == 0 ? strokeGlyph(p.x, p.y) : p.z == 1 ? ch("o") : ch("*")
-        buf.color[i] = corals[k].tint * buf.lum[i]
+        buf.color[i] = festive ? Reef.pine * (0.35 + buf.lum[i]) : corals[k].tint * buf.lum[i]
         return true
     }
 
@@ -420,7 +456,7 @@ final class Reef: Habitat {
     }
 
     private func drawSnow(_ buf: CellBuffer, _ time: Float) {
-        let blue = rgb(104, 160, 250)
+        let blue = festive ? FestiveLights.flake : rgb(104, 160, 250)
         for s in snow {
             let p = cam.project(s.p)
             if p.z < 0.6 { continue }
@@ -490,7 +526,7 @@ final class Reef: Habitat {
                 }
                 let lb = max(l, 0.17)
                 buf.glyph[i] = g
-                buf.color[i] = lerp(Anemone.dimTint, Anemone.tipTint, smooth(0.15, 0.7, lb)) * (0.3 + 0.7 * lb)
+                buf.color[i] = lerp(Anemone.dimTint, Anemone.tipTint, smooth(0.15, 0.7, lb)) * ((0.3 + 0.7 * lb) * (festive ? 0.72 : 1))
                 return true
             }
             if l < 0.09 {
@@ -500,11 +536,14 @@ final class Reef: Habitat {
             }
             let k = min(Int(pow(l, 0.8) * Float(Anemone.ramp.count)), Anemone.ramp.count - 1)
             buf.glyph[i] = Anemone.ramp[k]
-            buf.color[i] = lerp(Anemone.dimTint, Anemone.tipTint, smooth(0.1, 0.65, l)) * (0.3 + 0.72 * l)
+            buf.color[i] = lerp(Anemone.dimTint, Anemone.tipTint, smooth(0.1, 0.65, l)) * ((0.3 + 0.72 * l) * (festive ? 0.72 : 1))
             return true
 
         case Mat.fan:
             return fan(buf, i)
+
+        case Mat.bulb:
+            return lights.resolve(buf, i, c, r)
 
         default:
             return false

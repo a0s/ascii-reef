@@ -37,7 +37,7 @@ else
 NOTARY_AUTH := --keychain-profile "$(NOTARY_PROFILE)"
 endif
 
-.PHONY: all saver install uninstall run reef aquarium forest surface check creature crab jelly stage music thumbnail frame promo zip notarize dmg clean
+.PHONY: all saver install uninstall run reef aquarium forest surface check creature crab jelly stage music carols thumbnail frame promo zip notarize dmg clean
 
 all: saver
 
@@ -48,12 +48,15 @@ build/%/$(NAME): $(SOURCES)
 	$(SWIFTC) $(SWIFTFLAGS) -target $*-apple-macos$(MIN_OS) \
 		-emit-library -Xlinker -bundle -o $@ $(SOURCES)
 
-$(SAVER): $(foreach a,$(ARCHS),build/$(a)/$(NAME)) macos/Resources/Info.plist macos/Resources/ambient.m4a
+CAROLS    := macos/Resources/carol-silent-night.m4a macos/Resources/carol-first-noel.m4a macos/Resources/carol-what-child.m4a
+
+$(SAVER): $(foreach a,$(ARCHS),build/$(a)/$(NAME)) macos/Resources/Info.plist macos/Resources/ambient.m4a $(CAROLS)
 	rm -rf $@
 	mkdir -p $@/Contents/MacOS $@/Contents/Resources
 	lipo -create $(foreach a,$(ARCHS),build/$(a)/$(NAME)) -output $@/Contents/MacOS/$(NAME)
 	cp macos/Resources/Info.plist $@/Contents/Info.plist
 	cp macos/Resources/ambient.m4a $@/Contents/Resources/
+	cp $(CAROLS) $@/Contents/Resources/
 	@if [ -f macos/Resources/thumbnail.png ]; then cp macos/Resources/thumbnail*.png $@/Contents/Resources/; fi
 	codesign $(SIGN_FLAGS) $@
 	@echo "built $@"
@@ -127,6 +130,16 @@ build/reef-music: macos/Tools/music/main.swift
 music: build/reef-music
 	build/reef-music build/ambient.wav
 	afconvert -f m4af -d aac -b 160000 -q 127 build/ambient.wav macos/Resources/ambient.m4a
+
+build/reef-carols: macos/Tools/carols/main.swift
+	@mkdir -p build
+	$(SWIFTC) -O -wmo -swift-version 5 macos/Tools/carols/main.swift -o $@
+
+carols: build/reef-carols
+	@set -e; for name in silent-night first-noel what-child; do \
+		build/reef-carols $$name build/carol-$$name.wav; \
+		afconvert -f m4af -d aac -b 160000 -q 127 build/carol-$$name.wav macos/Resources/carol-$$name.m4a; \
+	done
 
 # preview clips with sound, 16:9 and 9:16 (needs ffmpeg)
 promo: build/reef-render

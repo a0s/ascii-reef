@@ -199,7 +199,7 @@ final class Display {
         scene.fps = fps
         scene.keepUp(with: hz)
         if options.snapshot == nil {
-            day.keep(scene, at: Double(DispatchTime.now().uptimeNanoseconds) / 1e9)
+            day.keep(scene, at: Double(DispatchTime.now().uptimeNanoseconds) / 1e9, holiday: prefs.holiday)
             scene.advance(dt)
         }
         scene.render()

@@ -81,7 +81,7 @@ final class StageView: NSView {
         scene.fps = canvas.fps
         scene.keepUp(with: rate == 0 ? pace?.hz ?? 60 : Double(rate))
         options.apply(to: scene)
-        day.keep(scene, at: now)
+        day.keep(scene, at: now, holiday: Settings.holiday)
         scene.advance(Float(dt))
         scene.render()
         _ = canvas.show(scene)
@@ -346,6 +346,7 @@ final class StageControls: NSObject {
 
     private let musicBox = NSButton(checkboxWithTitle: "Play ambient music", target: nil, action: nil)
     private let volume = Knob("Volume", 0...1, step: 0.01) { String(format: "%.0f%%", $0 * 100) }
+    private let holidayMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let hudBox = NSButton(checkboxWithTitle: "Show the status line", target: nil, action: nil)
     private let charSize = Knob("Character size", Double(Settings.charSizes.lowerBound)...Double(Settings.charSizes.upperBound),
                                 step: 0.05) { String(format: "%.0f%%", $0 * 100) }
@@ -364,6 +365,8 @@ final class StageControls: NSObject {
         self.stage = stage
         super.init()
 
+        holidayMenu.addItems(withTitles: ["Automatic", "On", "Off"])
+        holidayMenu.toolTip = "Christmas hat, twinkling coral lights, and rotating holiday music: Automatic turns them on from December 1 to January 6."
         rateMenu.addItems(withTitles: Settings.rates.map(Preferences.rateTitle))
         rateMenu.toolTip = "How many times a second the picture is drawn. At 60 everything moves more smoothly, "
             + "for twice the work; Unlimited draws as often as the display does, 120 times a second on a ProMotion screen."
@@ -374,7 +377,7 @@ final class StageControls: NSObject {
         for (_, box) in scenery {
             box.toolTip = "Shown in the scene, or left out of it. The scene starts over when this changes."
         }
-        for c in [musicBox, hudBox, rateMenu, sceneMenu, shownTabs] + scenery.map(\.1) as [NSControl] {
+        for c in [musicBox, holidayMenu, hudBox, rateMenu, sceneMenu, shownTabs] + scenery.map(\.1) as [NSControl] {
             c.target = self
             c.action = #selector(changed)
         }
@@ -426,6 +429,7 @@ final class StageControls: NSObject {
         }
         let heading = NSTextField(labelWithString: "ASCII Reef")
         heading.font = .boldSystemFont(ofSize: 14)
+        let holidayRow = row("Christmas", holidayMenu)
         let rateRow = row("Frame rate", rateMenu)
         let sceneRow = row("Screen saver", sceneMenu)
         // four scenes do not fit beside their label: the tabs go under it, across the panel
@@ -497,7 +501,7 @@ final class StageControls: NSObject {
             ])
         }
 
-        let stack = column([heading, musicBox, volume.row, hudBox, charSize.row, drift.row, rateRow, sceneRow, line(), shownRow, sceneBox, buttons],
+        let stack = column([heading, musicBox, volume.row, holidayRow, hudBox, charSize.row, drift.row, rateRow, sceneRow, line(), shownRow, sceneBox, buttons],
                            spacing: 10)
         stack.setCustomSpacing(6, after: shownRow)
         stack.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
@@ -536,6 +540,7 @@ final class StageControls: NSObject {
     func load() {
         musicBox.state = Settings.music ? .on : .off
         volume.value = Settings.volume
+        holidayMenu.selectItem(at: Holiday.allCases.firstIndex(of: Settings.holiday) ?? 0)
         hudBox.state = Settings.hud ? .on : .off
         charSize.value = Settings.charSize
         drift.value = Settings.oledDrift
@@ -578,6 +583,7 @@ final class StageControls: NSObject {
         } else {
             Settings.music = musicBox.state == .on
             Settings.volume = volume.value
+            Settings.holiday = Holiday.allCases[max(holidayMenu.indexOfSelectedItem, 0)]
             Settings.hud = hudBox.state == .on
             Settings.fps = Settings.rates[max(rateMenu.indexOfSelectedItem, 0)]
             var o = Settings.options(for: kind)
@@ -618,12 +624,12 @@ final class StageControls: NSObject {
         let wanted = on && Settings.music
         if wanted && !holdsMusic {
             holdsMusic = true
-            Music.shared.acquire(volume: Settings.volume)
+            Music.shared.acquire(volume: Settings.volume, festive: Settings.isFestiveNow)
         } else if !wanted && holdsMusic {
             holdsMusic = false
             Music.shared.release()
         } else if wanted {
-            Music.shared.setVolume(Settings.volume)
+            Music.shared.update(volume: Settings.volume, festive: Settings.isFestiveNow)
         }
     }
 }

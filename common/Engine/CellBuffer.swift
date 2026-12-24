@@ -14,6 +14,7 @@ enum Mat {
     static let weed: UInt8 = 11   // a blade of sea grass
     static let kelp: UInt8 = 14   // giant kelp: its stems, floats and leaves
     static let creature: UInt8 = 15  // an animal of a species in common/Creatures: it says itself what each of its cells is
+    static let bulb: UInt8 = 17   // a Christmas light
     static let fan: UInt8 = 16    // a sea fan: its branches and the knobs at their tips
 }
 

@@ -115,6 +115,13 @@ enum Settings {
         set { var v = current(); v.volume = newValue; save(v) }
     }
 
+    static var holiday: Holiday {
+        get { current().holiday }
+        set { var v = current(); v.holiday = newValue; save(v) }
+    }
+
+    static var isFestiveNow: Bool { Clock.now(holiday: holiday).festive }
+
     static var hud: Bool {
         get { current().hud }
         set { var v = current(); v.hud = newValue; save(v) }

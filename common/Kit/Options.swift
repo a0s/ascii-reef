@@ -363,6 +363,7 @@ struct Preferences: Equatable {
     var scene = SceneChoice.random
     var music = true
     var volume: Float = 0.6
+    var holiday = Holiday.auto
     var hud = false
     /// The size of the characters, as a share of the default: smaller
     /// characters make a finer grid, with more columns and rows.
@@ -405,6 +406,10 @@ struct Preferences: Equatable {
         },
         .flag("music", "Play the ambient music.", \.music),
         .number("volume", "How loud the music is: 0 to 1.", 0...1, \.volume),
+        Field(key: "holiday", doc: "Christmas decorations and holiday music: auto (Dec 1 to Jan 6), on, or off.",
+              kind: .word(Holiday.allCases.map(\.rawValue)), get: { .word($0.holiday.rawValue) }) { p, v in
+            if case .word(let w) = v, let h = Holiday(rawValue: w) { p.holiday = h }
+        },
         .flag("hud", "Show the status line in the corner.", \.hud),
         .number("charSize", "The size of the characters next to the default: 0.5 half as large, for a finer grid; 2 twice.",
                 charSizes, \.charSize),

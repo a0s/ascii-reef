@@ -44,6 +44,7 @@ var cuesPath: String?
 var drift: Float = 0
 /// everyone as the scene has them until the user says otherwise, whatever the other flags say
 var asDefault = false
+var holiday = Holiday.auto, day = 172
 var knobs: [(key: String, value: Float)] = []
 
 var args = Array(CommandLine.arguments.dropFirst())
@@ -85,6 +86,8 @@ while !args.isEmpty {
     case "--still": fidget = false
     case "--scatter": scattered = true
     case "--defaults": asDefault = true
+    case "--holiday": holiday = Holiday(rawValue: value()) ?? .on
+    case "--day": day = Int(value()) ?? 172
     case "--knob":
         // one of the place's own knobs, key=value: --knob tilt=0
         let p = value().split(separator: "=")
@@ -121,6 +124,7 @@ if let t = crab {
     t.set("fits", choice: fidget ? "restless" : "still")
 }
 scene.showHUD = hud
+scene.clock = Clock(day: day, holiday: holiday)
 scene.drift = drift
 let fish = scene.troupe(Fish.species.key)
 if let t = fish {

@@ -183,6 +183,8 @@ protocol Habitat: AnyObject {
     var water: (top: V3, deep: V3) { get }
     /// where its light comes from
     var light: Light { get }
+    /// dressed for Christmas
+    var festive: Bool { get set }
 
     func step(dt: Float, t: Float, rng: inout RNG)
     func look(_ t: Float)
@@ -203,6 +205,7 @@ protocol Habitat: AnyObject {
 
 extension Habitat {
     var scale: Float { 1 }
+    var festive: Bool { get { false } set {} }
     var walkable: Bool { true }
     func current(_ t: Float) -> V3 { .zero }
     func set(_ knob: String, to value: Float) {}
@@ -210,4 +213,63 @@ extension Habitat {
     var water: (top: V3, deep: V3) { (V3(0.016, 0.026, 0.050), V3(0.004, 0.006, 0.012)) }
     var light: Light { Light(sun: lightDir) }
     func finish(_ buf: CellBuffer, backdrop: inout [V3], t: Float) {}
+}
+
+/// Shared twinkling Christmas fairy lights and Gaussian halos used by all habitats in festive mode.
+struct FestiveLights {
+    static let bulbs: [V3] = [
+        rgb(255, 48, 40), rgb(255, 176, 40), rgb(52, 214, 92), rgb(64, 132, 255), rgb(236, 84, 220),
+    ]
+    static let warm = rgb(255, 214, 130)
+    static let flake = rgb(226, 238, 255)
+
+    private(set) var glows: [(c: Int, r: Int, light: V3)] = []
+
+    /// Gentle breathing twinkle over 6 to 12 seconds; never goes completely dark.
+    @inline(__always) static func twinkle(_ n: Int, _ time: Float) -> Float {
+        let w = lerp(0.52, 1.05, hash01(n, 71))
+        let s = 0.5 + 0.5 * sin(time * w + TAU * hash01(n, 13))
+        return 0.45 + 0.55 * s * s
+    }
+
+    mutating func begin() { glows.removeAll(keepingCapacity: true) }
+
+    /// Place a bulb (two cells wide at default density, since cells are twice as tall as wide) or a single-cell star (`hue == 9`).
+    func place(_ buf: CellBuffer, grid: Grid, at p: V3, hue: Int, lum: Float, wide: Bool = true) {
+        let w = wide ? max(Int(grid.density.rounded()), 1) : 0
+        let span = Float(w + 1)
+        for k in 0...w {
+            buf.dot(V3(p.x + Float(k) - 0.5 * Float(w), p.y, p.z), mat: Mat.bulb, oid: 0, lum: lum,
+                    par: V3(Float(hue), k == 0 ? 0 : k == w ? 2 : 1, span))
+        }
+    }
+
+    /// Resolve a `Mat.bulb` cell into a glowing `@` or peak `*` glint and record its halo.
+    mutating func resolve(_ buf: CellBuffer, _ i: Int, _ c: Int, _ r: Int) -> Bool {
+        let p = buf.par[i], l = buf.lum[i], hue = Int(p.x + 0.5)
+        let star = hue == 9, col = star ? FestiveLights.warm : FestiveLights.bulbs[min(hue, FestiveLights.bulbs.count - 1)]
+        let glint = !star && l > 0.90 && p.y == 0
+        buf.glyph[i] = (star || glint) ? ch("*") : ch("@")
+        buf.color[i] = lerp(col, V3(repeating: 1), (glint ? 0.52 : 0.30) * smooth(0.68, 1, l)) * (0.58 + 0.62 * l)
+        let norm = star ? Float(1) : min(1, 2 / max(p.z, 1))
+        glows.append((c, r, col * (l * norm * (star ? 0.34 : glint ? 0.22 : 0.17))))
+        return true
+    }
+
+    /// Splat soft Gaussian halos onto the backdrop buffer for every visible bulb cell.
+    func halo(grid: Grid, backdrop: inout [V3], cap: Float = 0.42) {
+        guard !glows.isEmpty else { return }
+        let d = grid.density, across = Int((5 * d).rounded(.up)), down = Int((2.5 * d).rounded(.up))
+        let limit = V3(repeating: cap)
+        for g in glows {
+            for r in max(g.r - down, 0)...min(g.r + down, grid.rows - 1) {
+                for c in max(g.c - across, 0)...min(g.c + across, grid.cols - 1) {
+                    let x = Float(c - g.c) / (2.0 * d), y = Float(r - g.r) / d
+                    let w = exp(-0.5 * (x * x + y * y))
+                    let i = r * grid.cols + c
+                    backdrop[i] = pointwiseMin(backdrop[i] + g.light * w, limit)
+                }
+            }
+        }
+    }
 }

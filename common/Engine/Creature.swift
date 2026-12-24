@@ -130,12 +130,30 @@ struct Species {
     }
 }
 
+/// Whether the Christmas decorations follow the calendar, or are up or down whatever the day.
+enum Holiday: String, CaseIterable { case auto, on, off }
+
 /// The day outside. The engine never reads the system clock: whoever shows the scene sets this.
 struct Clock: Equatable {
     /// 0..<24, local time
     var hour: Float = 12
     /// of the year, 1...366
     var day: Int = 172
+    /// Gregorian month (1...12) and day of month (1...31), 0 when unspecified (falls back to `day`)
+    var month: Int = 0
+    var dayOfMonth: Int = 0
+    var holiday = Holiday.auto
+
+    /// Whether the scene is dressed for Christmas: from the 1st of December to the 6th of January, or as it was told.
+    var festive: Bool {
+        switch holiday {
+        case .on: return true
+        case .off: return false
+        case .auto:
+            if month > 0 { return month == 12 || (month == 1 && dayOfMonth <= 6) }
+            return day >= 335 || day <= 6
+        }
+    }
 
     /// 0 in daylight, 1 at night, easing over dawn (6 to 7) and dusk (19 to 20)
     var night: Float {

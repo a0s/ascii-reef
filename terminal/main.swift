@@ -733,7 +733,7 @@ func runLive(_ o: Opts) -> Int32 {
         s.keepUp(with: 1 / frame)
         if let st = stand { s.hudText = st.help + "  [r] start over  [q] quit" }
         cast.apply(to: s)
-        day.keep(s, at: t)
+        day.keep(s, at: t, holiday: prefs.holiday)
         s.advance(Float(dt))
         s.render()
         p.paint(s, hud: hud || stand != nil ? hudOverlay(s, density: density) : nil)

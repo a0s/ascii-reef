@@ -106,7 +106,7 @@ final class ReefScene {
     private var nextId = Troupe.firstId
     private let stirred = Stirred()
     /// the day outside, as whoever shows the scene says
-    var clock = Clock()
+    var clock = Clock() { didSet { place.festive = clock.festive } }
     /// where the animals may be
     private(set) lazy var room = place.room
     /// For the checks: every time the animals are shown to one another, what they were shown.

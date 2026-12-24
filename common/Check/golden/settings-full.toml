@@ -17,6 +17,10 @@ music = false
 # a number from 0 to 1; default 0.6.
 volume = 0.3
 
+# Christmas decorations and holiday music: auto (Dec 1 to Jan 6), on, or off.
+# one of "auto", "on", "off"; default "auto".
+holiday = "auto"
+
 # Show the status line in the corner.
 # true or false; default false.
 hud = true

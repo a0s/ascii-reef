@@ -7,7 +7,7 @@ import simd
 final class Fish: Creature {
     static let species = Species(
         key: "fish", name: "clownfish", names: "clownfish", title: "Fish", about: "The clownfish.",
-        realm: .water, home: [.reef], size: 1.2, most: 9, parts: 3, heft: 1,
+        realm: .water, home: [.reef], size: 1.2, most: 9, parts: 6, heft: 1,
         knobs: [
             Species.Knob(key: "lowest", title: "Fish's lowest",
                          about: "How far down the fish swims, as a share of its highest level: "
@@ -24,6 +24,10 @@ final class Fish: Creature {
     static let ramp: [UInt8] = Array("-=+#@&%8BQ$".utf8)
     /// its parts after the body, which is 0: the rays of the fins, and the eye where it is smaller than a cell
     static let rays = 1, dotEye = 2
+    /// the Christmas hat: its fur cuff, its red cone and the pom-pom at its tip
+    static let cuff = 3, cone = 4, pom = 5
+    static let hatRed = rgb(238, 30, 50), hatDeep = rgb(146, 14, 34), fur = rgb(255, 252, 244), furShade = rgb(156, 178, 218)
+    static let furRamp: [UInt8] = Array("*o%8&@".utf8)
     /// body length in world units
     var size: Float
     /// how far down it swims: see `Water.lowest`
@@ -67,6 +71,7 @@ final class Fish: Creature {
         if let v = visiting, !b.walkers.contains(where: { $0.id == v }) { visiting = nil }
         let seen = visiting.flatMap { v in b.walkers.first { $0.id == v } } ?? world.nearest(to: pos, not: id) { $0.onFloor }
         b.crab = seen?.pos
+        b.hat = world.clock.festive
         b.crabClawsUp = (seen?.alarm ?? 0) > 0.5
         b.crabId = seen?.id
         update(dt: dt, t: world.time, rng: &dice, bounds: b, around: world.bodies.filter { !$0.onFloor && $0.id != id })
@@ -212,7 +217,8 @@ final class Fish: Creature {
         if leg == .gazing || leg == .peering {
             // done looking: turn round and go back in among the arms
             let side: Float = pos.x > 0 ? -1 : 1
-            target = V3(side * rng.range(0.1, 0.6) * b.home, rng.range(1.1, 1.5), rng.range(0.2, 0.8))
+            let raw = V3(side * rng.range(0.1, 0.6) * b.home, rng.range(1.1, 1.5), rng.range(0.2, 0.8))
+            target = b.hat ? b.fit(raw) : raw
             leg = .cruise
             legEffort = rng.range(0.45, 0.6)
             return
@@ -237,11 +243,12 @@ final class Fish: Creature {
             let x = rng.range(-0.22, 0.22)
             // as close as it can come and still turn round inside the view
             let z = min(rng.range(2.0, 2.35), b.eye.z * (1 - 0.86 / b.halfW))
-            // a third of the way up from eye level, so the whole face fits
+            // a third of the way up from eye level, so the whole face fits;
+            // lower when wearing the hat so its crown and pom-pom clear the top edge on the turn
             let k = (b.eye.z - z) / b.eye.z
-            let y = b.eye.y + (b.top - b.eye.y) * k * rng.range(0.3, 0.4)
+            let y = b.eye.y + (b.top - b.eye.y) * k * (rng.range(0.3, 0.4) - (b.hat ? 0.30 : 0))
             target = b.fit(V3(x, 0, z), side: 0.5)
-            target.y = y
+            target.y = b.hat ? min(y, b.ceiling(z)) : y
             leg = .approach
             legEffort = rng.range(0.4, 0.55)
             return
@@ -433,6 +440,10 @@ final class Fish: Creature {
         let head = pos + reach, tail = pos - reach
         let bed = max(b.bed(pos.x, pos.z), b.bed(head.x, head.z), b.bed(tail.x, tail.z))
         if pos.y < bed { pos.y += (bed - pos.y) * min(1, dt * 3) }
+        if b.hat {
+            let cap = b.ceiling(pos.z)
+            if pos.y > cap { pos.y += (cap - pos.y) * min(1, dt * 4) }
+        }
     }
 
     /// Whether one lighter than it is where it is going, now that it is close: it goes somewhere else.
@@ -505,7 +516,76 @@ final class Fish: Creature {
         ray(pen, a, (a + b) * 0.5, b, bright)
     }
 
-    func draw(_ pen: Pen, world: World) { draw(pen, time: world.time) }
+    func draw(_ pen: Pen, world: World) {
+        draw(pen, time: world.time)
+        if world.clock.festive { drawHat(pen, time: world.time) }
+    }
+
+    /// A tube round a line in the fish's own space, `ring` giving the middle, the two half axes of each ring.
+    private func tube(_ pen: Pen, _ n: Int, _ k: Int, part: Int, closed: Bool, time: Float,
+                      _ ring: (Int, Float) -> (at: V3, out: V3)) {
+        let cam = pen.cam
+        var v = [Vtx](repeating: Vtx(s: .zero, lum: 0, p: .zero), count: n * k)
+        for i in 0..<n {
+            for j in 0..<k {
+                let a = Float(j) / Float(k) * TAU
+                let (l, o) = ring(i, a)
+                let p = world(l.x, l.y, l.z), nrm = norm(F * o.x + U * o.y + S * o.z)
+                let diff = max(0, simd_dot(nrm, lightDir)), head = max(0, simd_dot(nrm, norm(cam.pos - p)))
+                let sp = cam.project(p)
+                v[i * k + j] = Vtx(s: sp, lum: min(0.26 + 0.5 * diff + 0.34 * head * head, 1) * (0.45 + 0.55 * cam.fog(sp.z)),
+                                   p: V3(Float(i) / Float(n), a, 0))
+            }
+        }
+        for i in 0..<(closed ? n : n - 1) {
+            let ib = (i + 1) % n
+            for j in 0..<k {
+                let jb = (j + 1) % k
+                pen.surface(v[i * k + j], v[ib * k + j], v[i * k + jb], part: part)
+                pen.surface(v[i * k + jb], v[ib * k + j], v[ib * k + jb], part: part)
+            }
+        }
+    }
+
+    private func drawHat(_ pen: Pen, time: Float) {
+        let lat = lateral(0.155)
+        let base = V3(0.345, 0.178, lat)
+        // the cuff leans with the brow, 16 degrees forward
+        let up = V3(0.276, 0.961, 0), fore = V3(0.961, -0.276, 0), side = V3(0, 0, 1)
+        // the tip trails the beat of the tail and swings out of a turn
+        let swing = (0.022 + 0.05 * effort) * sin(phase - 1.3) - 0.10 * clampf(bend, -1, 1)
+        let bob = 0.012 * sin(time * 1.7) + 0.010 * sin(2 * phase - 0.8)
+        // and it always falls a little to its right, so that the pom-pom shows from in front as well
+        let b0 = base, b1 = base + V3(0.040, 0.155, 0)
+        let b2 = base + V3(-0.010, 0.315 + bob, 0.105 + 0.5 * swing), b3 = base + V3(-0.135, 0.175 + 1.6 * bob, 0.205 + swing)
+        func spine(_ u: Float) -> V3 {
+            let w = 1 - u
+            return b0 * (w * w * w) + b1 * (3 * w * w * u) + b2 * (3 * w * u * u) + b3 * (u * u * u)
+        }
+        let nc = 14
+        tube(pen, nc, 16, part: Fish.cone, closed: false, time: time) { i, a in
+            let u = Float(i) / Float(nc - 1)
+            let t = norm(spine(min(u + 0.02, 1)) - spine(max(u - 0.02, 0)))
+            let e1 = norm(V3(t.y, -t.x, 0)), e2 = simd_cross(t, e1)
+            // a crease or two where the cloth folds over
+            let r = 0.094 * pow(1 - u, 0.72) + 0.016 + 0.005 * sin(u * 17)
+            let o = e1 * cos(a) + e2 * sin(a)
+            return (spine(u) + o * r, o)
+        }
+        tube(pen, 24, 10, part: Fish.cuff, closed: true, time: time) { i, a in
+            let b = Float(i) / 24 * TAU
+            let out = fore * cos(b) + side * sin(b)
+            let mid = base + fore * (0.096 * cos(b)) + side * (0.092 * sin(b))
+            let o = out * cos(a) + up * sin(a)
+            return (mid + o * (0.034 + 0.004 * sin(b * 7 + a * 2)), o)
+        }
+        let c = b3 + V3(-0.016, -0.022, 0.018)
+        tube(pen, 9, 12, part: Fish.pom, closed: false, time: time) { i, a in
+            let q = Float(i) / 8 * .pi
+            let o = V3(sin(q) * cos(a), cos(q), sin(q) * sin(a))
+            return (c + o * 0.054, o)
+        }
+    }
 
     private func draw(_ pen: Pen, time: Float) {
         let cam = pen.cam
@@ -682,6 +762,15 @@ final class Fish: Creature {
             return (strokeGlyph(p.x, p.y), Fish.finColor(p.z) * l)
         case Fish.dotEye:
             return (ch("@"), Fish.eyeTint)
+        case Fish.cone:
+            let e = patch.rim(), base = lerp(Fish.hatDeep, Fish.hatRed, smooth(0.12, 0.58, l))
+            if e.edge && l < 0.5 { return (rimGlyph(e.gx, e.gy, round: true), base * (0.55 + 0.52 * l)) }
+            return (Fish.ramp[min(Int(pow(l, 0.85) * Float(Fish.ramp.count)), Fish.ramp.count - 1)], base * (0.58 + 0.52 * l))
+        case Fish.cuff, Fish.pom:
+            // fur: no outline, tufts that stay where they are on it
+            let tuft = hash01(Int(patch.par.x * 48), Int(patch.par.y * 5)) - 0.5
+            let k = clampf(pow(l, 0.8) + 0.16 * tuft, 0, 0.999)
+            return (Fish.furRamp[Int(k * Float(Fish.furRamp.count))], lerp(Fish.furShade, Fish.fur, smooth(0.2, 0.6, l)) * (0.42 + 0.62 * l))
         default:
             break
         }
@@ -712,6 +801,8 @@ private struct Water {
     var crab: V3?
     var crabClawsUp = false
     var crabId: Int?
+    /// it wears its hat: it needs more room over its head at the glass
+    var hat = false
 
     init(room: Room, size: Float, lowest: Float, shelter: Landmark?, walkers: [Body]) {
         self.room = room
@@ -737,8 +828,8 @@ private struct Water {
 
     /// As high as it can be at this depth and still be in view whole.
     func ceiling(_ z: Float) -> Float {
-        if room.enclosed { return room.ceiling(z) - 0.72 * k }
-        return max(room.ceiling(z) - 0.66, yLo + 0.45)
+        if room.enclosed { return room.ceiling(z) - (hat ? 1.06 : 0.72) * k }
+        return max(room.ceiling(z) - 0.66 - (hat ? 0.44 * k : 0), yLo + 0.45)
     }
 
     /// A point brought back to where the whole fish is still in view: the nearer it comes, the less room there is.
